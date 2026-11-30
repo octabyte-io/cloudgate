@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+## 0.3.15 (2026-11-30)
+
+### A Getting started checklist takes a new Organization to its first live app
+
+An Owner or Admin sees a **Getting started checklist** on top of the Organization home, its next step highlighted, until every step is done or they dismiss it (spec #205, #208). Each step is ticked from the Organization's own data, never stored, and its button opens the screen that does it; nothing else in the console waits on it. Dismiss is per person and per Organization, and **Show Getting started** on Help & support brings it back.
+
+- **Get a Server**: on the Hosted instance the step opens on **Closest and Cheapest** with Cheapest picked and buys it in place, Checkout returning to the home; a Bought Server being made shows its stage there, and the step ticks once it is Ready (#209). **Use my own machine** is the smaller choice, or the primary one when no Server can be bought. On a Self-hosted instance the platform host counts as the Server from the first sign-in, with the Same-machine warning under it (#211).
+- **Deploy your first app**: opens into three tabs, **With your AI agent**, **From a Template** and **From your terminal**. The commands and the agent prompt name the console's own address, and the agent deploys with `cloudgate deploy --new-project <name> --no-input` (CLI 0.1.3). The step ticks within seconds of a Deployment succeeding anywhere (#210).
+- **Then**: add your own domain, invite a teammate and get alerts when something breaks. A Self-hosted instance also asks for the console domain with HTTPS and email (naming `MAIL_PROVIDER` when it is not set), and offers an optional second Server that is never counted (#211).
+
+**What to do on upgrade**: nothing.
+
+### Every Buy form opens on Cheapest
+
+The Buy screen, the Get started wizard's buy step and the checklist's Server step open with Cheapest picked, its place and size set, beside Closest; every other place and size stays one click away (#206).
+
+**What to do on upgrade**: nothing.
+
 ## 0.3.14 (2026-11-28)
 
 ### Bought Servers get their own page, and each Bought Server its own tab
