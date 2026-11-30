@@ -1,16 +1,15 @@
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
-import {
-  boughtServersApi,
-  type BoughtServerRow,
-  type BoughtServerStage,
+import type {
+  BoughtServerRow,
+  BoughtServerStage,
 } from "@/lib/api/endpoints/bought-servers";
-import { keys } from "@/lib/api/keys";
 import { useInvalidate } from "@/lib/api/use-invalidate";
-import { useActiveOrganizationId } from "@/lib/auth/client";
 
-import { PURCHASES_POLL_MS } from "../server/buy/use-bought-servers";
+import {
+  PURCHASES_POLL_MS,
+  useBoughtServers,
+} from "../server/buy/use-bought-servers";
 
 /** The stages of a Bought Server still on its way to Ready. */
 const MAKING: ReadonlySet<BoughtServerStage> = new Set([
@@ -47,20 +46,14 @@ export function useServerBeingMade(enabled: boolean): {
   follow: () => void;
   following: boolean;
 } {
-  const { organizationId } = useActiveOrganizationId();
   const invalidate = useInvalidate();
   const [following, setFollowing] = useState(backFromCheckout);
-  const list = useQuery({
-    queryKey: keys.boughtServers.list(organizationId),
-    queryFn: () => boughtServersApi.list(),
-    enabled: enabled && organizationId !== null,
-    refetchInterval: (query) => {
-      const stage = beingMade(query.state.data)?.stage;
-      if (stage === undefined) return false;
-      return stage !== "waiting_for_payment" || following
-        ? PURCHASES_POLL_MS
-        : false;
-    },
+  const list = useBoughtServers(enabled, (rows) => {
+    const stage = beingMade(rows)?.stage;
+    if (stage === undefined) return false;
+    return stage !== "waiting_for_payment" || following
+      ? PURCHASES_POLL_MS
+      : false;
   });
   const making = beingMade(list.data);
 
