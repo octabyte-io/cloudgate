@@ -16,6 +16,10 @@ A **Folder link** tied one folder to one Service. A monorepo root wants to be li
 
 **The working copy is the person's, never committed.** `link` adds `cloudgate.yaml` to `.gitignore` beside `.cloudgate/`, so a copy in git can never pass for a repository-kept config or go stale there; each person gets a fresh one from `link`.
 
+## Amended 2026-11-30: `deploy --new-project` applies its own plan without `--yes`
+
+`cloudgate deploy --new-project <name>` (spec #205) makes a Project, links the folder as its Project folder with a config naming one `web` built from the folder, and deploys it, so an AI coding agent can ship a new app in one command. That run applies its plan without `--yes`, also with no terminal (`--no-input`, `CI`), and asks nothing in one: every step is a create in a Project the same run has just made, so there is nothing it could destroy or upgrade. It still goes through the plan step, so a plan that did destroy or upgrade would be refused as under `--yes`. Every other root deploy keeps the rule above: without a terminal it refuses unless given `--yes`, and `--yes` alone never destroys a Service. The exception is one constant in the CLI, `NEW_PROJECT_APPLIES_ITS_OWN_PLAN` in `cli/src/new-project.ts`; turning it off makes `--new-project` follow the rule too.
+
 ## Considered options
 
 - **The folder's file as a third place where the config is kept**, with the console refusing config edits as it does for a repository-kept config. Rejected: Cloudgate cannot read a folder on demand, so it would learn of changes only when someone deploys, and every other member of the Project would lose the console as a way to edit it.
