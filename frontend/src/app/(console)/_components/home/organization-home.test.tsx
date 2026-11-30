@@ -639,4 +639,57 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
     });
     expect(other.getAttribute("href")).toBe("/servers/buy");
   });
+
+  it("opens Add a Server for a machine of your own", async () => {
+    renderHome();
+    const step = await serverStep();
+
+    fireEvent.click(
+      await within(step).findByRole("button", { name: "Use my own machine" }),
+    );
+
+    expect(screen.getByRole("dialog", { name: "Add a Server" })).toBeTruthy();
+  });
+
+  it("shows a Bought Server being made as in progress, and ticks the step once it is Ready", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    bought.list.mockResolvedValue([boughtRow("setting_up")]);
+    renderHome();
+    const step = await serverStep();
+
+    expect(await within(step).findByText("helsinki-1")).toBeTruthy();
+    expect(within(step).getByText("Setting up")).toBeTruthy();
+    expect(
+      within(step).queryByRole("button", { name: "Buy this server" }),
+    ).toBeNull();
+
+    // It becomes Ready: the Organization now has a Server to deploy onto.
+    bought.list.mockResolvedValue([boughtRow("ready")]);
+    checklist.read.mockResolvedValue(answer(["server"]));
+    await vi.advanceTimersByTimeAsync(PURCHASES_POLL_MS);
+
+    const heading = screen.getByRole("heading", { name: "Getting started" });
+    const list = heading.closest("section") as HTMLElement;
+    expect(await within(list).findByText("1 of 5 done")).toBeTruthy();
+    const done = within(list)
+      .getByText("Get a Server")
+      .closest("li") as HTMLElement;
+    expect(within(done).getByText("Done")).toBeTruthy();
+    expect(within(done).queryByText("helsinki-1")).toBeNull();
+  });
+
+  it("follows a purchase back from a paid Checkout until its payment lands", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.stubGlobal("location", { search: "?checkout=success", href: "/" });
+    bought.list.mockResolvedValue([boughtRow("waiting_for_payment")]);
+    renderHome();
+    const step = await serverStep();
+
+    expect(await within(step).findByText("Waiting for payment")).toBeTruthy();
+
+    bought.list.mockResolvedValue([boughtRow("creating")]);
+    await vi.advanceTimersByTimeAsync(PURCHASES_POLL_MS);
+
+    expect(await within(step).findByText("Creating")).toBeTruthy();
+  });
 });

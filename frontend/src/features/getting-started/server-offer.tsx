@@ -1,12 +1,19 @@
 import Link from "next/link";
 import { useId, useMemo, useState } from "react";
 
+import { LinkButton } from "@/components/console/link-button";
 import { Skeleton } from "@/components/console/skeleton";
+import { StatusPill } from "@/components/console/status-pill";
 import { Button } from "@/components/ui/button";
-import type { BoughtServerCatalogue } from "@/lib/api/endpoints/bought-servers";
+import type {
+  BoughtServerCatalogue,
+  BoughtServerRow,
+  BoughtServerStage,
+} from "@/lib/api/endpoints/bought-servers";
 import { errorMessage } from "@/lib/api/error-message";
 import { useBoughtServerOffer } from "@/lib/api/use-bought-server-offer";
 
+import { stageMark } from "../server/bought-server/stage-mark";
 import { SUGGESTED_MEMORY_GB } from "../server/buy/buy-model";
 import {
   BuyDeletionWarning,
@@ -25,6 +32,7 @@ import {
 } from "../server/buy/use-bought-servers";
 import { useBuyForm } from "../server/buy/use-buy-form";
 import { byDistance } from "../server/buy/where-you-are";
+import { useServerBeingMade } from "./use-server-being-made";
 
 /** Where Checkout and a bank's check send the buyer back to: the Organization home. */
 const HOME = "/";
@@ -49,6 +57,7 @@ export function ServerOffer({
 }) {
   const offer = useBoughtServerOffer();
   const catalogue = useBoughtServerCatalogue(offer.offered);
+  const being = useServerBeingMade(offer.offered);
 
   const others = (
     <p className="text-ui text-tx-2">
@@ -67,6 +76,11 @@ export function ServerOffer({
   );
 
   if (!offer.pending && !offer.offered) return others;
+  if (being.making) {
+    return (
+      <ServerBeingMade row={being.making} confirming={being.following} />
+    );
+  }
   if (catalogue.error) {
     return (
       <div className="grid gap-3">
@@ -83,16 +97,71 @@ export function ServerOffer({
       </div>
     );
   }
-  return <Offer catalogue={catalogue.data} others={others} />;
+  return (
+    <Offer
+      catalogue={catalogue.data}
+      others={others}
+      onBought={being.follow}
+    />
+  );
+}
+
+/** What each stage of a Bought Server on its way says, after its name and stage. */
+const MAKING_LINE: Partial<Record<BoughtServerStage, string>> = {
+  waiting_for_payment: "Waiting for your payment.",
+  creating:
+    "A new machine is being started for you. This usually takes a minute or two.",
+  setting_up: "Cloudgate is setting it up. This step ticks once it is Ready.",
+};
+
+/**
+ * A Bought Server being made, in place of the offer: its name, its stage
+ * and a line on what is happening. One waiting for payment the buyer has
+ * not finished goes on to the Bought Servers page, whose Finish paying
+ * finishes it.
+ */
+function ServerBeingMade({
+  row,
+  confirming,
+}: {
+  row: BoughtServerRow;
+  /** A payment is known to be on its way, so it is being confirmed, not waited for. */
+  confirming: boolean;
+}) {
+  const waiting = row.stage === "waiting_for_payment";
+  return (
+    // A live region, so a stage moving on is announced without moving focus.
+    <div aria-live="polite" className="grid justify-items-start gap-2">
+      <p className="flex min-w-0 flex-wrap items-center gap-2.5">
+        <span className="min-w-0 text-body font-medium wrap-anywhere text-tx">
+          {row.name}
+        </span>
+        <StatusPill mark={stageMark(row.stage)} />
+      </p>
+      <p className="text-ui text-tx-2">
+        {waiting && confirming
+          ? "Payment made. Confirming it with Stripe, which usually takes a few seconds."
+          : MAKING_LINE[row.stage]}
+      </p>
+      {waiting && !confirming ? (
+        <LinkButton href="/bought-servers" size="sm" variant="pri">
+          Finish paying
+        </LinkButton>
+      ) : null}
+    </div>
+  );
 }
 
 /** The suggestions and Buy, once the catalogue is in. */
 function Offer({
   catalogue,
   others,
+  onBought,
 }: {
   catalogue: BoughtServerCatalogue;
   others: React.ReactNode;
+  /** A Buy was answered: the Server it made is followed here until Ready. */
+  onBought: () => void;
 }) {
   const { where } = useWhereYouAre();
   const ordered = useMemo(
@@ -145,6 +214,7 @@ function Offer({
         // the Server shows being made right here.
         onSuccess: (result) => {
           if (result.payUrl) window.location.href = result.payUrl;
+          else onBought();
         },
       },
     );
