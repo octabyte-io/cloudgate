@@ -165,11 +165,15 @@ export const ROUTE_OVERRIDES: Readonly<
  * - `probe`: a POST that changes nothing Cloudgate keeps — a connection test, a
  *   preview, a suggestion, a read that takes a body — or an `@All` route that
  *   forwards only reads, which the interceptor, keyed on `ALL`, never records.
+ * - `preference`: a person's own view of the console, kept for them alone
+ *   and read by nobody else, so it changes nothing an Organization's trail
+ *   is about.
  *
  * `@Public()` routes are not listed: they have no signed-in actor to record,
  * and the interceptor skips any request without one.
  */
-export type NotRecorded = { service: string } | { probe: string };
+export type NotRecorded =
+  { service: string } | { probe: string } | { preference: string };
 
 const ORGANIZATIONS = { service: 'src/organizations/organizations.service.ts' };
 const USERS = { service: 'src/users/users.service.ts' };
@@ -280,6 +284,15 @@ export const NOT_RECORDED_ROUTES: Readonly<Record<string, NotRecorded>> = {
   // Turning the Access log on or off, likewise.
   'POST /settings/traefik/requests': {
     service: 'src/settings/request-logging.service.ts',
+  },
+
+  // A person's own view: the Getting started checklist, hidden and shown
+  // again for the caller alone (spec #205).
+  'POST /getting-started/dismiss': {
+    preference: 'hides Getting started for the caller',
+  },
+  'POST /getting-started/show': {
+    preference: 'shows Getting started again for the caller',
   },
 
   // Change nothing Cloudgate keeps.
