@@ -53,6 +53,19 @@ export function closestAndCheapest(
   return { closest, cheapest };
 }
 
+/**
+ * The suggestion every Buy form opens on: Cheapest, until the buyer picks
+ * another (CONTEXT.md, **Closest and Cheapest**). Null when nothing fits, and
+ * the form then opens with nothing picked.
+ */
+export function openingSuggestion(
+  ordered: ReadonlyArray<{ location: CatalogueLocation }>,
+  sizes: readonly CatalogueSize[],
+  minMemoryGb: number,
+): Suggestion | null {
+  return closestAndCheapest(ordered, sizes, minMemoryGb).cheapest;
+}
+
 /** Whether two suggestions are the same Server, shown then as one card. */
 export function sameSuggestion(a: Suggestion, b: Suggestion): boolean {
   return a.location.id === b.location.id && a.size.id === b.size.id;
