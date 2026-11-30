@@ -683,6 +683,9 @@ export function useInvalidate() {
        * argument the two keys above are declared here for: the fan-out is one
        * fact about what a membership write makes stale.
        */
+      /** The caller dismissed the Getting started checklist, or brought it back. */
+      gettingStarted: () => invalidate(keys.gettingStarted(organizationId)),
+
       membership: () => {
         authClient.$store.notify("$listOrg");
         return Promise.all([

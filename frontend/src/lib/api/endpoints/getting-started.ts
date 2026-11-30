@@ -1,0 +1,32 @@
+import { api } from "../client";
+import type { InstanceMode } from "./settings";
+
+/**
+ * `getting-started/getting-started.controller.ts` — the Getting started
+ * checklist of the active Organization (spec #205). Answered to an Owner or
+ * Admin only; anyone else is refused.
+ */
+
+/** The steps the backend answers, in the order the checklist shows them. */
+export type GettingStartedStepId =
+  | "server"
+  | "deploy"
+  | "domain"
+  | "invite"
+  | "alerts";
+
+export interface GettingStarted {
+  mode: InstanceMode;
+  /** Whether the caller dismissed it in this Organization. */
+  dismissed: boolean;
+  /** Each step and whether the Organization's own rows say it is done. */
+  steps: { id: GettingStartedStepId; done: boolean }[];
+}
+
+export const gettingStartedApi = {
+  read: () => api.get<GettingStarted>("/getting-started"),
+  /** Hides it for the caller in this Organization. */
+  dismiss: () => api.post<void>("/getting-started/dismiss"),
+  /** Help & support's Show Getting started: undoes the caller's dismissal. */
+  show: () => api.post<void>("/getting-started/show"),
+};
