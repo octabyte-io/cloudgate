@@ -1667,6 +1667,13 @@
       "when": 1795844984895,
       "tag": "0237_agent-runtime-logs",
       "breakpoints": true
+    },
+    {
+      "idx": 238,
+      "version": "7",
+      "when": 1796026514148,
+      "tag": "0238_getting-started-dismissal",
+      "breakpoints": true
     }
   ]
 }

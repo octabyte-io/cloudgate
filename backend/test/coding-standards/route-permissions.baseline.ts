@@ -79,6 +79,13 @@ export const BASELINE: Readonly<Record<string, string>> = {
   'src/ai/ai.controller.ts :: PATCH update': 'AiService.ensureOwnerOrAdmin',
   'src/ai/ai.controller.ts :: DELETE remove': 'AiService.ensureOwnerOrAdmin',
 
+  // The caller's own dismissal of the Getting started checklist, shown only
+  // to an Owner or Admin (spec #205); no statement names it.
+  'src/getting-started/getting-started.controller.ts :: POST dismiss':
+    'GettingStartedService.assertOwnerOrAdmin',
+  'src/getting-started/getting-started.controller.ts :: POST show':
+    'GettingStartedService.assertOwnerOrAdmin',
+
   // The eighteen routes the `service: ['update']` change was about. Each runs one
   // `checkServiceAccess(…, 'update')` through its module's findOwnedForUpdate.
   'src/applications/applications.controller.ts :: PATCH update':

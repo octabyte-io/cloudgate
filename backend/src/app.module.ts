@@ -71,6 +71,7 @@ import { UsersModule } from './users/users.module';
 import { AgentsModule } from './agents/agents.module';
 import { McpModule } from './mcp/mcp.module';
 import { GatewayModule } from './gateway/gateway.module';
+import { GettingStartedModule } from './getting-started/getting-started.module';
 import { TokenSpendModule } from './token-spend/token-spend.module';
 import { AiModule } from './ai/ai.module';
 import { AuditLogsModule } from './enterprise/audit-logs/audit-logs.module';
@@ -92,6 +93,7 @@ import { SsoModule } from './enterprise/sso/sso.module';
     UsersModule,
     OrganizationsModule,
     AgentsModule,
+    GettingStartedModule,
     // Before RbacModule: PermissionService consults the license to resolve
     // custom roles.
     LicenseModule,

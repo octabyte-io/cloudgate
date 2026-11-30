@@ -1359,6 +1359,48 @@
         ]
       }
     },
+    "/getting-started": {
+      "get": {
+        "operationId": "GettingStartedController_read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "GettingStarted"
+        ]
+      }
+    },
+    "/getting-started/dismiss": {
+      "post": {
+        "operationId": "GettingStartedController_dismiss",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "GettingStarted"
+        ]
+      }
+    },
+    "/getting-started/show": {
+      "post": {
+        "operationId": "GettingStartedController_show",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "GettingStarted"
+        ]
+      }
+    },
     "/license/status": {
       "get": {
         "operationId": "LicenseController_status",
