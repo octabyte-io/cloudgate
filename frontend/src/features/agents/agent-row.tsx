@@ -75,13 +75,19 @@ export function AgentRow({
       ref={rowRef}
       className="grid gap-2.5 border-b border-line px-4 py-3.5 last:border-b-0"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0 text-body font-medium wrap-anywhere text-tx">
-          {agent.name}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+        <span className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="min-w-0 text-body font-medium wrap-anywhere text-tx">
+            {agent.name}
+          </span>
+          <Chip variant="brand">{role.label}</Chip>
+          <StatusPill mark={status.mark} />
         </span>
-        <Chip variant="brand">{role.label}</Chip>
-        <StatusPill mark={status.mark} />
-        <span className="ml-auto flex flex-wrap justify-end gap-1.5">
+        {/* The actions sit on the right while they fit beside the name, and
+            wrap as one left-aligned row under it on a phone, so Delete is
+            never stranded on a line of its own. Delete stands a little apart
+            from the four that keep the Agent. */}
+        <span className="flex flex-wrap gap-2 hd:ml-auto hd:justify-end">
           <Button type="button" size="xs" onClick={onConnect}>
             Connect
           </Button>
@@ -126,6 +132,7 @@ export function AgentRow({
             type="button"
             size="xs"
             variant="dngr"
+            className="hd:ml-2"
             disabled={!canDelete.allowed}
             title={canDelete.allowed ? undefined : DELETE_REFUSAL}
             onClick={() => canDelete.allowed && onDelete()}
@@ -139,7 +146,7 @@ export function AgentRow({
 
       <AgentAccess agent={agent} />
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-meta">
+      <dl className="grid gap-x-4 gap-y-1 text-meta hd:grid-cols-[auto_1fr] max-hd:[&>dt:not(:first-child)]:mt-2">
         <dt className="text-tx-3">Keys</dt>
         <dd className="grid gap-1.5">
           <AgentKeys agent={agent} />

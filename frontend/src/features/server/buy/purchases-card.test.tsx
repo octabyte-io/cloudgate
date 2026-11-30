@@ -73,7 +73,9 @@ describe("PurchasesCard", () => {
     expect(
       within(row).getByRole("button", { name: "Finish paying" }),
     ).toBeTruthy();
-    expect(within(row).getByRole("button", { name: "Cancel" })).toBeTruthy();
+    expect(
+      within(row).getByRole("button", { name: "Cancel purchase" }),
+    ).toBeTruthy();
   });
 
   it("offers no actions while the Server is being created", async () => {
@@ -110,7 +112,9 @@ describe("PurchasesCard", () => {
     api.cancel.mockResolvedValue({ id: "abc" });
     renderCard();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Cancel purchase" }),
+    );
 
     expect(
       await screen.findByText(
