@@ -7,12 +7,12 @@ import { Skeleton } from "@/components/console/skeleton";
 import type { TemplateSummary } from "@/lib/api/endpoints/templates";
 import { useBoughtServerOffer } from "@/lib/api/use-bought-server-offer";
 import { usePermission } from "@/lib/auth/use-permission";
+import { wizardHref, type WizardState } from "@/lib/wizard-state";
 
 import { BuyPicker } from "./buy-picker";
 import { useWizardPurchases, useWizardServers } from "./use-get-started";
 import { AskAdmin, StepNote } from "./wizard-parts";
 import { serverBeingMade } from "./wizard-model";
-import { wizardHref, type WizardState } from "./wizard-state";
 
 /**
  * The buy path's step one: a size and a place, and Buy. Once a Bought

@@ -6,6 +6,7 @@ import { SubmitButton } from "@/components/console/submit-button";
 import type { TemplateSummary } from "@/lib/api/endpoints/templates";
 import { errorMessage } from "@/lib/api/error-message";
 import { useSshKeys } from "@/lib/api/use-ssh-keys";
+import { wizardHref } from "@/lib/wizard-state";
 
 import { SetupConfirmModal } from "../server/infrastructure/setup-confirm-modal";
 import {
@@ -17,7 +18,6 @@ import { KeyLine } from "./own-server-form";
 import { SetupProgressView } from "./setup-progress-view";
 import { ServerReady } from "./wizard-parts";
 import { isReadyServer } from "./wizard-model";
-import { wizardHref } from "./wizard-state";
 
 /** The press that starts the setup, and the words on its confirmation. */
 const CONNECT = "Connect my server";

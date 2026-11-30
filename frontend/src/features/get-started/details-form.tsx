@@ -12,6 +12,7 @@ import type { Project } from "@/lib/api/endpoints/projects";
 import type { SetupForm, TemplateSummary } from "@/lib/api/endpoints/templates";
 import { useInvalidate } from "@/lib/api/use-invalidate";
 import { usePermission } from "@/lib/auth/use-permission";
+import { wizardHref } from "@/lib/wizard-state";
 
 import { PLATFORM_HOST_VALUE } from "../environment/deploy-target";
 import { AskedField, DomainHostFields } from "../templates/setup-fields";
@@ -28,7 +29,6 @@ import { deployTemplate, type WizardPlace } from "./deploy-template";
 import { DetailsPlace } from "./details-place";
 import { AskAdmin } from "./wizard-parts";
 import { freeEnvironmentName, freeProjectName } from "./wizard-model";
-import { wizardHref } from "./wizard-state";
 
 /**
  * Step 2's form, at parity with Template setup (#112): the template's

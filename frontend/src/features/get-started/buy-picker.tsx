@@ -10,6 +10,7 @@ import type {
 } from "@/lib/api/endpoints/bought-servers";
 import type { TemplateSummary } from "@/lib/api/endpoints/templates";
 import { errorMessage } from "@/lib/api/error-message";
+import { wizardHref } from "@/lib/wizard-state";
 
 import { SUGGESTED_MEMORY_GB } from "../server/buy/buy-model";
 import { BuyOptions } from "../server/buy/buy-options";
@@ -19,7 +20,6 @@ import { openingSuggestion } from "../server/buy/suggestions";
 import { useBoughtServerCatalogue } from "../server/buy/use-bought-servers";
 import { useBuyForm } from "../server/buy/use-buy-form";
 import { byDistance } from "../server/buy/where-you-are";
-import { wizardHref } from "./wizard-state";
 
 /**
  * *Buy a Server* inside the wizard: the Buy screen's own two columns and

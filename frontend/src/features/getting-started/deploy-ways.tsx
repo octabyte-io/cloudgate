@@ -5,9 +5,9 @@ import { CopyButton } from "@/components/console/copy-button";
 import { LinkButton } from "@/components/console/link-button";
 import { Tabs } from "@/components/console/tabs";
 import type { TemplateSummary } from "@/lib/api/endpoints/templates";
-import { consoleOrigin } from "@/features/agents/connect-panel";
-import { wizardHref } from "@/features/get-started/wizard-state";
-import { useTemplateCatalogue } from "@/features/templates/use-templates";
+import { useTemplateCatalogue } from "@/lib/api/use-template-catalogue";
+import { consoleOrigin } from "@/lib/console-origin";
+import { wizardHref } from "@/lib/wizard-state";
 
 import { agentPrompt, terminalCommands } from "./deploy-text";
 

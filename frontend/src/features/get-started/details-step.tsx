@@ -7,6 +7,7 @@ import type { BoughtServerStage } from "@/lib/api/endpoints/bought-servers";
 import type { TemplateSummary } from "@/lib/api/endpoints/templates";
 import { errorMessage } from "@/lib/api/error-message";
 import { useProjects } from "@/lib/api/use-projects";
+import { wizardHref } from "@/lib/wizard-state";
 
 import { DetailsForm } from "./details-form";
 import { ServerGone, ServerProgress } from "./server-progress";
@@ -17,7 +18,6 @@ import {
   WAIT_POLL_MS,
 } from "./use-get-started";
 import { canSetUpOn, waitsForGeneratedHost } from "./wizard-model";
-import { wizardHref } from "./wizard-state";
 
 /**
  * Step two: Template setup's own fields (`DetailsForm`): the asked

@@ -13,6 +13,7 @@ import { errorMessage } from "@/lib/api/error-message";
 import { useBoughtServerOffer } from "@/lib/api/use-bought-server-offer";
 import { usePermission } from "@/lib/auth/use-permission";
 import { cn } from "@/lib/utils";
+import { wizardHref, type WizardState } from "@/lib/wizard-state";
 
 import { wholeUsd } from "../server/buy/buy-model";
 import { useBoughtServerCatalogue } from "../server/buy/use-bought-servers";
@@ -25,7 +26,6 @@ import {
   serverBeingMade,
   startingPrice,
 } from "./wizard-model";
-import { wizardHref, type WizardState } from "./wizard-state";
 
 /**
  * Step one: a Server for the app. A Ready Server the Organization already

@@ -1,23 +1,13 @@
 import { CodeWell } from "@/components/console/code-well";
 import { CopyButton } from "@/components/console/copy-button";
 import { Tabs } from "@/components/console/tabs";
+import { consoleOrigin } from "@/lib/console-origin";
 
 import {
   connectSnippets,
   mcpEndpoint,
   type ConnectSnippet,
 } from "./connect-snippets";
-
-/**
- * The console's origin, which is the MCP endpoint's origin too (ADR-0025).
- *
- * Read from `location` rather than a configured public URL for the reason
- * `invitationLink` gives: nothing reliably answers with one, and the origin the
- * operator reached the console on is the one their client can reach.
- */
-export function consoleOrigin(): string {
-  return typeof window === "undefined" ? "" : window.location.origin;
-}
 
 const VERIFIED: Record<
   NonNullable<ConnectSnippet["verified"]>["how"],

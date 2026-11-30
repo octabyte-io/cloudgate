@@ -117,13 +117,15 @@ const TODAY = vi.hoisted(() => ({
   to: Date.UTC(2026, 11, 1, 12) / 1000,
   prorationDate: 1_794_000_000,
 }));
-vi.mock("../templates/use-templates", () => ({
-  NEW_PROJECT: "new-project",
+vi.mock("@/lib/api/use-template-catalogue", () => ({
   useTemplateCatalogue: () => ({
     isPending: false,
     error: null,
     data: { templates: reads.templates },
   }),
+}));
+vi.mock("../templates/use-templates", () => ({
+  NEW_PROJECT: "new-project",
   useSetupForm: () =>
     reads.setupForm
       ? { isPending: false, error: null, data: reads.setupForm }

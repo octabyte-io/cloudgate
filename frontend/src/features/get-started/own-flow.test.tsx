@@ -9,8 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TemplateSummary } from "@/lib/api/endpoints/templates";
-
-import type { WizardState } from "./wizard-state";
+import type { WizardState } from "@/lib/wizard-state";
 
 const reads = vi.hoisted(() => ({
   code: null as string | null,

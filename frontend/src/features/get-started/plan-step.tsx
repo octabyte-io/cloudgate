@@ -12,11 +12,11 @@ import {
 } from "@/lib/api/use-billing";
 import { useInstanceMode } from "@/lib/api/use-instance-mode";
 import { usePermission } from "@/lib/auth/use-permission";
+import { wizardHref, type WizardState } from "@/lib/wizard-state";
 
 import { TrialTerms } from "../billing/trial-terms";
 import { useSecondsWaited } from "./use-get-started";
 import { AskAdmin, StageList, StepNote } from "./wizard-parts";
-import { wizardHref, type WizardState } from "./wizard-state";
 
 /**
  * No plan yet, on the own-server path (ADR-0054: no plan allows no Server):

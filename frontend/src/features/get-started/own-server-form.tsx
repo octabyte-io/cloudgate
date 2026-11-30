@@ -10,6 +10,7 @@ import type { TemplateSummary } from "@/lib/api/endpoints/templates";
 import { errorMessage } from "@/lib/api/error-message";
 import { useSshKeys } from "@/lib/api/use-ssh-keys";
 import { usePermission } from "@/lib/auth/use-permission";
+import { wizardHref } from "@/lib/wizard-state";
 
 import { AddServerFields } from "../server/fleet/add-server-fields";
 import {
@@ -19,7 +20,6 @@ import {
 import { SshKeyChoice } from "../server/fleet/ssh-key-choice";
 import { useCreateServer } from "../server/use-server";
 import { useCreateSshKey } from "../ssh-keys/use-ssh-keys";
-import { wizardHref } from "./wizard-state";
 
 /**
  * The own server's address and key: Add a Server's own fields and rules

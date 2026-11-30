@@ -5,11 +5,11 @@ import { useState } from "react";
 
 import { Page } from "@/components/console/page";
 import { PageHeader } from "@/components/console/page-header";
+import { useTemplateCatalogue } from "@/lib/api/use-template-catalogue";
 
 import { CatalogueView } from "./catalogue-view";
 import { setupPlaceOf } from "./setup-place";
 import { TemplateSetup } from "./template-setup";
-import { useTemplateCatalogue } from "./use-templates";
 
 /**
  * The Template catalogue screen.
