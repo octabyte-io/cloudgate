@@ -1,4 +1,8 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  focusManager,
+} from "@tanstack/react-query";
 import {
   cleanup,
   fireEvent,
@@ -15,6 +19,7 @@ import type {
   TodayView,
 } from "@/lib/api/endpoints/bought-servers";
 import type { GettingStarted } from "@/lib/api/endpoints/getting-started";
+import { makeQueryClient } from "@/lib/api/query-client";
 
 const grants = vi.hoisted(() => ({ project: true, server: true }));
 const role = vi.hoisted(() => ({ current: "owner" }));
@@ -853,5 +858,64 @@ describe("OrganizationHome's opened deploy step", () => {
         .getByRole("link", { name: "Connect an Agent" })
         .getAttribute("href"),
     ).toBe("/settings/agents");
+  });
+});
+
+/**
+ * The deploy step ticks from the backend's rows (spec #205), and a CLI or
+ * agent deploy happens outside the console, so nothing here invalidates the
+ * read: the open step has to ask again on its own. Rendered under the
+ * console's own query defaults, which switch focus refetching off.
+ */
+describe("OrganizationHome's deploy step after a Deployment elsewhere", () => {
+  function renderAsTheConsole() {
+    return render(
+      <QueryClientProvider client={makeQueryClient()}>
+        <OrganizationHome />
+      </QueryClientProvider>,
+    );
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+    focusManager.setFocused(undefined);
+  });
+
+  it("ticks within a few seconds while the deploy step is the open one", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderAsTheConsole();
+    await screen.findByText("1 of 5 done");
+    checklist.read.mockResolvedValue(answer(["server", "deploy"]));
+
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(await screen.findByText("2 of 5 done")).toBeTruthy();
+    const deploy = screen
+      .getByText("Deploy your first app")
+      .closest("li") as HTMLElement;
+    expect(within(deploy).getByText("Done")).toBeTruthy();
+    expect(within(deploy).queryByRole("tab")).toBeNull();
+  });
+
+  it("ticks when the operator comes back to the console's tab", async () => {
+    renderAsTheConsole();
+    await screen.findByText("1 of 5 done");
+    checklist.read.mockResolvedValue(answer(["server", "deploy"]));
+
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+
+    expect(await screen.findByText("2 of 5 done")).toBeTruthy();
+  });
+
+  it("does not ask again once the deploy step is no longer the open one", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    checklist.read.mockResolvedValue(answer(["server", "deploy"]));
+    renderAsTheConsole();
+    await screen.findByText("2 of 5 done");
+
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(checklist.read).toHaveBeenCalledTimes(1);
   });
 });
