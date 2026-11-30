@@ -10,7 +10,8 @@ import type { InstanceMode } from "./settings";
 /**
  * The steps the backend answers, in the order the checklist shows them. The
  * Hosted instance answers five; a Self-hosted one adds the console domain and
- * email after Deploy, and the second Server last.
+ * email after Deploy (only to a caller who holds the Instance's authority,
+ * whose they are), and the second Server last.
  */
 export type GettingStartedStepId =
   | "server"
