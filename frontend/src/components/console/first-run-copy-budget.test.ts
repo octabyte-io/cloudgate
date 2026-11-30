@@ -47,6 +47,14 @@ const SRC = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const SCREENS = [
   "app/(console)/_components/home/organization-home.tsx",
+  // The Getting started checklist on top of that home, and its steps.
+  "features/getting-started/getting-started-card.tsx",
+  "features/getting-started/steps.ts",
+  "features/getting-started/step-notes.tsx",
+  "features/getting-started/server-offer.tsx",
+  "features/getting-started/deploy-ways.tsx",
+  "features/getting-started/deploy-text.ts",
+  "features/getting-started/use-server-being-made.ts",
   "features/project/projects-screen.tsx",
   "features/project/panels/environments.tsx",
   "features/environment/panels/services.tsx",
