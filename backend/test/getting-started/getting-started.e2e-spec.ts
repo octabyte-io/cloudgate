@@ -4,12 +4,12 @@ import { App } from 'supertest/types';
 
 import { ApplicationsService } from '../../src/applications/applications.service';
 import {
-  boughtServer,
   deployment,
   domain,
   invitation,
   notification,
   server,
+  webServerSettings,
 } from '../../src/db/schema';
 import { EnvironmentsService } from '../../src/environments/environments.service';
 import type { PermissionCtx } from '../../src/rbac/permission.service';
@@ -18,6 +18,13 @@ import { createOrganization, signUpMember } from '../utils/test-auth';
 import { createTestApp, TestAppContext } from '../utils/test-app';
 
 jest.setTimeout(120_000);
+
+// No mail sender on this Instance, so the email step is not done here; it is
+// done in `getting-started-email.e2e-spec.ts`, which sets one. Its own file
+// because ConfigModule snapshots the environment when app.module is first
+// imported, so MAIL_PROVIDER cannot vary within one suite.
+const providerBefore = process.env.MAIL_PROVIDER;
+delete process.env.MAIL_PROVIDER;
 
 /**
  * The Getting started checklist's one read and its dismissal (spec #205).
@@ -34,8 +41,21 @@ const owner = {
 /** The Owner-or-Admin refusal, hand-written (§1.7). */
 const REFUSAL = 'Only owners and admins can see Getting started';
 
-/** The Hosted steps, in the spec's order. */
-const HOSTED_STEPS = ['server', 'deploy', 'domain', 'invite', 'alerts'];
+/**
+ * The Self-hosted steps, in the spec's order: the Hosted five with the
+ * console domain and email after Deploy, and the optional second Server last.
+ * The Hosted instance's own are `getting-started-hosted.e2e-spec.ts`'s.
+ */
+const SELF_HOSTED_STEPS = [
+  'server',
+  'deploy',
+  'console-domain',
+  'email',
+  'domain',
+  'invite',
+  'alerts',
+  'second-server',
+];
 
 interface GettingStarted {
   mode: string;
@@ -57,6 +77,9 @@ describe('Getting started (e2e)', () => {
 
   afterAll(async () => {
     await ctx.teardown();
+    if (providerBefore !== undefined) {
+      process.env.MAIL_PROVIDER = providerBefore;
+    }
   });
 
   beforeEach(async () => {
@@ -125,10 +148,10 @@ describe('Getting started (e2e)', () => {
   }
 
   describe('the read', () => {
-    it('answers the five Hosted steps in order, with the mode and no dismissal', async () => {
+    it('answers the eight Self-hosted steps in order, with the mode and no dismissal', async () => {
       const body = await read();
 
-      expect(body.steps.map((step) => step.id)).toEqual(HOSTED_STEPS);
+      expect(body.steps.map((step) => step.id)).toEqual(SELF_HOSTED_STEPS);
       expect(body.mode).toBe('self-hosted');
       expect(body.dismissed).toBe(false);
       for (const step of ['deploy', 'domain', 'invite', 'alerts']) {
@@ -142,7 +165,7 @@ describe('Getting started (e2e)', () => {
         role: 'admin',
       });
 
-      expect((await read(admin.cookie)).steps).toHaveLength(5);
+      expect((await read(admin.cookie)).steps).toHaveLength(8);
     });
 
     it('refuses a Member', async () => {
@@ -172,57 +195,8 @@ describe('Getting started (e2e)', () => {
   });
 
   describe('Get a Server', () => {
-    it('is done once the Organization has a Server it added', async () => {
-      expect(await done('server')).toBe(false);
-
-      await addServer();
-
+    it("is done from the first sign-in, the platform host counting as the Organization's Server", async () => {
       expect(await done('server')).toBe(true);
-    });
-
-    it('is not done by a build Server, which nothing is deployed onto', async () => {
-      await addServer({ serverType: 'build' });
-
-      expect(await done('server')).toBe(false);
-    });
-
-    it('is not done by a Bought Server until it is Ready', async () => {
-      const [bought] = await ctx.db
-        .insert(boughtServer)
-        .values({
-          organizationId,
-          name: 'helsinki-1',
-          stage: 'setting_up',
-          serverType: 'cax11',
-          location: 'hel1',
-          termsAcceptedBy: ownerId,
-          termsAcceptedAt: new Date(),
-        })
-        .returning({ id: boughtServer.id });
-      await addServer({ serverId: bought.id, name: 'helsinki-1' });
-      await ctx.db
-        .update(boughtServer)
-        .set({ serverId: bought.id })
-        .where(eq(boughtServer.id, bought.id));
-
-      expect(await done('server')).toBe(false);
-
-      await ctx.db
-        .update(boughtServer)
-        .set({ stage: 'ready' })
-        .where(eq(boughtServer.id, bought.id));
-
-      expect(await done('server')).toBe(true);
-    });
-
-    it("is not done by another Organization's Server", async () => {
-      const other = await createOrganization(http, ctx.db, ownerCookie, {
-        name: 'Elsewhere',
-      });
-      expect(other.status).toBe(201);
-      await addServer({ organizationId: (other.body as { id: string }).id });
-
-      expect(await done('server')).toBe(false);
     });
   });
 
@@ -315,6 +289,58 @@ describe('Getting started (e2e)', () => {
       });
 
       expect(await done('alerts')).toBe(true);
+    });
+  });
+
+  describe('Set the console domain and HTTPS', () => {
+    it('is done once the Instance has a console domain with HTTPS', async () => {
+      await ctx.db
+        .insert(webServerSettings)
+        .values({ host: 'cloudgate.example.com', https: false });
+
+      expect(await done('console-domain')).toBe(false);
+
+      await ctx.db.update(webServerSettings).set({ https: true });
+
+      expect(await done('console-domain')).toBe(true);
+    });
+  });
+
+  describe('Set up email', () => {
+    it('is not done while no mail sender is set', async () => {
+      expect(await done('email')).toBe(false);
+    });
+  });
+
+  describe('Add a second Server', () => {
+    it('is done by a Server the Same-machine warning does not apply to', async () => {
+      await addServer({
+        name: 'this-box',
+        ipAddress: '127.0.0.1',
+        sameMachine: true,
+      });
+
+      expect(await done('second-server')).toBe(false);
+
+      await addServer();
+
+      expect(await done('second-server')).toBe(true);
+    });
+
+    it('is not done by a build Server, which nothing is deployed onto', async () => {
+      await addServer({ serverType: 'build' });
+
+      expect(await done('second-server')).toBe(false);
+    });
+
+    it("is not done by another Organization's Server", async () => {
+      const other = await createOrganization(http, ctx.db, ownerCookie, {
+        name: 'Elsewhere',
+      });
+      expect(other.status).toBe(201);
+      await addServer({ organizationId: (other.body as { id: string }).id });
+
+      expect(await done('second-server')).toBe(false);
     });
   });
 

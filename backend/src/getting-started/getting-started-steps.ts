@@ -1,4 +1,5 @@
-import { and, eq, gt, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, or, sql } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import { user } from '../auth/auth.schema';
 import { boughtServer } from '../bought-servers/bought-server.schema';
 import type { DrizzleDB } from '../db/drizzle.module';
@@ -11,6 +12,7 @@ import { notification } from '../notifications/notification.schema';
 import { invitation, member } from '../organizations/organizations.schema';
 import { project } from '../projects/project.schema';
 import { server } from '../servers/server.schema';
+import { webServerSettings } from '../settings/settings.schema';
 
 /**
  * When each **Getting started checklist** step is done, read from the
@@ -18,12 +20,12 @@ import { server } from '../servers/server.schema';
  * hand and never stored, so a step done anywhere (the console, the CLI, an
  * Agent) ticks the same way.
  *
- * Plain functions over the database, one per step, because each is one
- * `exists` read and none needs anything injected.
+ * Plain functions, one per step, because each is one `exists` read (or a
+ * fact the service already holds) and none needs anything injected.
  */
 
 /** The Hosted steps, in the order the checklist shows them. */
-export const STEP_IDS = [
+export const HOSTED_STEP_IDS = [
   'server',
   'deploy',
   'domain',
@@ -31,16 +33,45 @@ export const STEP_IDS = [
   'alerts',
 ] as const;
 
-export type StepId = (typeof STEP_IDS)[number];
+/**
+ * The Self-hosted steps, in order: the Hosted five, with the console domain
+ * and email after Deploy, and the optional second Server last. Which of them
+ * is optional is the console's to draw; every one is read the same way.
+ */
+export const SELF_HOSTED_STEP_IDS = [
+  'server',
+  'deploy',
+  'console-domain',
+  'email',
+  'domain',
+  'invite',
+  'alerts',
+  'second-server',
+] as const;
+
+export type StepId = (typeof SELF_HOSTED_STEP_IDS)[number];
+
+/** What every step's rule is read from. */
+export interface StepFacts {
+  db: DrizzleDB;
+  organizationId: string;
+  isHosted: boolean;
+  /**
+   * Whether this Instance can send email (`canSendMail`): a yes or no, never
+   * the settings, which stay install configuration.
+   */
+  canSendMail: boolean;
+}
 
 const any = async (rows: Promise<unknown[]>) => (await rows).length > 0;
 
 /**
- * Get a Server: a Server the Organization can deploy onto. Any deploy Server
- * it added, and a **Bought Server** only once Ready (`server-readiness.ts`
- * holds a deploy to one back until then). A build Server is not one.
+ * Whether the Organization has a Server it can deploy onto: any deploy
+ * Server it added, and a **Bought Server** only once Ready
+ * (`server-readiness.ts` holds a deploy to one back until then). A build
+ * Server is not one. `also` narrows which Servers count.
  */
-export function hasServer(db: DrizzleDB, organizationId: string) {
+function hasDeployServer(db: DrizzleDB, organizationId: string, also?: SQL) {
   return any(
     db
       .select({ serverId: server.serverId })
@@ -51,6 +82,7 @@ export function hasServer(db: DrizzleDB, organizationId: string) {
           eq(server.organizationId, organizationId),
           eq(server.serverType, 'deploy'),
           or(isNull(boughtServer.id), eq(boughtServer.stage, 'ready')),
+          also,
         ),
       )
       .limit(1),
@@ -58,11 +90,51 @@ export function hasServer(db: DrizzleDB, organizationId: string) {
 }
 
 /**
+ * Get a Server: a Server the Organization can deploy onto. On a Self-hosted
+ * instance the platform host is one from the first sign-in (an absent
+ * `serverId` deploys there, ADR-0053's Self-hosted rule), so it is always
+ * done; the console shows the Same-machine warning beside it. The Hosted
+ * instance refuses the platform host, so there only a Server counts.
+ */
+export function hasServer({ db, organizationId, isHosted }: StepFacts) {
+  if (!isHosted) return Promise.resolve(true);
+  return hasDeployServer(db, organizationId);
+}
+
+/**
+ * Add a second Server: a Server the Same-machine warning does not apply to,
+ * so a Service can live apart from Cloudgate's own machine. `sameMachine` is
+ * the warning's own answer, stored on the row when its address is saved.
+ */
+export function hasSecondServer({ db, organizationId }: StepFacts) {
+  return hasDeployServer(db, organizationId, eq(server.sameMachine, false));
+}
+
+/**
+ * Set the console domain and HTTPS: the Instance has a console domain, and
+ * serves it with HTTPS. Instance-wide, so every Organization reads the same
+ * answer. The first row is the singleton, as `getWebServerSettings` reads it.
+ */
+export async function hasConsoleDomain({ db }: StepFacts) {
+  const [settings] = await db
+    .select({ host: webServerSettings.host, https: webServerSettings.https })
+    .from(webServerSettings)
+    .orderBy(asc(webServerSettings.createdAt))
+    .limit(1);
+  return Boolean(settings?.host) && settings.https;
+}
+
+/** Set up email: `MAIL_PROVIDER` is set, read once by the service. */
+export function hasEmail({ canSendMail }: StepFacts) {
+  return Promise.resolve(canSendMail);
+}
+
+/**
  * Deploy your first app: one of its Services has a Deployment that
  * succeeded. Only a record a Service owns itself counts; a backup or a
  * schedule run that succeeded deployed nothing.
  */
-export function hasDeployed(db: DrizzleDB, organizationId: string) {
+export function hasDeployed({ db, organizationId }: StepFacts) {
   // Every Service as one relation, scoped through environment → project.
   const service = serviceScope(db);
   return any(
@@ -97,7 +169,7 @@ export function hasDeployed(db: DrizzleDB, organizationId: string) {
  * the host and its Service's appName ({@link isGeneratedHost}), which is
  * one rule in TypeScript rather than a second copy of it in SQL.
  */
-export async function hasOwnDomain(db: DrizzleDB, organizationId: string) {
+export async function hasOwnDomain({ db, organizationId }: StepFacts) {
   // Every Service as one relation, scoped through environment → project.
   const service = serviceScope(db);
   const rows = await db
@@ -123,7 +195,7 @@ export async function hasOwnDomain(db: DrizzleDB, organizationId: string) {
  * Invite a teammate: a second person is a Member, or an invitation is
  * pending. An Agent is a Member that is not a person, so it never counts.
  */
-export async function hasTeammate(db: DrizzleDB, organizationId: string) {
+export async function hasTeammate({ db, organizationId }: StepFacts) {
   const [people] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(member)
@@ -148,7 +220,7 @@ export async function hasTeammate(db: DrizzleDB, organizationId: string) {
 }
 
 /** Get alerts when something breaks: it has a notification destination. */
-export function hasAlerts(db: DrizzleDB, organizationId: string) {
+export function hasAlerts({ db, organizationId }: StepFacts) {
   return any(
     db
       .select({ notificationId: notification.notificationId })
@@ -159,13 +231,19 @@ export function hasAlerts(db: DrizzleDB, organizationId: string) {
 }
 
 /** Each step's rule, by id. */
-export const STEP_DONE: Record<
-  StepId,
-  (db: DrizzleDB, organizationId: string) => Promise<boolean>
-> = {
-  server: hasServer,
-  deploy: hasDeployed,
-  domain: hasOwnDomain,
-  invite: hasTeammate,
-  alerts: hasAlerts,
-};
+export const STEP_DONE: Record<StepId, (facts: StepFacts) => Promise<boolean>> =
+  {
+    server: hasServer,
+    deploy: hasDeployed,
+    'console-domain': hasConsoleDomain,
+    email: hasEmail,
+    domain: hasOwnDomain,
+    invite: hasTeammate,
+    alerts: hasAlerts,
+    'second-server': hasSecondServer,
+  };
+
+/** The steps this Instance's mode shows, in order. */
+export function stepIdsFor(isHosted: boolean): readonly StepId[] {
+  return isHosted ? HOSTED_STEP_IDS : SELF_HOSTED_STEP_IDS;
+}

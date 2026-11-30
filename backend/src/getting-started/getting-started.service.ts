@@ -1,5 +1,7 @@
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { and, eq } from 'drizzle-orm';
+import { canSendMail } from '../auth/mail-configured';
 import { DRIZZLE } from '../db/drizzle.module';
 import type { DrizzleDB } from '../db/drizzle.module';
 import { gettingStartedDismissal } from '../db/schema';
@@ -7,8 +9,8 @@ import { InstanceMode } from '../instance-mode/instance-mode.service';
 import type { InstanceModeName } from '../instance-mode/instance-mode';
 import { PermissionService } from '../rbac/permission.service';
 import type { PermissionCtx } from '../rbac/permission.service';
-import { STEP_DONE, STEP_IDS } from './getting-started-steps';
-import type { StepId } from './getting-started-steps';
+import { STEP_DONE, stepIdsFor } from './getting-started-steps';
+import type { StepFacts, StepId } from './getting-started-steps';
 
 /** What `GET /getting-started` answers: everything the checklist draws. */
 export interface GettingStarted {
@@ -30,14 +32,21 @@ export class GettingStartedService {
     @Inject(DRIZZLE) private readonly db: DrizzleDB,
     private readonly permissions: PermissionService,
     private readonly instanceMode: InstanceMode,
+    private readonly config: ConfigService,
   ) {}
 
   /** The steps, the mode and the dismissal, scoped to the caller's active Organization. */
   async read(ctx: PermissionCtx): Promise<GettingStarted> {
     await this.assertOwnerOrAdmin(ctx);
-    const organizationId = ctx.session.activeOrganizationId;
+    const facts: StepFacts = {
+      db: this.db,
+      organizationId: ctx.session.activeOrganizationId,
+      isHosted: this.instanceMode.isHosted,
+      canSendMail: canSendMail(this.config),
+    };
+    const stepIds = stepIdsFor(facts.isHosted);
     const [done, dismissal] = await Promise.all([
-      Promise.all(STEP_IDS.map((id) => STEP_DONE[id](this.db, organizationId))),
+      Promise.all(stepIds.map((id) => STEP_DONE[id](facts))),
       this.db
         .select({ id: gettingStartedDismissal.gettingStartedDismissalId })
         .from(gettingStartedDismissal)
@@ -47,7 +56,7 @@ export class GettingStartedService {
     return {
       mode: this.instanceMode.mode,
       dismissed: dismissal.length > 0,
-      steps: STEP_IDS.map((id, index) => ({ id, done: done[index] })),
+      steps: stepIds.map((id, index) => ({ id, done: done[index] })),
     };
   }
 
