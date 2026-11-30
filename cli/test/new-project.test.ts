@@ -85,6 +85,13 @@ function scripted(answers: Record<string, number | boolean | string[]> = {}) {
   return { prompter, asked, questions: () => asked.map((one) => one.question) };
 }
 
+const neverAsked: Prompter = {
+  choose: () => Promise.reject(new Error('asked a question')),
+  confirm: () => Promise.reject(new Error('asked a question')),
+  secret: () => Promise.reject(new Error('asked a question')),
+  text: () => Promise.reject(new Error('asked a question')),
+};
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -138,7 +145,12 @@ interface Options {
   environmentRefusal?: Response;
   /** `POST /projects/:id/config/plans` refused with this. */
   plansRefusal?: Response;
-  terminal: Prompter;
+  /** Run in a terminal, answering through this; none, as in CI, otherwise. */
+  terminal?: Prompter;
+  /** `cloudgate deploy`'s flags. */
+  argv?: string[];
+  /** `GET /applications/app_web/domains`; none by default. */
+  domains?: unknown[];
 }
 
 let root: string;
@@ -163,11 +175,16 @@ function instance() {
     plans: [] as unknown[],
     uploads: 0,
     deployments: 0,
+    applied: [] as unknown[],
   };
   let configText = 'version: 1\nservices: {}\n';
   let configVersion = 1;
   const projects = [{ projectId: 'prj_old', name: 'shop' }];
   const environments: { environmentId: string; name: string }[] = [];
+  /** The Applications an Apply made, by Config name. */
+  const applications: string[] = [];
+  /** A stored plan's text, until its Apply stores it. */
+  let planned: string | undefined;
 
   async function deploy(options: Options) {
     const out = { stdout: '', stderr: '' };
@@ -242,23 +259,116 @@ function instance() {
       if (path === '/projects/prj_new/config/plans' && method === 'POST') {
         if (options.plansRefusal) return options.plansRefusal;
         made.plans.push(body());
-        // The new Environment has nothing in it, and the text no app.
-        configText = (body() as { text: string }).text;
-        configVersion += 1;
+        const { text } = body() as { text: string };
+        // A text naming the web creates it in the empty Environment; one
+        // naming no app is stored at once.
+        const steps =
+          /^ {2}web:/m.test(text) && !applications.includes('web')
+            ? [{ action: 'create', configName: 'web', kind: 'web' }]
+            : [];
+        if (steps.length === 0) {
+          configText = text;
+          configVersion += 1;
+        } else {
+          planned = text;
+        }
         return json(
           {
-            stored: true,
+            stored: steps.length === 0,
             plans: environments.map((one) => ({
               planId: 'pln_1',
               environmentId: one.environmentId,
-              status: 'unchanged',
-              steps: [],
+              status: steps.length === 0 ? 'unchanged' : 'open',
+              steps,
               notes: [],
               results: null,
             })),
           },
           201,
         );
+      }
+      if (path === '/environments/env_new/plan/apply' && method === 'POST') {
+        made.applied.push(body());
+        applications.push('web');
+        configText = planned ?? configText;
+        configVersion += 1;
+        return json({
+          planId: 'pln_1',
+          environmentId: 'env_new',
+          status: 'applied',
+          steps: [{ action: 'create', configName: 'web', kind: 'web' }],
+          notes: [],
+          results: [
+            {
+              configName: 'web',
+              action: 'create',
+              status: 'applied',
+              message: null,
+            },
+          ],
+        });
+      }
+      if (path === '/environments/env_new') {
+        return json({
+          environmentId: 'env_new',
+          name: 'production',
+          services: applications.map((configName) => ({
+            serviceType: 'application',
+            serviceId: `app_${configName}`,
+            name: configName,
+            configName,
+          })),
+        });
+      }
+      if (
+        path === '/environments/env_new/config/sources' &&
+        applications.includes('web')
+      ) {
+        return json({
+          keptIn: 'cloudgate',
+          readable: true,
+          services: [
+            { configName: 'web', kind: 'web', source: 'folder', folder: '.' },
+          ],
+        });
+      }
+      if (path === '/applications/app_web' && method === 'GET') {
+        return json({ applicationId: 'app_web', sourceType: 'drop' });
+      }
+      if (path === '/applications/app_web/domains') {
+        return json(options.domains ?? []);
+      }
+      if (path === '/applications/app_web/deployments' && method === 'GET') {
+        return json([]);
+      }
+      if (path === '/applications/app_web/drop/compare') {
+        return json({ missing: ['package.json'], unchanged: 0, deleted: 0 });
+      }
+      if (path === '/applications/app_web/drop/apply') {
+        made.uploads += 1;
+        return json({ applicationId: 'app_web', sourceType: 'drop' });
+      }
+      if (path === '/applications/app_web/deployments' && method === 'POST') {
+        made.deployments += 1;
+        return json(
+          {
+            deploymentId: 'dpl_web',
+            status: 'pending',
+            createdAt: '2026-11-13T12:00:00.000Z',
+            startedAt: null,
+            finishedAt: null,
+          },
+          201,
+        );
+      }
+      if (path === '/deployments/dpl_web') {
+        return json({
+          deploymentId: 'dpl_web',
+          status: 'done',
+          createdAt: '2026-11-13T12:00:00.000Z',
+          startedAt: '2026-11-13T12:00:05.000Z',
+          finishedAt: '2026-11-13T12:01:05.000Z',
+        });
       }
       if (path === '/environments/env_new/config/sources') {
         return json({ keptIn: 'cloudgate', readable: true, services: [] });
@@ -268,21 +378,25 @@ function instance() {
         made.deployments += 1;
       return new Response(null, { status: 599 });
     };
+    const terminal = options.terminal !== undefined;
     const code = await run({
-      argv: ['deploy'],
+      argv: ['deploy', ...(options.argv ?? [])],
       env: { CLOUDGATE_KEY: 'cg_secret', CLOUDGATE_INSTANCE: 'cloud.acme.dev' },
       cwd: folder,
-      prompter: options.terminal,
-      stdinIsTTY: true,
-      stdoutIsTTY: true,
-      stderrIsTTY: true,
+      prompter: options.terminal ?? neverAsked,
+      stdinIsTTY: terminal,
+      stdoutIsTTY: terminal,
+      stderrIsTTY: terminal,
       stdout: (text) => (out.stdout += text),
       stderr: (text) => (out.stderr += text),
       fetch: (input, init) =>
         Promise.resolve(respond(input as string, init ?? {})),
-      openSocket: () => {
-        throw new Error('opened a log stream');
-      },
+      // A Deployment log that sends nothing; its end is read from the
+      // Deployment.
+      openSocket: () => ({
+        addEventListener: () => undefined,
+        close: () => undefined,
+      }),
       sleep: () => new Promise((resolve) => setImmediate(resolve)),
       interrupts: { listen: () => () => undefined },
       now: () => new Date('2026-11-13T12:00:00Z'),
@@ -597,5 +711,143 @@ describe('createProjectHere', () => {
     expect(shop.made.projects).toHaveLength(1);
     expect(shop.made.uploads).toBe(0);
     expect(shop.made.deployments).toBe(0);
+  });
+});
+
+/**
+ * `cloudgate deploy --new-project <name>` with no terminal, as an AI coding
+ * agent runs it (spec #205), where the CLI e2e suite cannot reach: a Cloud
+ * account, and the choice between several places. Its walk on a Server is
+ * that suite's.
+ */
+describe('deployNewProject', () => {
+  /** The starter --new-project saves: one web built from the folder. */
+  const WITH_WEB = STARTER.replace(
+    /# Add your apps[^]*$/,
+    [
+      '# Change it, then run cloudgate deploy here: it shows the plan, applies it',
+      '# on a yes, and builds each app from its folder.',
+      'version: 1',
+      'services:',
+      '  # This folder, built and served as a web app. An app built from a',
+      '  # subfolder of it names that subfolder instead: { folder: apps/web }',
+      '  web:',
+      '    kind: web',
+      '    source: { folder: . }',
+      '',
+    ].join('\n'),
+  );
+
+  it('in a Cloud account, makes the Project there in --region, applies its plan without --yes, deploys the folder, and with --detach --json prints the Service’s console page as its address', async () => {
+    const shop = instance();
+
+    const result = await shop.deploy({
+      servers: [],
+      argv: [
+        '--new-project',
+        'storefront',
+        '--region',
+        'eu-west-1',
+        '--detach',
+        '--json',
+      ],
+    });
+
+    expect(result.stderr).not.toContain('Error');
+    expect(result.code).toBe(0);
+    expect(shop.made.environments).toEqual([
+      {
+        name: 'production',
+        projectId: 'prj_new',
+        deployTarget: {
+          kind: 'cloud',
+          cloudAccountId: 'cla_1',
+          region: 'eu-west-1',
+        },
+      },
+    ]);
+    // Sent once, as the run's own plan, from the empty config's version.
+    expect(shop.made.plans).toEqual([{ text: WITH_WEB, version: 1 }]);
+    expect(readFileSync(join(folder, 'cloudgate.yaml'), 'utf8')).toBe(WITH_WEB);
+    expect(shop.made.applied).toHaveLength(1);
+    expect(shop.made.uploads).toBe(1);
+    expect(shop.made.deployments).toBe(1);
+    // One JSON object, and nothing else, on stdout.
+    expect(JSON.parse(result.stdout)).toEqual({
+      service: 'web',
+      deploymentId: 'dpl_web',
+      status: 'pending',
+      consoleUrl: 'https://cloud.acme.dev/applications/app_web/deployments',
+      address: 'https://cloud.acme.dev/applications/app_web',
+    });
+    expect(result.stderr).toContain('production: 1 to create');
+  });
+
+  it('refuses a Cloud account without --region, exit 2, making nothing', async () => {
+    const shop = instance();
+
+    const result = await shop.deploy({
+      servers: [],
+      argv: ['--new-project', 'storefront'],
+    });
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain(
+      'Error: Acme AWS is a Cloud account, so a new Project there needs a region; nothing was created',
+    );
+    expect(result.stderr).toContain('--region us-east-1');
+    expect(shop.made.projects).toEqual([]);
+  });
+
+  it('refuses several places to deploy without --server, exit 2, listing them and making nothing', async () => {
+    const shop = instance();
+
+    const result = await shop.deploy({ argv: ['--new-project', 'storefront'] });
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain(
+      'Error: Shop Inc has 2 places a new Project can deploy to: web-1 (203.0.113.10), Acme AWS (AWS 123456789012); nothing was created',
+    );
+    expect(result.stderr).toContain('Pass --server <name|id> to pick one.');
+    expect(shop.made.projects).toEqual([]);
+  });
+
+  it('deploys to the Server --server names, and after the build ends done prints its generated Domain', async () => {
+    const shop = instance();
+
+    const result = await shop.deploy({
+      argv: ['--new-project', 'storefront', '--server', 'WEB-1'],
+      domains: [{ host: 'app-a1b2c3-203-0-113-10.sslip.io', https: true }],
+    });
+
+    expect(result.stderr).not.toContain('Error');
+    expect(result.code).toBe(0);
+    expect(shop.made.environments).toEqual([
+      {
+        name: 'production',
+        projectId: 'prj_new',
+        deployTarget: { kind: 'server', serverId: 'srv_1' },
+      },
+    ]);
+    expect(result.stderr).toContain('✓ web: Deployment dpl_web done');
+    expect(result.stdout).toMatch(
+      /production: 1 to create[^]*Address {2}https:\/\/app-a1b2c3-203-0-113-10\.sslip\.io\n$/,
+    );
+  });
+
+  it('refuses a name already used, exit 1, making nothing', async () => {
+    const shop = instance();
+
+    const result = await shop.deploy({
+      servers: [],
+      argv: ['--new-project', 'shop', '--region', 'eu-west-1'],
+      taken: ['shop'],
+    });
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(
+      'Error: a Project named shop is already in Shop Inc; nothing was created',
+    );
+    expect(shop.made.environments).toEqual([]);
   });
 });

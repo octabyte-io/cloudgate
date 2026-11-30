@@ -32,7 +32,11 @@ import {
 } from '../folder-link.js';
 import { columns } from '../format.js';
 import { askFirstDeploy, asksFirstDeploy } from '../first-deploy.js';
-import { createProjectHere } from '../new-project.js';
+import {
+  createProjectHere,
+  deployNewProject,
+  newProjectName,
+} from '../new-project.js';
 import { deployProjectFolder } from '../project-deploy.js';
 import { kindRefusal, sourceOf } from '../service-status.js';
 import type { ServiceSource } from '../service-status.js';
@@ -66,6 +70,8 @@ export const deploy: Command = {
 USAGE
   cloudgate deploy [folder] [--env <name|id>] [--detach [--json]]
                    [--switch-source] [--full] [--yes]
+  cloudgate deploy --new-project <name> [--server <name|id>]
+                   [--region <region>] [--detach [--json]]
 
   Uploads the linked folder (the one holding the nearest .cloudgate/), or
   [folder]; with no link, the current folder. Uncommitted files are
@@ -98,6 +104,18 @@ USAGE
   or an image, console-managed entries and databases are skipped.
   --service deploys one app only.
 
+  --new-project <name>, in a folder with no link, asks nothing: it makes
+  the Project with one Environment, production, deploying to your only
+  ready Server or Cloud account, or the one --server names (a Cloud
+  account also takes --region). It links this folder as the whole Project,
+  writes a cloudgate.yaml with one web app built from this folder, applies
+  that plan without --yes (it only creates), deploys it, and prints its
+  address: its generated Domain on a Server, its console page in a Cloud
+  account. Refused, with nothing made: several places to deploy and no
+  --server (exit 2, listing them), none (get a Server in the console), a
+  Project already named so, a cloudgate.yaml already here, and --project,
+  --env or --service beside it.
+
 FLAGS
   --org <name|id>        Organization            (CLOUDGATE_ORG)
   --project <name|id>    Project                 (CLOUDGATE_PROJECT)
@@ -113,6 +131,11 @@ FLAGS
   --yes                  In a Project folder, apply the plan without
                          asking; one that destroys a Service or makes a
                          major upgrade is still refused
+  --new-project <name>   Make a new Project here and deploy this folder
+                         to it, asking nothing
+  --server <name|id>     With --new-project, the Server or Cloud account
+                         it deploys to
+  --region <region>      With --new-project in a Cloud account, its region
   --instance <url>       The Instance to deploy to (CLOUDGATE_INSTANCE)
 `,
   options: {
@@ -122,6 +145,9 @@ FLAGS
     'switch-source': { type: 'boolean' },
     full: { type: 'boolean' },
     yes: { type: 'boolean' },
+    'new-project': { type: 'string' },
+    server: { type: 'string' },
+    region: { type: 'string' },
   },
   maxPositionals: 1,
   async run(context) {
@@ -131,6 +157,11 @@ FLAGS
         '--json goes with --detach',
         'A watched Deployment prints its log; run cloudgate deploy --detach --json for a result to parse.',
       );
+    }
+    // A new Project made here and deployed, asking nothing (spec #205).
+    const newProject = newProjectName(context);
+    if (newProject !== undefined) {
+      return deployNewProject(context, uploadFolder(context), newProject);
     }
     // A Project folder (ADR-0080) is deployed whole: every app its config
     // builds from a subfolder of it.

@@ -84,6 +84,27 @@ function skipReason(entry: ConfigEntry): string {
   }
 }
 
+/** An app a root deploy started a Deployment of, and where it stands. */
+export interface DeployedApp {
+  configName: string;
+  applicationId: string;
+  /** As it was queued with `--detach`, else as it ended. */
+  deployment: DeploymentView;
+  /** Where the console shows its Deployments. */
+  consoleUrl: string;
+}
+
+/** What a caller that made the Project folder itself changes of the run. */
+export interface ProjectFolderRun {
+  /** Apply the plan without asking, as `--yes` does, with its refusals. */
+  readonly applyWithoutAsking?: boolean;
+  /**
+   * Says the run's result itself: in place of the table or JSON `--detach`
+   * prints, or after a followed run whose every build ended done.
+   */
+  readonly report?: (apps: readonly DeployedApp[]) => Promise<void>;
+}
+
 /**
  * `connected` is the run's connection when it already has one, as a first
  * `deploy` that has just made the folder a Project folder does.
@@ -92,6 +113,7 @@ export async function deployProjectFolder(
   context: CommandContext,
   project: FoundProjectFolder,
   connected?: Connection,
+  run: ProjectFolderRun = {},
 ): Promise<ExitCode> {
   const { out, values } = context;
   const { link, folder } = project;
@@ -117,7 +139,9 @@ export async function deployProjectFolder(
   const copy = readWorkingCopy(folder, out);
   refuseMissingFolders(folder, copy, inputs.service?.value);
   const plan = await runPlanStep(context, client, project, {
-    yes: values.yes === true,
+    yes: values.yes === true || run.applyWithoutAsking === true,
+    // `--json` keeps stdout for its one object.
+    planOnStderr: values.json === true,
     // Every folder-source app here is uploaded and built next, unless
     // --service picks one.
     ...(inputs.service === undefined
@@ -248,8 +272,25 @@ export async function deployProjectFolder(
     if (!session) endings.set(entry.configName, { kind: 'missing' });
   }
 
+  const deployed: DeployedApp[] = sessions.flatMap(({ entry, session }) => {
+    const ending = endings.get(entry.configName);
+    return session && ending && ending.kind !== 'missing'
+      ? [
+          {
+            configName: entry.configName,
+            applicationId: session.target.service.id,
+            deployment: ending.deployment,
+            consoleUrl: deploymentsPage(
+              connection.instance.url,
+              session.target.service.id,
+            ),
+          },
+        ]
+      : [];
+  });
   if (values.detach) {
-    printQueued(context, connection.instance.url, sessions, endings);
+    if (run.report) await run.report(deployed);
+    else printQueued(context, deployed);
   }
   let allDone = plan.kind !== 'applied' || plan.failed === 0;
   for (const { entry } of sessions) {
@@ -268,6 +309,7 @@ export async function deployProjectFolder(
   for (const entry of skipped) {
     out.note(`- ${entry.configName}: skipped, ${skipReason(entry)}`);
   }
+  if (!values.detach && allDone && run.report) await run.report(deployed);
   return allDone ? EXIT.ok : EXIT.failed;
 }
 
@@ -375,23 +417,14 @@ function endingLine(name: string, deployment: DeploymentView): string {
 /** `--detach`: each queued Deployment, as a table or, with `--json`, JSON. */
 function printQueued(
   context: CommandContext,
-  instance: string,
-  sessions: readonly Build[],
-  endings: ReadonlyMap<string, Ending>,
+  deployed: readonly DeployedApp[],
 ): void {
-  const rows = sessions.flatMap(({ entry, session }) => {
-    const ending = endings.get(entry.configName);
-    return ending?.kind === 'queued' && session
-      ? [
-          {
-            service: entry.configName,
-            deploymentId: ending.deployment.deploymentId,
-            status: ending.deployment.status,
-            consoleUrl: deploymentsPage(instance, session.target.service.id),
-          },
-        ]
-      : [];
-  });
+  const rows = deployed.map((app) => ({
+    service: app.configName,
+    deploymentId: app.deployment.deploymentId,
+    status: app.deployment.status,
+    consoleUrl: app.consoleUrl,
+  }));
   if (context.values.json) {
     context.out.json(rows);
     return;

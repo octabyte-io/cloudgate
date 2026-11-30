@@ -4,6 +4,19 @@ The Cloudgate CLI's own changes, published to npm as `@octabyte-io/cloudgate`. A
 
 ## Unreleased
 
+### `deploy --new-project <name>` makes a Project and deploys, asking nothing
+
+In a folder with no link, `cloudgate deploy --new-project <name>` makes the Project, its Environment `production` and its Cloudgate-kept config, links the folder as its Project folder and deploys it, with no question, so an AI coding agent can ship a new app in one command (spec #205, #207). It works with `--no-input`, `CI` and `--detach --json`.
+
+- **Where it deploys**: the Organization's only ready deploy Server or Cloud account, or the one `--server <name|id>` names. A Cloud account also takes `--region`. Several and no `--server` is refused, listing them (exit 2); none is refused, pointing to the console's Servers page (exit 1).
+- **What it deploys**: the `cloudgate.yaml` it writes names one `web` built from the folder itself (`source: { folder: . }`). It applies that plan without `--yes`, since every step is a create in the Project it has just made (ADR-0080, amended); every other root deploy still needs `--yes` with no terminal.
+- **What it prints**: once the build ends done, the web's address: its generated Domain on a Server, or its console page in a Cloud account, where no host is generated. With `--detach` it prints the Deployment, its status, the console URL and the address; with `--json`, as one object (`service`, `deploymentId`, `status`, `consoleUrl`, `address`).
+- **Refused, with nothing made**: a name a Project of the Organization already has (exit 1), a `cloudgate.yaml` already in the folder (exit 1), a folder already linked, and `--project`, `--env` or `--service` (or their variables) beside it (exit 2). `--server` and `--region` without `--new-project` are refused too.
+
+### A root deploy's `--detach --json` prints only JSON on stdout
+
+In a Project folder, `deploy --detach --json` printed the plan on stdout before its JSON. With `--json` the plan now goes to stderr, so stdout is the one JSON value.
+
 ## 0.1.2
 
 ### `cloudgate.yml` is read beside `cloudgate.yaml`

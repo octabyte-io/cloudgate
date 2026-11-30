@@ -26,6 +26,27 @@ export const STARTER_PROJECT_CONFIG = [
   "",
 ].join("\n");
 
+/**
+ * The Project config `cloudgate deploy --new-project` starts a Project with
+ * (spec #205): the same Cloudgate-kept starter, but naming one app, a `web`
+ * built from the Project folder itself (`folder: .`), which the same run
+ * plans, applies and deploys. Shared so the backend's suite can hold it to
+ * the config parser.
+ */
+export const NEW_PROJECT_DEPLOY_CONFIG = [
+  "# This Project's config. Cloudgate keeps it; this file is your working copy.",
+  "# Change it, then run cloudgate deploy here: it shows the plan, applies it",
+  "# on a yes, and builds each app from its folder.",
+  "version: 1",
+  "services:",
+  "  # This folder, built and served as a web app. An app built from a",
+  "  # subfolder of it names that subfolder instead: { folder: apps/web }",
+  "  web:",
+  "    kind: web",
+  "    source: { folder: . }",
+  "",
+].join("\n");
+
 /** `POST /projects`: the Project made. */
 export const createdProjectSchema = z.object({
   projectId: z.string(),

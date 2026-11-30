@@ -64,6 +64,8 @@ export async function runPlanStep(
      * their previous uploads (#28).
      */
     readonly folderSourcesDeployedNextIn?: string;
+    /** Print the plans on stderr, as `--json` keeps stdout for its object. */
+    readonly planOnStderr?: boolean;
   },
 ): Promise<PlanStepOutcome> {
   const { out, prompter } = context;
@@ -99,7 +101,10 @@ export async function runPlanStep(
   const names = await environmentNames(client, link.projectId);
   const nameOf = (plan: PlanView) =>
     names.get(plan.environmentId) ?? plan.environmentId;
-  for (const plan of saved.plans) printPlan(out, nameOf(plan), plan);
+  const write = options.planOnStderr
+    ? (text: string) => out.note(text.replace(/\n$/, ''))
+    : (text: string) => out.data(text);
+  for (const plan of saved.plans) printPlan(out, write, nameOf(plan), plan);
 
   const pending = saved.plans
     .filter((plan) => plan.steps.length > 0)
@@ -208,17 +213,22 @@ const CREATES = new Set(['create', 'network-create']);
 const DESTROYS = new Set(['destroy', 'network-remove']);
 
 /** One Environment's plan: a count line, then a line per step and note. */
-function printPlan(out: Output, environment: string, plan: PlanView): void {
+function printPlan(
+  out: Output,
+  write: (text: string) => void,
+  environment: string,
+  plan: PlanView,
+): void {
   if (plan.steps.length === 0) {
-    out.data(`${environment}: no changes\n`);
+    write(`${environment}: no changes\n`);
   } else {
     const creates = plan.steps.filter((s) => CREATES.has(s.action)).length;
     const destroys = plan.steps.filter((s) => DESTROYS.has(s.action)).length;
     const changes = plan.steps.length - creates - destroys;
-    out.data(
+    write(
       `${environment}: ${creates} to create, ${changes} to change, ${destroys} to destroy\n`,
     );
-    for (const step of plan.steps) out.data(`${stepLine(step)}\n`);
+    for (const step of plan.steps) write(`${stepLine(step)}\n`);
   }
   for (const note of plan.notes) {
     if (!note.message) continue;
@@ -227,7 +237,7 @@ function printPlan(out: Output, environment: string, plan: PlanView): void {
     // warning, so it goes to stderr with the others (`output.ts`), and stdout
     // stays the plan alone.
     if (note.kind === 'same-machine') out.note(`⚠ ${note.message}`);
-    else out.data(`  note: ${note.message}\n`);
+    else write(`  note: ${note.message}\n`);
   }
 }
 
