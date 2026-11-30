@@ -28,7 +28,17 @@ export const CLOUDGATE_HOSTED_URL = "https://cloudgate.octabyte.app";
 const LINK =
   "font-medium text-brand-tx underline-offset-3 hover:underline focus-visible:underline";
 
-export function SameMachineNote({ className }: { className?: string }) {
+export function SameMachineNote({
+  className,
+  subject = "this Service",
+}: {
+  className?: string;
+  /**
+   * What is lost with the machine: the one Service being put there, or, on
+   * the Getting started checklist's Server step, "the Services on it".
+   */
+  subject?: string;
+}) {
   const selfHosted = useInstanceMode().data === "self-hosted";
   if (!selfHosted) return null;
   return (
@@ -39,9 +49,9 @@ export function SameMachineNote({ className }: { className?: string }) {
         className,
       )}
     >
-      Cloudgate itself runs on this machine. If the machine is lost, this
-      Service and all of Cloudgate&apos;s records go with it: Projects,
-      Servers, settings and Deployment history.{" "}
+      Cloudgate itself runs on this machine. If the machine is lost, {subject}{" "}
+      and all of Cloudgate&apos;s records go with it: Projects, Servers,
+      settings and Deployment history.{" "}
       <Link href="/servers" className={LINK}>
         Add a Server
       </Link>{" "}

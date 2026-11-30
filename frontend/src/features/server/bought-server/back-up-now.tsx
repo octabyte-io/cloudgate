@@ -4,10 +4,10 @@ import { Modal } from "@/components/console/modal";
 import { toast } from "@/components/console/toast";
 import { Button } from "@/components/ui/button";
 import type { BoughtServerView } from "@/lib/api/endpoints/bought-servers";
+import { useBackUpNow, useServerBackups } from "@/lib/api/use-bought-servers";
 import { usePermission } from "@/lib/auth/use-permission";
 import { Icon } from "@/lib/design/icons";
 
-import { useBackUpNow, useServerBackups } from "../buy/use-bought-servers";
 import {
   BACKUPS_NOTE_ID,
   BACKUPS_READY_NOTE_ID,

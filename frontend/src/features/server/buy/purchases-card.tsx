@@ -1,18 +1,17 @@
 import { useState } from "react";
 
+import { stageMark } from "@/components/console/buy/stage-mark";
 import { Card } from "@/components/console/card";
 import { StatusPill } from "@/components/console/status-pill";
 import { Button } from "@/components/ui/button";
 import type { ServerPurchase } from "@/lib/api/endpoints/bought-servers";
 import { errorMessage } from "@/lib/api/error-message";
-
-import { stageMark } from "../bought-server/stage-mark";
-import { centsUsd } from "./buy-summary";
 import {
   useCancelPurchase,
   useFinishPaying,
   useServerPurchases,
-} from "./use-bought-servers";
+} from "@/lib/api/use-bought-servers";
+import { centsUsd } from "@/lib/buy/buy-charges";
 
 /**
  * The Bought Servers not made yet (ADR-0071), above the fleet: each counts

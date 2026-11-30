@@ -2,10 +2,10 @@ import type {
   CatalogueLocation,
   CatalogueSize,
 } from "@/lib/api/endpoints/bought-servers";
+import { offerIn, wholeUsd } from "@/lib/buy/buy-model";
+import type { Guess } from "@/lib/buy/where-you-are";
 import { cn } from "@/lib/utils";
 
-import { offerIn, wholeUsd } from "./buy-model";
-import type { Guess } from "./where-you-are";
 import { LAND_PATH, WORLD, project } from "./world-land";
 
 /** What a pin says under its city once a size is chosen. */

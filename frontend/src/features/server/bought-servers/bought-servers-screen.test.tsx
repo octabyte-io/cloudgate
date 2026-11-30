@@ -42,7 +42,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const { BoughtServersScreen } = await import("./bought-servers-screen");
-const { PURCHASES_POLL_MS } = await import("../buy/use-bought-servers");
+const { PURCHASES_POLL_MS } = await import("@/lib/api/use-bought-servers");
 const { SERVER_CREATE_REFUSAL } = await import("../use-server");
 
 const HELSINKI = { city: "Helsinki", country: "FI" };

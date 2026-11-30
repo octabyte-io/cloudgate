@@ -10,24 +10,24 @@ import type {
 } from "@/lib/api/endpoints/bought-servers";
 import type { TemplateSummary } from "@/lib/api/endpoints/templates";
 import { errorMessage } from "@/lib/api/error-message";
+import { useBoughtServerCatalogue } from "@/lib/api/use-bought-servers";
+import { SUGGESTED_MEMORY_GB } from "@/lib/buy/buy-model";
+import { openingSuggestion } from "@/lib/buy/suggestions";
+import { useBuyForm } from "@/lib/buy/use-buy-form";
+import { useWhereYouAre } from "@/lib/buy/use-where-you-are";
+import { byDistance } from "@/lib/buy/where-you-are";
+import { wizardHref } from "@/lib/wizard-state";
 
-import { SUGGESTED_MEMORY_GB } from "../server/buy/buy-model";
 import { BuyOptions } from "../server/buy/buy-options";
 import { BuySummary } from "../server/buy/buy-summary";
-import { useWhereYouAre } from "../server/buy/location-chooser";
-import { closestAndCheapest } from "../server/buy/suggestions";
-import { useBoughtServerCatalogue } from "../server/buy/use-bought-servers";
-import { useBuyForm } from "../server/buy/use-buy-form";
-import { byDistance } from "../server/buy/where-you-are";
-import { wizardHref } from "./wizard-state";
 
 /**
  * *Buy a Server* inside the wizard: the Buy screen's own two columns and
  * parts (`features/server/buy/`), every option on the left and the summary
  * with Buy on the right, kept in view, and the same Location card with its
- * map (#127). It opens on the Closest suggestion, worked out from the
- * browser's time zone here and never sent, so a first-time buyer can press
- * Buy without choosing anything.
+ * map (#127). It shows Closest and Cheapest and opens on Cheapest, worked
+ * out from the browser's time zone here and never sent, so a first-time
+ * buyer can press Buy without choosing anything.
  *
  * Unlike the Buy screen, Buy comes back to the wizard: Checkout and a
  * bank's check return to it, and a Server charged at once is followed here.
@@ -89,9 +89,8 @@ function Chooser({
   // Worked out once, from the time zone: the form opens on it, and is the
   // buyer's from then on, so Show where I am reorders the cities but does not
   // change a choice.
-  const [start] = useState(
-    () =>
-      closestAndCheapest(ordered, catalogue.sizes, SUGGESTED_MEMORY_GB).closest,
+  const [start] = useState(() =>
+    openingSuggestion(ordered, catalogue.sizes, SUGGESTED_MEMORY_GB),
   );
   const form = useBuyForm(catalogue, start);
 

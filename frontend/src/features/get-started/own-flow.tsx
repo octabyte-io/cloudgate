@@ -4,13 +4,13 @@ import { Card } from "@/components/console/card";
 import { Skeleton } from "@/components/console/skeleton";
 import type { TemplateSummary } from "@/lib/api/endpoints/templates";
 import { usePermission } from "@/lib/auth/use-permission";
+import type { WizardState } from "@/lib/wizard-state";
 
 import { OwnConnect } from "./own-connect";
 import { OwnServerForm } from "./own-server-form";
 import { PlanStep } from "./plan-step";
 import { useWizardServerRoom } from "./use-get-started";
 import { AskAdmin } from "./wizard-parts";
-import type { WizardState } from "./wizard-state";
 
 /**
  * The own-server path: a plan first where the Hosted instance needs one

@@ -1,4 +1,4 @@
-import { wholeUsd } from "../buy/buy-model";
+import { wholeUsd } from "@/lib/buy/buy-model";
 
 /** US cents a month as whole dollars: `$5/month`. */
 export function perMonth(cents: number): string {

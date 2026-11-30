@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 
-import { STARTER_PROJECT_CONFIG } from 'api-schemas';
+import { NEW_PROJECT_DEPLOY_CONFIG, STARTER_PROJECT_CONFIG } from 'api-schemas';
 import { parse } from 'dotenv';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
@@ -31,6 +31,7 @@ import { EnvironmentsService } from '../../src/environments/environments.service
 import { ProjectsService } from '../../src/projects/projects.service';
 import { PtyChannelService } from '../../src/realtime/channels/pty-channel.service';
 import type { StreamChannel } from '../../src/realtime/channels/stream-channel';
+import { InstanceMode } from '../../src/instance-mode/instance-mode.service';
 import { PermissionService } from '../../src/rbac/permission.service';
 import type {
   ExecOptions,
@@ -1915,6 +1916,326 @@ describe('Cloudgate CLI (e2e)', () => {
           expect(planned.stdout).toContain(
             'production: 1 to create, 0 to change, 0 to destroy\n  + web (web) create\n',
           );
+        } finally {
+          removeFolder(repo);
+        }
+      });
+    });
+
+    describe('deploy --new-project', () => {
+      /** A deploy Server of the seeded Organization, at a documentation address. */
+      async function serverNamed(
+        organizationId: string,
+        name: string,
+        ipAddress: string,
+      ) {
+        const [row] = await ctx.db
+          .insert(schema.server)
+          .values({ name, ipAddress, port: 22, organizationId })
+          .returning();
+        return row;
+      }
+
+      /**
+       * A Server reached over SSH, which this box has none of: each command
+       * sent to one runs on this machine instead, its `/etc/cloudgate` being
+       * {@link platformRoot}, through the builder's stand-in.
+       */
+      function serversRunHere() {
+        // What the Server's setup made there.
+        mkdirSync(join(platformRoot, 'traefik', 'dynamic'), {
+          recursive: true,
+        });
+        const exec = ctx.app.get(RemoteExecService);
+        return jest
+          .spyOn(exec, 'execAsyncRemote')
+          .mockImplementation(async (_serverId, command, onData, options) => {
+            const result = await exec.execAsync(
+              command.replaceAll('/etc/cloudgate', platformRoot),
+              {
+                ...(options?.signal ? { signal: options.signal } : {}),
+                ...(options?.maxBuffer ? { maxBuffer: options.maxBuffer } : {}),
+                ...(options?.programOnStdin ? { programOnStdin: true } : {}),
+                ...(options?.env
+                  ? { env: { ...process.env, ...options.env } }
+                  : {}),
+              },
+            );
+            onData?.(result.stdout);
+            return result;
+          });
+      }
+
+      /** Every Project of the Organization, by name. */
+      async function projectNames(organizationId: string) {
+        return (
+          await ctx.db
+            .select({ name: schema.project.name })
+            .from(schema.project)
+            .where(eq(schema.project.organizationId, organizationId))
+        )
+          .map((row) => row.name)
+          .sort();
+      }
+
+      it('with no terminal and one ready Server, makes the Project on it, links the folder, applies its plan without --yes, deploys the folder as its web, and with --detach --json prints the generated Domain', async () => {
+        const seeded = await seededProject();
+        const web1 = await serverNamed(
+          seeded.organization.id,
+          'web-1',
+          '198.51.100.20',
+        );
+        const remote = serversRunHere();
+        const repo = emptyFolder('agent-app');
+        try {
+          writeFileSync(join(repo, 'index.js'), 'console.log("hi");\n');
+
+          const deployed = await runCli(
+            [
+              'deploy',
+              '--new-project',
+              'storefront',
+              '--no-input',
+              '--detach',
+              '--json',
+            ],
+            { home, cwd: repo, env: seeded.env },
+          );
+
+          expect(deployed.stderr).not.toContain('Error');
+          expect(deployed.code).toBe(0);
+          const [made] = await ctx.db
+            .select()
+            .from(schema.project)
+            .where(eq(schema.project.name, 'storefront'));
+          const [production] = await ctx.db
+            .select()
+            .from(schema.environment)
+            .where(eq(schema.environment.projectId, made.projectId));
+          expect(production).toMatchObject({
+            name: 'production',
+            deployTarget: { kind: 'server', serverId: web1.serverId },
+          });
+          const [web] = await ctx.db
+            .select()
+            .from(schema.application)
+            .where(
+              eq(schema.application.environmentId, production.environmentId),
+            );
+          // Built from the folder itself: `.` is the source, kept as `.`.
+          expect(web).toMatchObject({
+            configName: 'web',
+            serverId: web1.serverId,
+            sourceType: 'drop',
+            dropBuildPath: '.',
+          });
+          const sources = await request(server)
+            .get(`/environments/${production.environmentId}/config/sources`)
+            .set('x-api-key', seeded.key)
+            .set('x-organization-id', seeded.organization.id);
+          expect(sources.body).toMatchObject({
+            services: [{ configName: 'web', source: 'folder', folder: '.' }],
+          });
+          // The folder is its Project folder, its copy the config Cloudgate
+          // now keeps.
+          expect(readFileSync(join(repo, 'cloudgate.yaml'), 'utf8')).toBe(
+            NEW_PROJECT_DEPLOY_CONFIG,
+          );
+          expect(
+            (await configOf({ ...seeded, projectId: made.projectId })).text,
+          ).toBe(NEW_PROJECT_DEPLOY_CONFIG);
+          const link = JSON.parse(
+            readFileSync(join(repo, '.cloudgate', 'link.json'), 'utf8'),
+          ) as Record<string, unknown>;
+          expect(link).toMatchObject({
+            projectId: made.projectId,
+            environmentId: production.environmentId,
+          });
+          expect(link).not.toHaveProperty('serviceConfigName');
+
+          // The address is the web's generated Domain, plain HTTP on a
+          // documentation address no certificate could be issued for.
+          const [domain] = await ctx.db
+            .select()
+            .from(schema.domain)
+            .where(eq(schema.domain.applicationId, web.applicationId));
+          expect(domain.host).toMatch(/-198-51-100-20\.sslip\.io$/);
+          const printed = JSON.parse(deployed.stdout) as Record<
+            string,
+            unknown
+          >;
+          expect(printed).toEqual({
+            service: 'web',
+            deploymentId: expect.any(String) as string,
+            status: 'pending',
+            consoleUrl: `${instance}/applications/${web.applicationId}/deployments`,
+            address: `${domain.https ? 'https' : 'http'}://${domain.host}`,
+          });
+
+          // The one Deployment, of what was uploaded, ends done.
+          let status = 'pending';
+          for (let tries = 0; tries < 100 && status !== 'done'; tries += 1) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            const [row] = await ctx.db
+              .select({ status: schema.deployment.status })
+              .from(schema.deployment)
+              .where(
+                eq(
+                  schema.deployment.deploymentId,
+                  printed.deploymentId as string,
+                ),
+              );
+            status = row.status;
+          }
+          expect(status).toBe('done');
+          expect(
+            await ctx.db
+              .select()
+              .from(schema.deployment)
+              .where(eq(schema.deployment.applicationId, web.applicationId)),
+          ).toHaveLength(1);
+        } finally {
+          remote.mockRestore();
+          removeFolder(repo);
+        }
+      });
+
+      it('with several places to deploy and no --server, refuses listing them, exit 2, and makes nothing', async () => {
+        const seeded = await seededProject();
+        await serverNamed(seeded.organization.id, 'web-1', '198.51.100.20');
+        await serverNamed(seeded.organization.id, 'web-2', '198.51.100.21');
+        const repo = emptyFolder('agent-app');
+        try {
+          const refused = await runCli(
+            ['deploy', '--new-project', 'storefront'],
+            { home, cwd: repo, env: seeded.env },
+          );
+
+          expect(refused.code).toBe(2);
+          // Both, in the order the Instance lists its Servers.
+          const [line] = refused.stderr
+            .split('\n')
+            .filter((one) => one.startsWith('Error: '));
+          expect(line).toMatch(
+            `Error: ${seeded.organization.name} has 2 places a new Project can deploy to: `,
+          );
+          expect(line).toMatch(/; nothing was created$/);
+          expect(line).toContain('web-1 (198.51.100.20)');
+          expect(line).toContain('web-2 (198.51.100.21)');
+          expect(refused.stderr).toContain(
+            'Pass --server <name|id> to pick one.',
+          );
+          expect(await projectNames(seeded.organization.id)).toEqual(['shop']);
+          expect(existsSync(join(repo, '.cloudgate'))).toBe(false);
+        } finally {
+          removeFolder(repo);
+        }
+      });
+
+      it('on the Hosted instance with nowhere to deploy, refuses saying to add a Server in the console, exit 1, and makes nothing', async () => {
+        const seeded = await seededProject();
+        const hosted = jest
+          .spyOn(ctx.app.get(InstanceMode), 'isHosted', 'get')
+          .mockReturnValue(true);
+        const repo = emptyFolder('agent-app');
+        try {
+          const refused = await runCli(
+            ['deploy', '--new-project', 'storefront'],
+            { home, cwd: repo, env: seeded.env },
+          );
+
+          expect(refused.code).toBe(1);
+          expect(refused.stderr).toContain(
+            `Error: ${seeded.organization.name} has no Server or Cloud account a new Project can deploy to; nothing was created`,
+          );
+          expect(refused.stderr).toContain(
+            `Add a Server at ${instance}/servers`,
+          );
+          expect(await projectNames(seeded.organization.id)).toEqual(['shop']);
+          expect(existsSync(join(repo, '.cloudgate'))).toBe(false);
+        } finally {
+          hosted.mockRestore();
+          removeFolder(repo);
+        }
+      });
+
+      it('on a Self-hosted instance with no Server or Cloud account, deploys onto this machine, the platform host, and prints its generated Domain', async () => {
+        const seeded = await seededProject();
+        // The platform host's address, which a created web's Domain carries.
+        await ctx.db
+          .insert(schema.webServerSettings)
+          .values({ serverIp: '198.51.100.7' });
+        const repo = emptyFolder('agent-app');
+        try {
+          writeFileSync(join(repo, 'index.js'), 'console.log("hi");\n');
+
+          const deployed = await runCli(
+            ['deploy', '--new-project', 'storefront', '--no-input'],
+            { home, cwd: repo, env: seeded.env },
+          );
+
+          expect(deployed.stderr).not.toContain('Error');
+          expect(deployed.code).toBe(0);
+          expect(deployed.stderr).toContain(
+            '✓ Created Project storefront, its Environment production deploying to this machine (the platform host)\n',
+          );
+          const [made] = await ctx.db
+            .select()
+            .from(schema.project)
+            .where(eq(schema.project.name, 'storefront'));
+          const [production] = await ctx.db
+            .select()
+            .from(schema.environment)
+            .where(eq(schema.environment.projectId, made.projectId));
+          expect(production.deployTarget).toEqual({ kind: 'platform-host' });
+          const [web] = await ctx.db
+            .select()
+            .from(schema.application)
+            .where(
+              eq(schema.application.environmentId, production.environmentId),
+            );
+          expect(web).toMatchObject({ configName: 'web', serverId: null });
+          const deployments = await ctx.db
+            .select({ status: schema.deployment.status })
+            .from(schema.deployment)
+            .where(eq(schema.deployment.applicationId, web.applicationId));
+          expect(deployments).toEqual([{ status: 'done' }]);
+          const [domain] = await ctx.db
+            .select()
+            .from(schema.domain)
+            .where(eq(schema.domain.applicationId, web.applicationId));
+          expect(domain.host).toMatch(/-198-51-100-7\.sslip\.io$/);
+          expect(deployed.stdout).toMatch(
+            new RegExp(
+              `Address {2}${domain.https ? 'https' : 'http'}://${domain.host.replaceAll('.', '\\.')}\n$`,
+            ),
+          );
+        } finally {
+          removeFolder(repo);
+        }
+      });
+
+      it('refuses a name a Project of the Organization already has, exit 1, and makes nothing', async () => {
+        const seeded = await seededProject();
+        await serverNamed(seeded.organization.id, 'web-1', '198.51.100.20');
+        const before = await ctx.db.select().from(schema.environment);
+        const repo = emptyFolder('agent-app');
+        try {
+          const refused = await runCli(['deploy', '--new-project', 'shop'], {
+            home,
+            cwd: repo,
+            env: seeded.env,
+          });
+
+          expect(refused.code).toBe(1);
+          expect(refused.stderr).toContain(
+            `Error: a Project named shop is already in ${seeded.organization.name}; nothing was created`,
+          );
+          expect(await projectNames(seeded.organization.id)).toEqual(['shop']);
+          expect(await ctx.db.select().from(schema.environment)).toEqual(
+            before,
+          );
+          expect(existsSync(join(repo, '.cloudgate'))).toBe(false);
         } finally {
           removeFolder(repo);
         }

@@ -6,7 +6,6 @@ import type {
   SizeFamily,
 } from "@/lib/api/endpoints/bought-servers";
 
-import type { SummaryLine } from "./buy-summary";
 import {
   FAMILIES,
   chosenImage,
@@ -16,6 +15,9 @@ import {
   storageMonthly,
 } from "./buy-model";
 import type { Suggestion } from "./suggestions";
+
+/** One priced line of a Buy's summary: what it is, and what it costs a month. */
+export type SummaryLine = { label: string; monthly: number };
 
 /**
  * What one Buy holds, for both forms that buy a Server (the Buy screen and

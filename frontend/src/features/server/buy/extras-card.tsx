@@ -1,10 +1,9 @@
+import { BuyNote } from "@/components/console/buy/buy-note";
 import { Card } from "@/components/console/card";
 import { example } from "@/components/console/form-spec";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-
-import { BuyNote } from "./buy-note";
-import { storageMonthly, wholeUsd } from "./buy-model";
+import { storageMonthly, wholeUsd } from "@/lib/buy/buy-model";
 
 /**
  * Backups and extra storage, each with its price and ADR-0071's warnings,

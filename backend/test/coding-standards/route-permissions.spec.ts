@@ -239,7 +239,10 @@ describe('CODING_STANDARDS.md', () => {
       // and is now `@Public()`: the frame it serves is sandboxed, so its
       // requests carry no session, and its frame token names the Member the
       // service re-runs `checkServiceAccess` as.
-      expect(Object.keys(BASELINE).length).toBeLessThanOrEqual(144);
+      // 144 → 146 for the Getting started checklist's Dismiss and Show
+      // (spec #205): the caller's own dismissal, owner or admin only, which
+      // no statement says, checked in the service as AI provider writes are.
+      expect(Object.keys(BASELINE).length).toBeLessThanOrEqual(146);
     });
 
     /**

@@ -1565,6 +1565,29 @@ describe('cloudgate deploy in a Project folder', () => {
       expect(result.started).toEqual(['app_web', 'app_wrk']);
     });
 
+    it('with --detach --json, prints the plan on stderr, so stdout is the JSON alone', async () => {
+      const result = await deployProject(['--yes', '--detach', '--json'], {
+        steps: [change],
+      });
+
+      expect(result.code).toBe(0);
+      expect(result.stderr).toContain('  ~ web (web) change command\n');
+      expect(JSON.parse(result.stdout)).toEqual([
+        {
+          service: 'web',
+          deploymentId: 'dpl_app_web',
+          status: 'pending',
+          consoleUrl: 'https://cloud.acme.dev/applications/app_web/deployments',
+        },
+        {
+          service: 'worker',
+          deploymentId: 'dpl_app_wrk',
+          status: 'pending',
+          consoleUrl: 'https://cloud.acme.dev/applications/app_wrk/deployments',
+        },
+      ]);
+    });
+
     it('with --service, leaves the other folder-source apps to the Apply to deploy', async () => {
       const result = await deployProject(['--yes', '--service', 'web'], {
         steps: [change],
@@ -1684,5 +1707,91 @@ describe('cloudgate deploy in a Project folder', () => {
       'Error: a Project folder is deployed whole, not a folder in it',
     );
     expect(result.applies).toEqual([]);
+  });
+});
+
+/**
+ * `cloudgate deploy --new-project <name>`'s flag rules: what it is refused
+ * with before anything is made. What it makes and deploys is the CLI e2e
+ * suite's walk (`backend/test/cli/`) and `new-project.test.ts`.
+ */
+describe('cloudgate deploy --new-project', () => {
+  it.each([
+    ['--project', 'shop'],
+    ['--service', 'api'],
+    ['--env', 'staging'],
+  ])(
+    'refuses %s beside it with exit 2, since it makes its own Project',
+    async (flag, value) => {
+      const result = await deploy(['--new-project', 'storefront', flag, value]);
+
+      expect(result.code).toBe(2);
+      expect(result.stderr).toContain(
+        `Error: --new-project makes its own Project, so it goes without ${flag}`,
+      );
+      expect(result.uploads).toEqual([]);
+      expect(result.applies).toEqual([]);
+    },
+  );
+
+  it('refuses CLOUDGATE_PROJECT beside it with exit 2, as it refuses --project', async () => {
+    const result = await deploy(['--new-project', 'storefront'], {
+      env: { CLOUDGATE_PROJECT: 'shop' },
+    });
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain(
+      'Error: --new-project makes its own Project, so it goes without CLOUDGATE_PROJECT',
+    );
+  });
+
+  it('refuses an empty name with exit 2', async () => {
+    const result = await deploy(['--new-project', '']);
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain('Error: --new-project needs a name');
+  });
+
+  it('refuses --server and --region without --new-project, exit 2', async () => {
+    for (const flag of ['--server', '--region']) {
+      const result = await deploy([flag, 'x', ...TARGET]);
+
+      expect(result.code).toBe(2);
+      expect(result.stderr).toContain(`Error: ${flag} goes with --new-project`);
+      expect(result.applies).toEqual([]);
+    }
+  });
+
+  it('refuses a folder that is already linked, exit 2, making nothing', async () => {
+    writeLink(folder, {
+      instance: 'https://cloud.acme.dev',
+      organizationId: 'org_1',
+      projectId: 'prj_1',
+      environmentId: 'env_1',
+      serviceConfigName: 'api',
+      names: {
+        organization: 'Shop Inc',
+        project: 'shop',
+        environment: 'staging',
+        service: 'api',
+      },
+    });
+
+    const result = await deploy(['--new-project', 'storefront']);
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain(
+      'Error: this folder is already linked to Project shop; nothing was created',
+    );
+    expect(result.applies).toEqual([]);
+  });
+
+  it('lists --new-project, --server and --region in cloudgate deploy --help', async () => {
+    const result = await deploy(['--help']);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toMatch(/^ {2}--new-project <name> {2,}\S/m);
+    expect(result.stdout).toMatch(/^ {2}--server <name\|id> {2,}\S/m);
+    expect(result.stdout).toMatch(/^ {2}--region <region> {2,}\S/m);
   });
 });

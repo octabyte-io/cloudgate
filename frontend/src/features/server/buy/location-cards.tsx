@@ -1,20 +1,10 @@
 import { Chip } from "@/components/console/chip";
 import { Button } from "@/components/ui/button";
 import type { CatalogueLocation } from "@/lib/api/endpoints/bought-servers";
+import { countryName } from "@/lib/buy/buy-model";
+import type { WhereYouAre } from "@/lib/buy/use-where-you-are";
+import { roughKm } from "@/lib/buy/where-you-are";
 import { cn } from "@/lib/utils";
-
-import { countryName } from "./buy-model";
-import { roughKm } from "./where-you-are";
-import type { Guess } from "./where-you-are";
-
-/** Where the page thinks the customer is, and how it came to think so. */
-export type WhereYouAre = {
-  guess: Guess | null;
-  /** `timezone` until *Show where I am* is pressed and answered. */
-  how: "timezone" | "browser";
-  /** Why the browser gave no position, once it was asked and did not. */
-  refused: string | null;
-};
 
 function km(value: number): string {
   return `about ${roughKm(value).toLocaleString("en-US")} km`;

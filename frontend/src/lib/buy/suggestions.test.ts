@@ -5,7 +5,11 @@ import type {
   CatalogueSize,
 } from "@/lib/api/endpoints/bought-servers";
 
-import { closestAndCheapest, sameSuggestion } from "./suggestions";
+import {
+  closestAndCheapest,
+  openingSuggestion,
+  sameSuggestion,
+} from "./suggestions";
 
 const place = (id: string, city: string): CatalogueLocation => ({
   id,
@@ -132,5 +136,43 @@ describe("closestAndCheapest", () => {
       closest: null,
       cheapest: null,
     });
+  });
+});
+
+describe("openingSuggestion", () => {
+  it("opens on Cheapest, not Closest, when they are different Servers", () => {
+    const sizes = [
+      size("fits", "shared", 4, [
+        ["sin", 12],
+        ["hel1", 6],
+      ]),
+    ];
+
+    expect(openingSuggestion(ORDERED, sizes, 4)).toMatchObject({
+      location: HEL,
+      size: { id: "fits" },
+      monthly: 6,
+    });
+  });
+
+  it("opens on the one Server that is both Closest and Cheapest", () => {
+    const sizes = [
+      size("fits", "shared", 4, [
+        ["sin", 5],
+        ["hel1", 6],
+      ]),
+    ];
+
+    expect(openingSuggestion(ORDERED, sizes, 4)).toMatchObject({
+      location: SIN,
+      size: { id: "fits" },
+      monthly: 5,
+    });
+  });
+
+  it("opens on nothing when no size fits anywhere", () => {
+    const sizes = [size("small", "shared", 2, [["sin", 4]])];
+
+    expect(openingSuggestion(ORDERED, sizes, 4)).toBeNull();
   });
 });

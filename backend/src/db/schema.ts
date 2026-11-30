@@ -37,6 +37,7 @@ export * from '../environments/environment.schema';
 export * from '../environments/environment-network.schema';
 export * from '../gateway/ai-usage.schema';
 export * from '../instance-mode/instance-mode.schema';
+export * from '../getting-started/getting-started.schema';
 export * from '../git-providers/git-provider.schema';
 export * from '../git-providers/strategies/bitbucket/bitbucket.schema';
 export * from '../git-providers/strategies/gitea/gitea.schema';

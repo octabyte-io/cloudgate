@@ -19,6 +19,8 @@ export interface CheckedInstance {
   /** The server version the Instance reports. */
   version: string;
   endpoints: InstanceEndpoints;
+  /** Hosted or Self-hosted (ADR-0049); undefined from a Cloudgate too old to say. */
+  mode?: 'hosted' | 'self-hosted';
 }
 
 /** The path of the public answer, under the REST base. */
@@ -76,6 +78,7 @@ export async function checkInstance(input: {
     address,
     version: about.version,
     endpoints: instanceEndpoints(address, about),
+    ...(about.mode ? { mode: about.mode } : {}),
   };
 }
 

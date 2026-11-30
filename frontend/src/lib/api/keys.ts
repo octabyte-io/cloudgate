@@ -168,6 +168,14 @@ export const keys = {
       [...org(organizationId), "agents"] as const,
   },
 
+  /**
+   * `GET /getting-started`: the checklist and the caller's own dismissal.
+   * Under `org` though the dismissal is the person's, because it is theirs in
+   * this Organization only, and every step is read off this Organization.
+   */
+  gettingStarted: (organizationId: OrganizationScope) =>
+    [...org(organizationId), "getting-started"] as const,
+
   projects: {
     all: (organizationId: OrganizationScope) =>
       [...org(organizationId), "projects"] as const,

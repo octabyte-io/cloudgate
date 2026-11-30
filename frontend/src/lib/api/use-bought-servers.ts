@@ -2,17 +2,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 import { ApiError } from "@/lib/api/api-error";
-
-import { boughtServersApi } from "@/lib/api/endpoints/bought-servers";
 import type {
+  BoughtServerRow,
   BoughtServerStage,
   BoughtServerView,
   BuyChoice,
   BuyInput,
 } from "@/lib/api/endpoints/bought-servers";
+import { boughtServersApi } from "@/lib/api/endpoints/bought-servers";
 import { keys } from "@/lib/api/keys";
-import { useInvalidate } from "@/lib/api/use-invalidate";
 import { useInstanceMode } from "@/lib/api/use-instance-mode";
+import { useInvalidate } from "@/lib/api/use-invalidate";
 import { useActiveOrganizationId } from "@/lib/auth/client";
 
 /** Every Location and size with its price; asked only once buying is offered. */
@@ -98,21 +98,32 @@ const MOVING_STAGES: ReadonlySet<BoughtServerStage> = new Set([
   "deleting",
 ]);
 
+/** The Bought Servers page's polling: while any of them is moving by itself. */
+function whileMoving(rows: readonly BoughtServerRow[] | undefined) {
+  return rows?.some((row) => MOVING_STAGES.has(row.stage))
+    ? PURCHASES_POLL_MS
+    : false;
+}
+
 /**
  * Every Bought Server of the Organization (the Bought Servers page), asked
  * again every few seconds while one is Creating, Setting up, Changing or
- * Deleting, so its stage moves on without a reload.
+ * Deleting, so its stage moves on without a reload. A caller following
+ * something else on the list says when to ask again (`refetchInterval`,
+ * from the rows as last read).
  */
-export function useBoughtServers(enabled: boolean) {
+export function useBoughtServers(
+  enabled: boolean,
+  refetchInterval: (
+    rows: readonly BoughtServerRow[] | undefined,
+  ) => number | false = whileMoving,
+) {
   const { organizationId } = useActiveOrganizationId();
   return useQuery({
     queryKey: keys.boughtServers.list(organizationId),
     queryFn: () => boughtServersApi.list(),
     enabled: enabled && organizationId !== null,
-    refetchInterval: (query) =>
-      query.state.data?.some((row) => MOVING_STAGES.has(row.stage))
-        ? PURCHASES_POLL_MS
-        : false,
+    refetchInterval: (query) => refetchInterval(query.state.data),
   });
 }
 

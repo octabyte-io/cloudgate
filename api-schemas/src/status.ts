@@ -39,7 +39,12 @@ export const serviceRowSchema = z.object({
 
 /** `GET /applications/:id/domains` and its Compose and bucket siblings. */
 export const serviceDomainListSchema = z.array(
-  z.object({ host: z.string(), path: z.string().nullish() }),
+  z.object({
+    host: z.string(),
+    path: z.string().nullish(),
+    /** Whether it is served over HTTPS; a generated host on a private address is not. */
+    https: z.boolean().optional(),
+  }),
 );
 
 /**

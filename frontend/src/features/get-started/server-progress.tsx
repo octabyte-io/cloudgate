@@ -11,14 +11,14 @@ import {
 } from "@/lib/api/endpoints/bought-servers";
 import type { TemplateSummary } from "@/lib/api/endpoints/templates";
 import { errorMessage } from "@/lib/api/error-message";
+import { useCancelPurchase } from "@/lib/api/use-bought-servers";
 import { useInvalidate } from "@/lib/api/use-invalidate";
+import { wizardHref } from "@/lib/wizard-state";
 
-import { useCancelPurchase } from "../server/buy/use-bought-servers";
 import { FirstSetupRun } from "./first-setup-run";
 import { useSecondsWaited } from "./use-get-started";
 import { BUY_STAGES, buyStageStates } from "./wizard-model";
 import { StepNote } from "./wizard-parts";
-import { wizardHref } from "./wizard-state";
 
 /**
  * The strip's first line, a sentence about the Server at each stage. The

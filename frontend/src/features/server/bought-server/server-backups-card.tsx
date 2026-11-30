@@ -8,9 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { BoughtServerView } from "@/lib/api/endpoints/bought-servers";
 import type { Server } from "@/lib/api/endpoints/servers";
+import { useSetBackups } from "@/lib/api/use-bought-servers";
 import { usePermission } from "@/lib/auth/use-permission";
 
-import { useSetBackups } from "../buy/use-bought-servers";
 import { BACKUPS_READY_NOTE_ID } from "./bought-server-reasons";
 import { perMonth } from "./per-month";
 import { ServerBackupList } from "./server-backup-list";

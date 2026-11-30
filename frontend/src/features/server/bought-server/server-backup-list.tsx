@@ -5,18 +5,18 @@ import { DataTable, type Column } from "@/components/console/data-table";
 import { MetaStrip } from "@/components/console/meta-strip";
 import { Skeleton } from "@/components/console/skeleton";
 import { Button } from "@/components/ui/button";
-import { errorMessage } from "@/lib/api/error-message";
 import type {
   BoughtServerView,
   ServerBackup,
 } from "@/lib/api/endpoints/bought-servers";
 import type { Server } from "@/lib/api/endpoints/servers";
+import { errorMessage } from "@/lib/api/error-message";
+import { useServerBackups } from "@/lib/api/use-bought-servers";
 import { usePermission } from "@/lib/auth/use-permission";
 import { Icon } from "@/lib/design/icons";
 import { counted } from "@/lib/format/plural";
 import { timeExact } from "@/lib/format/time";
 
-import { useServerBackups } from "../buy/use-bought-servers";
 import {
   BACKUPS_NOTE_ID,
   BACKUPS_READY_NOTE_ID,

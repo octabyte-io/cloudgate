@@ -54,8 +54,8 @@ vi.mock("@/lib/api/use-billing", () => ({
 vi.mock("@/lib/api/use-invalidate", () => ({
   useInvalidate: () => ({ boughtServers: () => Promise.resolve() }),
 }));
-vi.mock("./where-you-are", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./where-you-are")>()),
+vi.mock("@/lib/buy/where-you-are", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/buy/where-you-are")>()),
   browserTimeZone: () => zone.current,
 }));
 
@@ -365,8 +365,7 @@ describe("BuyScreen", () => {
 
   it("says what is missing before a size is picked", async () => {
     await cardOrder();
-    expect(screen.getByText("Pick a location.")).toBeTruthy();
-
+    // Cheapest's 2 vCPU · 4 GB is sold out in Falkenstein, so it is let go of.
     chooseCard("Falkenstein");
 
     expect(screen.getByText("Pick a size.")).toBeTruthy();
@@ -846,6 +845,28 @@ describe("BuyScreen", () => {
       expect(cheapest.textContent).toMatch(/Nuremberg/);
       expect(cheapest.textContent).toMatch(/2 vCPU · 4 GB/);
       expect(cheapest.textContent).toMatch(/\$9/);
+    });
+
+    it("opens with Cheapest picked, its place and size set below", async () => {
+      renderScreen();
+      const cards = await screen.findByRole("list", {
+        name: "Suggested Servers",
+      });
+
+      const [closest, cheapest] = within(cards).getAllByRole("button");
+      expect(cheapest.getAttribute("aria-pressed")).toBe("true");
+      expect(closest.getAttribute("aria-pressed")).toBe("false");
+      expect(
+        screen.getByRole("heading", { name: "2. Size in Nuremberg" }),
+      ).toBeTruthy();
+      expect(
+        screen
+          .getByRole("radio", { name: "2 vCPU · 4 GB RAM · 40 GB disk" })
+          .matches(":checked"),
+      ).toBe(true);
+      expect(
+        screen.getByText("Server, 2 vCPU · 4 GB, Nuremberg, Ubuntu 24.04"),
+      ).toBeTruthy();
     });
 
     it("sets the place and the size when one is picked", async () => {

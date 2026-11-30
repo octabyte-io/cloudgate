@@ -11,18 +11,18 @@ import { Stepper } from "@/components/console/stepper";
 import { Button } from "@/components/ui/button";
 import type { TemplateSummary } from "@/lib/api/endpoints/templates";
 import { errorMessage } from "@/lib/api/error-message";
+import { useTemplateCatalogue } from "@/lib/api/use-template-catalogue";
 import { cn } from "@/lib/utils";
-
-import { useTemplateCatalogue } from "../templates/use-templates";
-import { DetailsStep } from "./details-step";
-import { LaunchView } from "./launch-view";
-import { ServerStep } from "./server-step";
 import {
   readWizard,
   stepOf,
   type WizardState,
   type WizardStep,
-} from "./wizard-state";
+} from "@/lib/wizard-state";
+
+import { DetailsStep } from "./details-step";
+import { LaunchView } from "./launch-view";
+import { ServerStep } from "./server-step";
 
 /**
  * **Get started** (`/get-started?template=<id>`): where the public templates

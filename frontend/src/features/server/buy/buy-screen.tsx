@@ -1,7 +1,7 @@
 "use client";
 
 import { notFound } from "next/navigation";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { Card } from "@/components/console/card";
 import { Cols } from "@/components/console/cols";
@@ -12,13 +12,15 @@ import { Skeleton } from "@/components/console/skeleton";
 import type { BoughtServerCatalogue } from "@/lib/api/endpoints/bought-servers";
 import { errorMessage } from "@/lib/api/error-message";
 import { useBoughtServerOffer } from "@/lib/api/use-bought-server-offer";
+import { useBoughtServerCatalogue } from "@/lib/api/use-bought-servers";
+import { SUGGESTED_MEMORY_GB } from "@/lib/buy/buy-model";
+import { openingSuggestion } from "@/lib/buy/suggestions";
+import { useBuyForm } from "@/lib/buy/use-buy-form";
+import { useWhereYouAre } from "@/lib/buy/use-where-you-are";
+import { byDistance } from "@/lib/buy/where-you-are";
 
 import { BuyOptions } from "./buy-options";
 import { BuySummary } from "./buy-summary";
-import { useWhereYouAre } from "./location-chooser";
-import { useBoughtServerCatalogue } from "./use-bought-servers";
-import { useBuyForm } from "./use-buy-form";
-import { byDistance } from "./where-you-are";
 
 /**
  * *Buy a Server* (ADR-0071), layout A of #1384's prototype: the map and the
@@ -67,13 +69,17 @@ export function BuyScreen() {
 /** The choices and what they cost, once the catalogue is in. */
 function Chooser({ catalogue }: { catalogue: BoughtServerCatalogue }) {
   const { where, askBrowser } = useWhereYouAre();
-  // Nothing is picked until the customer picks: the suggestions suggest.
-  const form = useBuyForm(catalogue, null);
-
   const ordered = useMemo(
     () => byDistance(catalogue.locations, where.guess),
     [catalogue.locations, where.guess],
   );
+  // Worked out once, from the time zone: the form opens on Cheapest, and is
+  // the customer's from then on, so Show where I am reorders the cities but
+  // does not change a choice.
+  const [start] = useState(() =>
+    openingSuggestion(ordered, catalogue.sizes, SUGGESTED_MEMORY_GB),
+  );
+  const form = useBuyForm(catalogue, start);
 
   return (
     <Cols

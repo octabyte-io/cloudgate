@@ -11,6 +11,7 @@ import type { IconName } from "@/lib/design/icons";
 import { Button } from "@/components/ui/button";
 import { usePermission } from "@/lib/auth/use-permission";
 import { counted } from "@/lib/format/plural";
+import { GettingStartedCard } from "@/features/getting-started/getting-started-card";
 import { ProjectFormModal } from "@/features/project/project-form-modal";
 import { PROJECT_CREATE_REFUSAL } from "@/features/project/use-projects";
 import { AddServerDialogs } from "@/features/server/fleet/add-server-dialogs";
@@ -85,6 +86,8 @@ export function OrganizationHome() {
   return (
     <Page>
       <QuickSearch />
+
+      <GettingStartedCard onAddServer={() => open("server")} />
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(var(--spacing-tile),1fr))] gap-4.5">
         <ListCard

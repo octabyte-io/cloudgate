@@ -3,9 +3,9 @@ import { Chip } from "@/components/console/chip";
 import { QAList } from "@/components/console/qa-row";
 import type { BoughtServerView } from "@/lib/api/endpoints/bought-servers";
 import type { Server } from "@/lib/api/endpoints/servers";
+import { useBoughtServer } from "@/lib/api/use-bought-servers";
 import { usePermission } from "@/lib/auth/use-permission";
 
-import { useBoughtServer } from "../buy/use-bought-servers";
 import { BackUpNow } from "./back-up-now";
 import { BoughtServerFacts } from "./bought-server-aside";
 import { CHANGE_WAITS_FOR_READY } from "./bought-server-reasons";
