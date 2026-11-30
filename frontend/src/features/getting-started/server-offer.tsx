@@ -42,7 +42,7 @@ const LINK = "text-brand-tx underline-offset-2 hover:underline";
 /**
  * The Hosted Server step opened in place (spec #205, prototype variant A's
  * `ServerOffer`): **Closest and Cheapest** with Cheapest picked, Buy this
- * server, what Buy starts and charges, then the Buy screen for every other
+ * Server, what Buy starts and charges, then the Buy screen for every other
  * place and size and Add a Server for a machine of the buyer's own.
  *
  * Buy is the Buy screen's own purchase (`useBuyServer`, the same terms box
@@ -120,9 +120,8 @@ export function ServerOffer({
 /** What each stage of a Bought Server on its way says, after its name and stage. */
 const MAKING_LINE: Partial<Record<BoughtServerStage, string>> = {
   waiting_for_payment: "Waiting for your payment.",
-  creating:
-    "A new machine is being started for you. This usually takes a minute or two.",
-  setting_up: "Cloudgate is setting it up. This step ticks once it is Ready.",
+  creating: "Being started; this usually takes a minute or two.",
+  setting_up: "Cloudgate is setting it up.",
 };
 
 /**
@@ -151,7 +150,7 @@ function ServerBeingMade({
       </p>
       <p className="text-ui text-tx-2">
         {waiting && confirming
-          ? "Payment made. Confirming it with Stripe, which usually takes a few seconds."
+          ? "Payment made and being confirmed with Stripe, which usually takes a few seconds."
           : MAKING_LINE[row.stage]}
       </p>
       {waiting && !confirming ? (
@@ -198,8 +197,8 @@ function Offer({
     return (
       <div className="grid gap-3">
         <p className="text-ui text-tx-2">
-          No server can be bought right now. Try again later, or use a machine
-          of your own.
+          Use a machine of your own, or try again later: no Server can be
+          bought right now.
         </p>
         {ownMachine}
       </div>
@@ -260,7 +259,7 @@ function Offer({
           aria-describedby={whyId}
           onClick={press}
         >
-          Buy this server
+          Buy this Server
         </Button>
         <p id={whyId} className="text-meta text-tx-3">
           {buy.error ? errorMessage(buy.error) : why}

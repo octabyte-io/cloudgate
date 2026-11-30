@@ -415,7 +415,7 @@ describe("OrganizationHome's Getting started checklist", () => {
     expect(href("Set up alerts")).toBe("/settings/notifications");
     // A done step has nothing left to press.
     expect(
-      within(list).queryByRole("link", { name: "Buy a server" }),
+      within(list).queryByRole("link", { name: "Buy a Server" }),
     ).toBeNull();
   });
 
@@ -604,7 +604,7 @@ describe("OrganizationHome's Getting started checklist on a Self-hosted instance
 
 /**
  * The Hosted Server step opened in place (#209): Closest and Cheapest with
- * Cheapest picked, Buy this server, and the two other ways to a Server.
+ * Cheapest picked, Buy this Server, and the two other ways to a Server.
  */
 describe("OrganizationHome's Getting started Server step on the Hosted instance", () => {
   async function serverStep(): Promise<HTMLElement> {
@@ -635,7 +635,7 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
       "true",
     ]);
     // The step's own button gives way to its body's Buy.
-    expect(within(step).queryByRole("link", { name: "Buy a server" })).toBeNull();
+    expect(within(step).queryByRole("link", { name: "Buy a Server" })).toBeNull();
   });
 
   it("says what Buy starts and charges, as the Buy screen does", async () => {
@@ -663,7 +663,7 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
     renderHome();
     const step = await serverStep();
     const buy = await within(step).findByRole("button", {
-      name: "Buy this server",
+      name: "Buy this Server",
     });
     await waitFor(() => expect(bought.today).toHaveBeenCalled());
 
@@ -728,7 +728,7 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
     renderHome();
     const step = await serverStep();
 
-    await within(step).findByRole("button", { name: "Buy this server" });
+    await within(step).findByRole("button", { name: "Buy this Server" });
     expect(
       within(step).getByRole("button", { name: "Use my own machine" }).dataset
         .variant,
@@ -744,7 +744,7 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
     expect(await within(step).findByText("helsinki-1")).toBeTruthy();
     expect(within(step).getByText("Setting up")).toBeTruthy();
     expect(
-      within(step).queryByRole("button", { name: "Buy this server" }),
+      within(step).queryByRole("button", { name: "Buy this Server" }),
     ).toBeNull();
 
     // It becomes Ready: the Organization now has a Server to deploy onto.

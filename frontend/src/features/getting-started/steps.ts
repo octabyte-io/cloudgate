@@ -29,7 +29,7 @@ const STEPS: Record<GettingStartedStepId, Omit<Step, "id">> = {
   server: {
     title: "Get a Server",
     line: "Buy one from Cloudgate, or add a machine you already have.",
-    action: "Buy a server",
+    action: "Buy a Server",
     href: "/servers/buy",
     icon: "hdd",
   },
