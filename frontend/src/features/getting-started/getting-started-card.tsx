@@ -13,6 +13,7 @@ import { Icon } from "@/lib/design/icons";
 import { cn } from "@/lib/utils";
 
 import { StepNote } from "./step-notes";
+import { ServerOffer } from "./server-offer";
 import { checklistOf, type Step } from "./steps";
 
 /**
@@ -25,11 +26,16 @@ import { checklistOf, type Step } from "./steps";
  * the operator and the rest of the home. No `"use client"`: the home that
  * renders it is the entry point.
  *
- * The next step is highlighted here; what it opens into (the Server offer,
- * the three ways to deploy) is added under its row by those steps' own
- * tickets (#209, #210).
+ * The next step is highlighted here, and opens into its own body under its
+ * row where it has one: on the Hosted instance, the Server step's offer
+ * (#209). `onAddServer` is the home's own Add a Server, which that offer's
+ * "Use my own machine" opens.
  */
-export function GettingStartedCard() {
+export function GettingStartedCard({
+  onAddServer,
+}: {
+  onAddServer: () => void;
+}) {
   const read = useGettingStarted();
   const dismiss = useDismissGettingStarted();
   if (!read.data) return null;
@@ -73,7 +79,13 @@ export function GettingStartedCard() {
             done={step.done}
             next={step.id === next}
             mode={mode}
-          />
+          >
+            {step.id === next &&
+            step.id === "server" &&
+            mode === "hosted" ? (
+              <ServerOffer onUseOwnMachine={onAddServer} />
+            ) : null}
+          </StepRow>
         ))}
       </ol>
     </Card>
@@ -111,6 +123,8 @@ function StepMark({
  * press; the next one is `aria-current="step"`, and its button the primary.
  * An optional step carries an Optional chip. A Self-hosted step's note
  * (`StepNote`) sits under its sentence, done or not.
+ * A step opened into a body of its own (`children`) has that body's
+ * actions instead of the button.
  */
 function StepRow({
   step,
@@ -118,12 +132,14 @@ function StepRow({
   done,
   next,
   mode,
+  children,
 }: {
   step: Step;
   index: number;
   done: boolean;
   next: boolean;
   mode: InstanceMode;
+  children?: React.ReactNode;
 }) {
   const variant = next ? "pri" : "gh";
   return (
@@ -148,7 +164,7 @@ function StepRow({
           <p className="mt-0.5 text-ui text-tx-2">{step.line}</p>
           <StepNote step={step} done={done} mode={mode} className="mt-2.5" />
         </div>
-        {done || !step.href ? null : (
+        {done || children || !step.href ? null : (
           <LinkButton
             href={step.href}
             size="sm"
@@ -160,6 +176,7 @@ function StepRow({
           </LinkButton>
         )}
       </div>
+      {children ? <div className="px-4 pb-4 sm:pl-13">{children}</div> : null}
     </li>
   );
 }

@@ -9,6 +9,11 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type {
+  BoughtServerCatalogue,
+  BoughtServerRow,
+  TodayView,
+} from "@/lib/api/endpoints/bought-servers";
 import type { GettingStarted } from "@/lib/api/endpoints/getting-started";
 
 const grants = vi.hoisted(() => ({ project: true, server: true }));
@@ -19,6 +24,13 @@ const checklist = vi.hoisted(() => ({
   show: vi.fn(),
 }));
 const instanceMode = vi.hoisted(() => ({ current: "hosted" }));
+const bought = vi.hoisted(() => ({
+  offer: vi.fn(),
+  catalogue: vi.fn(),
+  today: vi.fn(),
+  buy: vi.fn(),
+  list: vi.fn(),
+}));
 const stars = vi.hoisted(() => ({
   current: [] as { id: string; label: string; href: string }[],
 }));
@@ -50,6 +62,25 @@ vi.mock("@/lib/api/use-instance-mode", () => ({
   useInstanceMode: () => ({ data: instanceMode.current }),
 }));
 
+// The Hosted instance, where the Server step offers a Bought Server.
+vi.mock("@/lib/api/endpoints/settings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/endpoints/settings")>()),
+  settingsApi: { about: () => Promise.resolve({ mode: "hosted" }) },
+}));
+vi.mock("@/lib/api/endpoints/bought-servers", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/lib/api/endpoints/bought-servers")
+  >()),
+  boughtServersApi: bought,
+}));
+// The browser's time zone is where the suggestions are worked out from.
+vi.mock("@/features/server/buy/where-you-are", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/server/buy/where-you-are")
+  >()),
+  browserTimeZone: () => "Europe/Berlin",
+}));
+
 vi.mock("@/components/shell/recents", () => ({ useRecents: () => [] }));
 vi.mock("@/components/shell/favourites", () => ({
   useStarred: () => stars.current,
@@ -78,6 +109,9 @@ vi.mock("@/features/ssh-keys/manage-keys-modal", () => ({
 vi.mock("./quick-search", () => ({ QuickSearch: () => null }));
 
 const { OrganizationHome } = await import("./organization-home");
+const { PURCHASES_POLL_MS } = await import(
+  "@/features/server/buy/use-bought-servers"
+);
 
 /** The checklist as `GET /getting-started` answers it, with these steps done. */
 function answer(done: string[] = [], dismissed = false): GettingStarted {
@@ -117,6 +151,63 @@ function selfHostedAnswer(done: string[] = []): GettingStarted {
   };
 }
 
+/**
+ * Two places a 4 GB size can be bought: Nuremberg, nearest Berlin, and
+ * Helsinki, further and cheaper.
+ */
+const CATALOGUE: BoughtServerCatalogue = {
+  locations: [
+    { id: "hel1", city: "Helsinki", country: "FI", latitude: 60.17, longitude: 24.94 },
+    { id: "nbg1", city: "Nuremberg", country: "DE", latitude: 49.45, longitude: 11.08 },
+  ],
+  sizes: [
+    {
+      id: "cx23",
+      family: "shared",
+      architecture: "x86",
+      vcpus: 2,
+      memoryGb: 4,
+      diskGb: 40,
+      offers: [
+        { locationId: "nbg1", available: true, monthly: 9, backupsMonthly: 2 },
+        { locationId: "hel1", available: true, monthly: 6, backupsMonthly: 2 },
+      ],
+    },
+  ],
+  storage: { minGb: 10, maxGb: 10240, perGbMonthly: 0.09 },
+  images: [
+    { id: "ubuntu-24.04", label: "Ubuntu 24.04", architectures: ["x86", "arm"] },
+  ],
+  defaultImage: "ubuntu-24.04",
+};
+
+/** Today's charge with no plan yet: Buy starts the Starter Free trial in Checkout. */
+const TODAY: TodayView = {
+  state: "start-trial",
+  plan: { name: "Starter", monthlyCents: 1500, todayCents: 0 },
+  addOn: null,
+  today: 420,
+  monthly: 600,
+  currency: "usd",
+  from: Date.UTC(2026, 10, 10, 12) / 1000,
+  to: Date.UTC(2026, 11, 10, 12) / 1000,
+  prorationDate: 1_794_000_000,
+};
+
+/** A Bought Server at `stage`, as the Bought Servers list answers it. */
+function boughtRow(stage: BoughtServerRow["stage"]): BoughtServerRow {
+  return {
+    id: "bs_1",
+    serverId: stage === "setting_up" || stage === "ready" ? "bs_1" : null,
+    name: "helsinki-1",
+    stage,
+    size: null,
+    location: null,
+    backups: false,
+    monthlyCents: 600,
+  };
+}
+
 /** Lets an answered read reach the screen before asserting what is not on it. */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
 
@@ -138,11 +229,20 @@ beforeEach(() => {
   checklist.read.mockReset().mockResolvedValue(answer(["server"]));
   checklist.dismiss.mockReset().mockResolvedValue(undefined);
   checklist.show.mockReset().mockResolvedValue(undefined);
+  bought.offer.mockReset().mockResolvedValue({ offered: true });
+  bought.catalogue.mockReset().mockResolvedValue(CATALOGUE);
+  bought.today.mockReset().mockResolvedValue(TODAY);
+  bought.buy.mockReset();
+  bought.list.mockReset().mockResolvedValue([]);
   stars.current = [];
   grants.project = true;
   grants.server = true;
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 /**
  * On a new
@@ -273,16 +373,6 @@ describe("OrganizationHome's Getting started checklist", () => {
     expect(
       within(list).queryByRole("link", { name: "Buy a server" }),
     ).toBeNull();
-  });
-
-  it("offers a Bought Server first on the Hosted instance", async () => {
-    checklist.read.mockResolvedValue(answer());
-    renderHome();
-    const list = await card();
-
-    const buy = within(list).getByRole("link", { name: "Buy a server" });
-    expect(buy.getAttribute("href")).toBe("/servers/buy");
-    expect(within(list).getByText("0 of 5 done")).toBeTruthy();
   });
 
   it("is hidden from a Member, and not asked for", async () => {
@@ -450,5 +540,103 @@ describe("OrganizationHome's Getting started checklist on a Self-hosted instance
       expect(screen.queryByText(title)).toBeNull();
     }
     expect(screen.queryByRole("note")).toBeNull();
+  });
+});
+
+/**
+ * The Hosted Server step opened in place (#209): Closest and Cheapest with
+ * Cheapest picked, Buy this server, and the two other ways to a Server.
+ */
+describe("OrganizationHome's Getting started Server step on the Hosted instance", () => {
+  async function serverStep(): Promise<HTMLElement> {
+    const heading = await screen.findByRole("heading", {
+      name: "Getting started",
+    });
+    const list = heading.closest("section") as HTMLElement;
+    return within(list).getByText("Get a Server").closest("li") as HTMLElement;
+  }
+
+  beforeEach(() => {
+    checklist.read.mockResolvedValue(answer());
+  });
+
+  it("opens on Closest and Cheapest, with Cheapest picked", async () => {
+    renderHome();
+    const step = await serverStep();
+
+    const cards = within(
+      await within(step).findByRole("list", { name: "Suggested Servers" }),
+    ).getAllByRole("button");
+    expect(cards.map((card) => card.textContent)).toEqual([
+      expect.stringMatching(/^ClosestNuremberg/),
+      expect.stringMatching(/^CheapestHelsinki/),
+    ]);
+    expect(cards.map((card) => card.getAttribute("aria-pressed"))).toEqual([
+      "false",
+      "true",
+    ]);
+    // The step's own button gives way to its body's Buy.
+    expect(within(step).queryByRole("link", { name: "Buy a server" })).toBeNull();
+  });
+
+  it("says what Buy starts and charges, as the Buy screen does", async () => {
+    renderHome();
+    const step = await serverStep();
+
+    expect(
+      await within(step).findByText(/^Starts the Starter Free trial/),
+    ).toBeTruthy();
+  });
+
+  it("buys the picked Server through the Buy screen's purchase and Checkout, coming back to the home", async () => {
+    const went = vi.fn();
+    vi.stubGlobal("location", {
+      search: "",
+      set href(url: string) {
+        went(url);
+      },
+    });
+    bought.buy.mockResolvedValue({
+      id: "bs_1",
+      stage: "waiting_for_payment",
+      payUrl: "https://checkout.stripe.com/c/pay/cs_1",
+    });
+    renderHome();
+    const step = await serverStep();
+    const buy = await within(step).findByRole("button", {
+      name: "Buy this server",
+    });
+    await waitFor(() => expect(bought.today).toHaveBeenCalled());
+
+    // Not before the terms are accepted, as on the Buy screen.
+    expect(buy.getAttribute("aria-disabled")).toBe("true");
+    expect(within(step).getByText("Tick the box to accept the terms.")).toBeTruthy();
+    fireEvent.click(within(step).getByRole("checkbox"));
+    await waitFor(() => expect(buy.getAttribute("aria-disabled")).not.toBe("true"));
+    fireEvent.click(buy);
+
+    await waitFor(() => expect(bought.buy).toHaveBeenCalledTimes(1));
+    expect(bought.buy).toHaveBeenCalledWith({
+      serverType: "cx23",
+      location: "hel1",
+      image: "ubuntu-24.04",
+      backups: false,
+      termsAccepted: true,
+      prorationDate: 1_794_000_000,
+      returnTo: "/",
+    });
+    await waitFor(() =>
+      expect(went).toHaveBeenCalledWith("https://checkout.stripe.com/c/pay/cs_1"),
+    );
+  });
+
+  it("opens the Buy screen for other places and sizes", async () => {
+    renderHome();
+    const step = await serverStep();
+
+    const other = await within(step).findByRole("link", {
+      name: "Other places and sizes",
+    });
+    expect(other.getAttribute("href")).toBe("/servers/buy");
   });
 });
