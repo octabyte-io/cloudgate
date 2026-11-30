@@ -7,7 +7,7 @@ import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { App } from 'supertest/types';
 
-import { boughtServer, server } from '../../src/db/schema';
+import { boughtServer, cloudAccount, server } from '../../src/db/schema';
 import { MailService } from '../../src/mail/mail.service';
 import {
   MailRecorder,
@@ -146,6 +146,48 @@ describe('Getting started on the Hosted instance (e2e)', () => {
         .update(boughtServer)
         .set({ stage: 'ready' })
         .where(eq(boughtServer.id, bought.id));
+
+      expect(await serverDone()).toBe(true);
+    });
+
+    it('stays done while a Ready Bought Server is changing size', async () => {
+      const [bought] = await ctx.db
+        .insert(boughtServer)
+        .values({
+          organizationId: grace.organizationId,
+          name: 'helsinki-1',
+          stage: 'changing',
+          serverType: 'cax11',
+          location: 'hel1',
+          termsAcceptedBy: grace.id,
+          termsAcceptedAt: new Date(),
+        })
+        .returning({ id: boughtServer.id });
+      await addServer({ serverId: bought.id, name: 'helsinki-1' });
+      await ctx.db
+        .update(boughtServer)
+        .set({ serverId: bought.id })
+        .where(eq(boughtServer.id, bought.id));
+
+      expect(await serverDone()).toBe(true);
+    });
+
+    it('is done once the Organization has a Cloud account to deploy onto', async () => {
+      await ctx.db.insert(cloudAccount).values({
+        organizationId: grace.organizationId,
+        name: 'Production AWS',
+        cloud: 'aws',
+        cloudId: '123456789012',
+        accessKeyId: 'AKIAIOSFODNN7EXAMPLE',
+        secretAccessKey: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+        deployRoleArn: 'arn:aws:iam::123456789012:role/cloudgate-deploy',
+        taskExecutionRoleArn:
+          'arn:aws:iam::123456789012:role/cloudgate-task-execution',
+        externalId: 'external-id-1',
+        policyVersion: 3,
+        lastCheckedAt: new Date().toISOString(),
+        lastCheckResult: 'passed',
+      });
 
       expect(await serverDone()).toBe(true);
     });

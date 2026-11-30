@@ -1,12 +1,13 @@
-import { and, asc, eq, gt, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import { user } from '../auth/auth.schema';
 import { boughtServer } from '../bought-servers/bought-server.schema';
+import { cloudAccount } from '../cloud-accounts/cloud-account.schema';
 import type { DrizzleDB } from '../db/drizzle.module';
 import { deployment } from '../deployments/deployment.schema';
 import { serviceScope } from '../deployments/service-scope';
 import { domain } from '../domains/domain.schema';
-import { isGeneratedHost } from '../domains/generated-host';
+import { hasGeneratedHostShape } from '../domains/generated-host';
 import { environment } from '../environments/environment.schema';
 import { notification } from '../notifications/notification.schema';
 import { invitation, member } from '../organizations/organizations.schema';
@@ -51,6 +52,14 @@ export const SELF_HOSTED_STEP_IDS = [
 
 export type StepId = (typeof SELF_HOSTED_STEP_IDS)[number];
 
+/**
+ * The Self-hosted steps about the Instance itself rather than the
+ * Organization: answered only to a caller who holds the Instance's
+ * authority (ADR-0013, ADR-0077), the one person who can act on them. An
+ * Owner of a second Organization neither can nor should learn them.
+ */
+export const INSTANCE_STEP_IDS: readonly StepId[] = ['console-domain', 'email'];
+
 /** What every step's rule is read from. */
 export interface StepFacts {
   db: DrizzleDB;
@@ -68,7 +77,8 @@ const any = async (rows: Promise<unknown[]>) => (await rows).length > 0;
 /**
  * Whether the Organization has a Server it can deploy onto: any deploy
  * Server it added, and a **Bought Server** only once Ready
- * (`server-readiness.ts` holds a deploy to one back until then). A build
+ * (`server-readiness.ts` holds a deploy to one back until then), or while a
+ * Ready one is `changing` size, which it comes back from Ready. A build
  * Server is not one. `also` narrows which Servers count.
  */
 function hasDeployServer(db: DrizzleDB, organizationId: string, also?: SQL) {
@@ -81,7 +91,10 @@ function hasDeployServer(db: DrizzleDB, organizationId: string, also?: SQL) {
         and(
           eq(server.organizationId, organizationId),
           eq(server.serverType, 'deploy'),
-          or(isNull(boughtServer.id), eq(boughtServer.stage, 'ready')),
+          or(
+            isNull(boughtServer.id),
+            inArray(boughtServer.stage, ['ready', 'changing']),
+          ),
           also,
         ),
       )
@@ -94,11 +107,20 @@ function hasDeployServer(db: DrizzleDB, organizationId: string, also?: SQL) {
  * instance the platform host is one from the first sign-in (an absent
  * `serverId` deploys there, ADR-0053's Self-hosted rule), so it is always
  * done; the console shows the Same-machine warning beside it. The Hosted
- * instance refuses the platform host, so there only a Server counts.
+ * instance refuses the platform host, so there a Server counts, or a Cloud
+ * account: a Deploy target as `cloudgate deploy --new-project` takes one,
+ * so an Organization that deploys only to its cloud finishes the checklist.
  */
-export function hasServer({ db, organizationId, isHosted }: StepFacts) {
-  if (!isHosted) return Promise.resolve(true);
-  return hasDeployServer(db, organizationId);
+export async function hasServer({ db, organizationId, isHosted }: StepFacts) {
+  if (!isHosted) return true;
+  if (await hasDeployServer(db, organizationId)) return true;
+  return any(
+    db
+      .select({ cloudAccountId: cloudAccount.cloudAccountId })
+      .from(cloudAccount)
+      .where(eq(cloudAccount.organizationId, organizationId))
+      .limit(1),
+  );
 }
 
 /**
@@ -165,15 +187,18 @@ export function hasDeployed({ db, organizationId }: StepFacts) {
 
 /**
  * Add your own domain: one of its Services has a Domain that is not a
- * generated host. Read in two parts because "generated" is a pattern over
- * the host and its Service's appName ({@link isGeneratedHost}), which is
- * one rule in TypeScript rather than a second copy of it in SQL.
+ * generated host. "Generated" is the host's shape alone
+ * ({@link hasGeneratedHostShape}), not its Service's appName: a Template
+ * setup names its hosts after the Template, so an appName rule took a
+ * Template's generated host for one of the person's own. Read in two parts
+ * because that shape is one rule in TypeScript rather than a second copy
+ * of it in SQL.
  */
 export async function hasOwnDomain({ db, organizationId }: StepFacts) {
   // Every Service as one relation, scoped through environment → project.
   const service = serviceScope(db);
   const rows = await db
-    .select({ host: domain.host, appName: service.appName })
+    .select({ host: domain.host })
     .from(domain)
     .innerJoin(
       service,
@@ -188,7 +213,7 @@ export async function hasOwnDomain({ db, organizationId }: StepFacts) {
     )
     .innerJoin(project, eq(project.projectId, environment.projectId))
     .where(eq(project.organizationId, organizationId));
-  return rows.some((row) => !isGeneratedHost(row.host, String(row.appName)));
+  return rows.some((row) => !hasGeneratedHostShape(row.host));
 }
 
 /**
@@ -243,7 +268,15 @@ export const STEP_DONE: Record<StepId, (facts: StepFacts) => Promise<boolean>> =
     'second-server': hasSecondServer,
   };
 
-/** The steps this Instance's mode shows, in order. */
-export function stepIdsFor(isHosted: boolean): readonly StepId[] {
-  return isHosted ? HOSTED_STEP_IDS : SELF_HOSTED_STEP_IDS;
+/**
+ * The steps this Instance's mode shows, in order; on a Self-hosted instance
+ * the {@link INSTANCE_STEP_IDS} only to a caller who holds its authority.
+ */
+export function stepIdsFor(
+  isHosted: boolean,
+  holdsInstanceAuthority: boolean,
+): readonly StepId[] {
+  if (isHosted) return HOSTED_STEP_IDS;
+  if (holdsInstanceAuthority) return SELF_HOSTED_STEP_IDS;
+  return SELF_HOSTED_STEP_IDS.filter((id) => !INSTANCE_STEP_IDS.includes(id));
 }

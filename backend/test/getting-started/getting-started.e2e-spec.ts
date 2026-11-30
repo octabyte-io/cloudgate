@@ -14,7 +14,11 @@ import {
 import { EnvironmentsService } from '../../src/environments/environments.service';
 import type { PermissionCtx } from '../../src/rbac/permission.service';
 import { ProjectsService } from '../../src/projects/projects.service';
-import { createOrganization, signUpMember } from '../utils/test-auth';
+import {
+  createOrganization,
+  secondOrganizationOwner,
+  signUpMember,
+} from '../utils/test-auth';
 import { createTestApp, TestAppContext } from '../utils/test-app';
 
 jest.setTimeout(120_000);
@@ -192,6 +196,23 @@ describe('Getting started (e2e)', () => {
 
       expect(res.status).toBe(403);
     });
+
+    it("answers the console domain and email steps to an Owner who holds the Instance's authority", async () => {
+      const ids = (await read()).steps.map((step) => step.id);
+
+      expect(ids).toContain('console-domain');
+      expect(ids).toContain('email');
+    });
+
+    it("leaves the console domain and email steps out for the Owner of a second Organization, who holds no authority over the Instance's", async () => {
+      const mallory = await secondOrganizationOwner(http, ctx.db, ownerCookie);
+
+      expect((await read(mallory.cookie)).steps.map((step) => step.id)).toEqual(
+        SELF_HOSTED_STEPS.filter(
+          (id) => id !== 'console-domain' && id !== 'email',
+        ),
+      );
+    });
   });
 
   describe('Get a Server', () => {
@@ -241,6 +262,18 @@ describe('Getting started (e2e)', () => {
       });
 
       expect(await done('domain')).toBe(true);
+    });
+
+    it("is not done by a generated host named after a Template rather than its Service's appName", async () => {
+      const app = await application('web');
+      // A Template setup names the host after the Template (`uptime-kuma`),
+      // not the appName Cloudgate gave the Service.
+      await ctx.db.insert(domain).values({
+        host: 'uptime-kuma-3fa9c1-203-0-113-10.sslip.io',
+        applicationId: app.applicationId,
+      });
+
+      expect(await done('domain')).toBe(false);
     });
   });
 

@@ -35,7 +35,11 @@ export class GettingStartedService {
     private readonly config: ConfigService,
   ) {}
 
-  /** The steps, the mode and the dismissal, scoped to the caller's active Organization. */
+  /**
+   * The steps, the mode and the dismissal, scoped to the caller's active
+   * Organization; the steps about the Instance itself only to a caller who
+   * holds its authority (`stepIdsFor`).
+   */
   async read(ctx: PermissionCtx): Promise<GettingStarted> {
     await this.assertOwnerOrAdmin(ctx);
     const facts: StepFacts = {
@@ -44,7 +48,10 @@ export class GettingStartedService {
       isHosted: this.instanceMode.isHosted,
       canSendMail: canSendMail(this.config),
     };
-    const stepIds = stepIdsFor(facts.isHosted);
+    const stepIds = stepIdsFor(
+      facts.isHosted,
+      !facts.isHosted && (await this.permissions.holdsInstanceAuthority(ctx)),
+    );
     const [done, dismissal] = await Promise.all([
       Promise.all(stepIds.map((id) => STEP_DONE[id](facts))),
       this.db
