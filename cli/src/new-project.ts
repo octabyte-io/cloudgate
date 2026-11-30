@@ -174,10 +174,12 @@ export function newProjectName(
  * ({@link NEW_PROJECT_APPLIES_ITS_OWN_PLAN}), builds it, and prints its
  * address.
  *
- * Refused before anything is made: a folder already linked, several places
- * to deploy and no `--server` (listing them, exit 2), none at all on the
- * Hosted instance (pointing to the console), a working copy already here,
- * and a name already used.
+ * Refused before anything is made: a folder already linked, a Server or
+ * Cloud account list the role may not read (naming the statement), several
+ * places to deploy and no `--server` (listing them, exit 2), a `--server`
+ * that names none of them (exit 2, also with only this machine to deploy
+ * to), none at all on the Hosted instance (pointing to the console), a
+ * working copy already here, and a name already used.
  */
 export async function deployNewProject(
   context: CommandContext,
@@ -202,16 +204,16 @@ export async function deployNewProject(
     organization.name,
   );
 
-  const targets = await readTargets(context, client);
+  // Nothing to choose from must mean nothing there, never a list the role
+  // may not read, or the run would fall back to this machine below.
+  const targets = await readTargets(context, client, organization);
   const server = typeof values.server === 'string' ? values.server : undefined;
   const region = typeof values.region === 'string' ? values.region : undefined;
+  const selfHosted = connection.checked.mode === 'self-hosted';
   let target: PickedTarget;
-  if (targets.length > 0) {
+  if (targets.length > 0 || (selfHosted && server !== undefined)) {
     target = pickTarget(targets, organization, server, region);
-  } else if (
-    connection.checked.mode === 'self-hosted' &&
-    server === undefined
-  ) {
+  } else if (selfHosted) {
     // Nowhere else to deploy on a Self-hosted instance: this machine, as
     // the backend itself takes it then and the Getting started checklist
     // counts it as the first Server (spec #205, story 9).
@@ -439,13 +441,19 @@ const CLOUDS: Record<string, { name: string; example: string }> = {
   gcp: { name: 'Google Cloud', example: 'europe-west1' },
 };
 
-/** {@link deployTargets}, behind the spinner that says so. */
+/**
+ * {@link deployTargets}, behind the spinner that says so. Given the
+ * Organization, a list its role may not read is refused naming the
+ * statement (`--new-project`, which picks with nobody to ask); without it,
+ * that list is none to pick from.
+ */
 function readTargets(
   context: Pick<CommandContext, 'out'>,
   client: ApiClient,
+  refuseUnreadableIn?: { name: string },
 ): Promise<TargetChoice[]> {
   return context.out.withSpinner('Reading where apps can run…', () =>
-    deployTargets(client),
+    deployTargets(client, refuseUnreadableIn),
   );
 }
 
@@ -453,12 +461,23 @@ function readTargets(
  * Where a new Project's apps can run: the Organization's deploy Servers that
  * are ready (a build Server runs no Service, and a Bought Server takes none
  * until it is), then its Cloud accounts, each with a region asked. A list
- * the caller's role may not read is none to pick from, never a failure.
+ * the caller's role may not read is none to pick from in a terminal, where
+ * the person sees the choices; with `refuseUnreadableIn` it is refused.
  */
-async function deployTargets(client: ApiClient): Promise<TargetChoice[]> {
+async function deployTargets(
+  client: ApiClient,
+  refuseUnreadableIn?: { name: string },
+): Promise<TargetChoice[]> {
+  const list = <T>(read: Promise<T[]>, statement: string) =>
+    refuseUnreadableIn
+      ? listedOrRefused(read, statement, refuseUnreadableIn)
+      : readable(read);
   const [servers, accounts] = await Promise.all([
-    readable(client.get('/servers', serverListSchema)),
-    readable(client.get('/cloud-accounts', cloudAccountListSchema)),
+    list(client.get('/servers', serverListSchema), 'server: read'),
+    list(
+      client.get('/cloud-accounts', cloudAccountListSchema),
+      'cloudAccount: read',
+    ),
   ]);
   return [
     ...servers
@@ -548,7 +567,9 @@ function pickTarget(
     if (!picked) {
       throw usageError(
         `no Server or Cloud account "${wanted}" a new Project can deploy to in ${organization.name}; nothing was created`,
-        `Pass --server with one of: ${listed}.`,
+        targets.length > 0
+          ? `Pass --server with one of: ${listed}.`
+          : 'Run it again without --server to deploy to this machine, the platform host.',
       );
     }
   }
@@ -565,6 +586,30 @@ function pickTarget(
 /** The one item of `items`, or undefined for none or several. */
 function only<T>(items: readonly T[]): T | undefined {
   return items.length === 1 ? items[0] : undefined;
+}
+
+/**
+ * A list read, with a role's refusal to read it refused in turn, naming the
+ * `statement` it lacks: an empty list there would pick another Deploy
+ * target than the person has.
+ */
+async function listedOrRefused<T>(
+  read: Promise<T[]>,
+  statement: string,
+  organization: { name: string },
+): Promise<T[]> {
+  try {
+    return await read;
+  } catch (error) {
+    if (error instanceof CliError && error.status === 403) {
+      throw new CliError(
+        `deploying a new Project needs the ${statement} statement to see where it can deploy, which your role in ${organization.name} does not have; nothing was created`,
+        EXIT.failed,
+        `Ask an owner of ${organization.name} for a role that has it.`,
+      );
+    }
+    throw error;
+  }
 }
 
 /** A list read, with a role's refusal to read it taken as an empty list. */

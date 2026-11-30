@@ -151,6 +151,8 @@ interface Options {
   argv?: string[];
   /** `GET /applications/app_web/domains`; none by default. */
   domains?: unknown[];
+  /** The mode `/settings/about` reports; none, as an older Instance, by default. */
+  mode?: 'hosted' | 'self-hosted';
 }
 
 let root: string;
@@ -197,6 +199,7 @@ function instance() {
           product: 'cloudgate',
           version: '0.2.0',
           apiUrl: 'https://api.cloud.acme.dev',
+          ...(options.mode ? { mode: options.mode } : {}),
         });
       }
       if (path === '/organizations')
@@ -833,6 +836,56 @@ describe('deployNewProject', () => {
     expect(result.stdout).toMatch(
       /production: 1 to create[^]*Address {2}https:\/\/app-a1b2c3-203-0-113-10\.sslip\.io\n$/,
     );
+  });
+
+  it('on a Self-hosted instance, refuses a role that may not list the Servers, naming the statement, instead of deploying onto this machine', async () => {
+    const shop = instance();
+
+    const result = await shop.deploy({
+      mode: 'self-hosted',
+      servers: 403,
+      cloudAccounts: [],
+      argv: ['--new-project', 'storefront'],
+    });
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(
+      'Error: deploying a new Project needs the server: read statement to see where it can deploy, which your role in Shop Inc does not have; nothing was created\nAsk an owner of Shop Inc for a role that has it.\n',
+    );
+    expect(shop.made.projects).toEqual([]);
+  });
+
+  it('refuses a role that may not list the Cloud accounts, naming the statement, instead of taking its only Server', async () => {
+    const shop = instance();
+
+    const result = await shop.deploy({
+      servers: [SERVERS[1]],
+      cloudAccounts: 403,
+      argv: ['--new-project', 'storefront'],
+    });
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(
+      'Error: deploying a new Project needs the cloudAccount: read statement to see where it can deploy, which your role in Shop Inc does not have; nothing was created',
+    );
+    expect(shop.made.projects).toEqual([]);
+  });
+
+  it('on a Self-hosted instance with nowhere else to deploy, refuses a --server that names nothing, exit 2, making nothing', async () => {
+    const shop = instance();
+
+    const result = await shop.deploy({
+      mode: 'self-hosted',
+      servers: [],
+      cloudAccounts: [],
+      argv: ['--new-project', 'storefront', '--server', 'web-9'],
+    });
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain(
+      'Error: no Server or Cloud account "web-9" a new Project can deploy to in Shop Inc; nothing was created\nRun it again without --server to deploy to this machine, the platform host.\n',
+    );
+    expect(shop.made.projects).toEqual([]);
   });
 
   it('refuses a name already used, exit 1, making nothing', async () => {
