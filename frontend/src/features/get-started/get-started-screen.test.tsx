@@ -87,6 +87,24 @@ const CATALOGUE = vi.hoisted(() => ({
   defaultImage: "ubuntu-24.04",
 }));
 
+/**
+ * The same catalogue with Helsinki the cheaper place: from Berlin, Nuremberg
+ * is Closest and Helsinki is Cheapest, two different Servers.
+ */
+const CHEAPER_IN_HELSINKI = vi.hoisted(() => ({
+  ...CATALOGUE,
+  sizes: [
+    {
+      ...CATALOGUE.sizes[0],
+      offers: [
+        { locationId: "nbg1", available: true, monthly: 9, backupsMonthly: 2 },
+        { locationId: "hel1", available: true, monthly: 6, backupsMonthly: 2 },
+      ],
+    },
+  ],
+}));
+const catalogue = vi.hoisted(() => ({ current: CATALOGUE }));
+
 /** The Today box's answer on a plan: $5.10 now. */
 const TODAY = vi.hoisted(() => ({
   state: "plan" as const,
@@ -139,7 +157,7 @@ vi.mock("@/lib/api/use-bought-server-offer", () => ({
   useBoughtServerOffer: () => ({ offered: reads.offered, pending: false }),
 }));
 vi.mock("../server/buy/use-bought-servers", () => ({
-  useBoughtServerCatalogue: () => ({ data: CATALOGUE }),
+  useBoughtServerCatalogue: () => ({ data: catalogue.current }),
   useCancelPurchase: () => ({ mutate: vi.fn(), isPending: false }),
   useBoughtServerToday: (choice: unknown) => ({
     data: choice ? TODAY : undefined,
@@ -263,6 +281,7 @@ beforeEach(() => {
   reads.phase = { phase: "preparing" };
   reads.domains = [];
   reads.certificate = { state: "reading" };
+  catalogue.current = CATALOGUE;
 });
 
 afterEach(() => {
@@ -669,9 +688,34 @@ describe("GetStartedScreen", () => {
       }
     });
 
-    it("opens on the closest suggestion", () => {
+    it("shows Closest and Cheapest and opens on Cheapest", () => {
+      catalogue.current = CHEAPER_IN_HELSINKI;
       show("template=ghost&path=buy");
 
+      const cards = screen.getByRole("list", { name: "Suggested Servers" });
+      const [closest, cheapest] = within(cards).getAllByRole("button");
+      expect(closest.textContent).toMatch(/^Closest/);
+      expect(closest.textContent).toMatch(/Nuremberg/);
+      expect(closest.getAttribute("aria-pressed")).toBe("false");
+      expect(cheapest.textContent).toMatch(/^Cheapest/);
+      expect(cheapest.textContent).toMatch(/Helsinki/);
+      expect(cheapest.getAttribute("aria-pressed")).toBe("true");
+      expect(
+        screen.getByRole("heading", { name: "2. Size in Helsinki" }),
+      ).toBeTruthy();
+      expect(
+        screen.getByText("Server, 2 vCPU · 4 GB, Helsinki, Ubuntu 24.04"),
+      ).toBeTruthy();
+    });
+
+    it("carries both chips on one picked card when one Server is Closest and Cheapest", () => {
+      show("template=ghost&path=buy");
+
+      const cards = screen.getByRole("list", { name: "Suggested Servers" });
+      const [only] = within(cards).getAllByRole("button");
+      expect(within(cards).getAllByRole("button")).toHaveLength(1);
+      expect(only.textContent).toMatch(/^ClosestCheapest/);
+      expect(only.getAttribute("aria-pressed")).toBe("true");
       expect(
         screen
           .getByRole("radio", { name: "2 vCPU · 4 GB RAM · 40 GB disk" })
