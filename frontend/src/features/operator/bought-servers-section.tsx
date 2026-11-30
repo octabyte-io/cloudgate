@@ -5,9 +5,10 @@ import { z } from "zod";
 import { Card } from "@/components/console/card";
 import { Chip } from "@/components/console/chip";
 import { DataTable, type Column } from "@/components/console/data-table";
+import { Dash } from "@/components/console/dash";
 import { EmptyState } from "@/components/console/empty-state";
 import { Field, FormError } from "@/components/console/field";
-import { RowTime } from "@/components/console/rows/cells";
+import { RowSub, RowTime } from "@/components/console/rows/cells";
 import { Segmented } from "@/components/console/segmented";
 import { SubmitButton } from "@/components/console/submit-button";
 import { toast } from "@/components/console/toast";
@@ -31,6 +32,7 @@ import {
   useSetBoughtServerSettings,
 } from "./use-operator";
 import { useArrival } from "@/components/console/use-arrival";
+import { useSwapFade } from "@/components/console/use-swap-fade";
 
 /** How each stage reads on the Operator page. */
 export const STAGE_LABELS: Record<BoughtServerStage, string> = {
@@ -146,20 +148,22 @@ function SettingsForm({ settings }: { settings: BoughtServerSettings }) {
                 domain.
               </p>
             )}
-            <Field
-              name="markupPercent"
-              label="Server markup, in percent"
-              hint="Prices new purchases and new lines only: every line already sold keeps its price."
-            >
-              <Input type="number" min={0} max={1000} step={1} />
-            </Field>
-            <Field
-              name="marginFloorPercent"
-              label="Margin floor, in percent"
-              hint="A Bought Server whose margin is under this share of its price is flagged below."
-            >
-              <Input type="number" min={0} max={100} step={1} />
-            </Field>
+            <div className="grid gap-3.5 hd:grid-cols-2">
+              <Field
+                name="markupPercent"
+                label="Server markup, in percent"
+                hint="Prices new purchases and new lines only: every line already sold keeps its price."
+              >
+                <Input type="number" min={0} max={1000} step={1} />
+              </Field>
+              <Field
+                name="marginFloorPercent"
+                label="Margin floor, in percent"
+                hint="A Bought Server whose margin is under this share of its price is flagged below."
+              >
+                <Input type="number" min={0} max={100} step={1} />
+              </Field>
+            </div>
             <FormError message={form.rootError} />
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
               <SubmitButton pending={form.formState.isSubmitting}>
@@ -186,6 +190,7 @@ function BoughtServersCard() {
   const [repricing, setRepricing] = useState<number | null>(null);
 
   const arrival = useArrival(list.isPending);
+  const swap = useSwapFade<HTMLDivElement>(shown);
   if (list.isPending) return <SectionPending title="Bought Servers" rows={3} />;
   if (list.error) {
     return (
@@ -242,23 +247,27 @@ function BoughtServersCard() {
         }
       />
       <Card.Body flush>
-        <DataTable
-          label="Bought Servers on this instance"
-          rows={rows}
-          columns={[...COLUMNS, powerColumn(setPowering)]}
-          getRowId={(row) => row.id}
-          rowName={(row) => row.name}
-          selectable
-          onSelectionChange={setChosen}
-          key={shown}
-          empty={
-            <EmptyState icon="server" title={emptyTitle(shown)}>
-              {shown === "below-floor"
-                ? `Every Bought Server keeps at least the ${list.data.marginFloorPercent}% floor.`
-                : "Every Bought Server on this instance is listed here from the moment it is bought."}
-            </EmptyState>
-          }
-        />
+        {/* All and Below floor swap the rows in place: a fade says the list
+            changed without moving anything. */}
+        <div ref={swap}>
+          <DataTable
+            label="Bought Servers on this instance"
+            rows={rows}
+            columns={[...COLUMNS, powerColumn(setPowering)]}
+            getRowId={(row) => row.id}
+            rowName={(row) => row.name}
+            selectable
+            onSelectionChange={setChosen}
+            key={shown}
+            empty={
+              <EmptyState icon="server" title={emptyTitle(shown)}>
+                {shown === "below-floor"
+                  ? `Every Bought Server keeps at least the ${list.data.marginFloorPercent}% floor.`
+                  : "Every Bought Server on this instance is listed here from the moment it is bought."}
+              </EmptyState>
+            }
+          />
+        </div>
       </Card.Body>
       <PowerModal powering={powering} onClose={() => setPowering(null)} />
       {repricing === null ? null : (
@@ -296,21 +305,38 @@ const usd = (cents: number) => formatMoney(cents, "usd");
 
 /** "$5.29 · 21.2%", with the flag under the floor; a dash while unknown. */
 function marginCell(row: OperatorBoughtServer): React.ReactNode {
-  if (!row.margin) return "—";
+  if (!row.margin) return <Dash word="No margin" />;
   return (
     <span className="inline-flex items-center gap-1.5">
-      {`${usd(row.margin.marginCents)} · ${row.margin.marginPercent}%`}
+      <span className="num">{`${usd(row.margin.marginCents)} · ${row.margin.marginPercent}%`}</span>
       {row.belowFloor ? <Chip variant="warn">Below floor</Chip> : null}
     </span>
   );
 }
 
+/**
+ * Seven columns, not ten: at ten the table never fit its card, even at a wide
+ * desktop, so every row stacked into a dozen label-and-value lines. The provider
+ * id and the purchase date go under the name, and size and location share one
+ * Machine column, the way the provider names a machine.
+ */
 const COLUMNS: Column<OperatorBoughtServer>[] = [
   {
     id: "name",
     head: "Server",
     tone: "key",
-    cell: (row) => row.name,
+    cell: (row) => (
+      <span className="block min-w-0">
+        <span>{row.name}</span>
+        <RowSub>
+          {row.providerServerId === null
+            ? "No provider id"
+            : `Provider id ${row.providerServerId}`}
+          {" · bought "}
+          <RowTime iso={row.createdAt} />
+        </RowSub>
+      </span>
+    ),
     compare: (a, b) => a.name.localeCompare(b.name),
   },
   {
@@ -323,43 +349,42 @@ const COLUMNS: Column<OperatorBoughtServer>[] = [
     compare: (a, b) => a.organization.name.localeCompare(b.organization.name),
   },
   {
-    id: "size",
-    head: "Size",
-    cell: (row) => <Chip variant="mono">{row.serverType}</Chip>,
-  },
-  {
-    id: "location",
-    head: "Location",
-    cell: (row) => <Chip variant="mono">{row.location}</Chip>,
+    id: "machine",
+    head: "Machine",
+    cell: (row) => (
+      <span className="inline-flex items-center gap-1">
+        <Chip variant="mono">{row.serverType}</Chip>
+        <Chip variant="mono">{row.location}</Chip>
+      </span>
+    ),
   },
   {
     id: "stage",
     head: "Stage",
-    cell: (row) => STAGE_LABELS[row.stage],
+    cell: (row) => (
+      <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        {STAGE_LABELS[row.stage]}
+        {row.poweredOff ? (
+          <span title={row.poweredOff.reason}>
+            <Chip variant="warn">Powered off</Chip>
+          </span>
+        ) : null}
+      </span>
+    ),
   },
   {
+    // Price and margin in one column: the margin is read against the price,
+    // and as two columns they pushed the table past its card.
     id: "price",
-    head: "Monthly price",
+    head: "Price and margin",
     tone: "num",
-    cell: (row) => usd(row.monthlyCents),
-    compare: (a, b) => a.monthlyCents - b.monthlyCents,
-  },
-  {
-    id: "provider-id",
-    head: "Provider id",
-    cell: (row) => row.providerServerId ?? "—",
-  },
-  {
-    id: "margin",
-    head: "Margin",
-    cell: marginCell,
+    cell: (row) => (
+      <span className="block">
+        <span className="num">{usd(row.monthlyCents)}</span>
+        <RowSub>{marginCell(row)}</RowSub>
+      </span>
+    ),
     compare: (a, b) =>
       (a.margin?.marginPercent ?? 1e9) - (b.margin?.marginPercent ?? 1e9),
-  },
-  {
-    id: "bought",
-    head: "Bought",
-    cell: (row) => <RowTime iso={row.createdAt} />,
-    compare: (a, b) => a.createdAt.localeCompare(b.createdAt),
   },
 ];

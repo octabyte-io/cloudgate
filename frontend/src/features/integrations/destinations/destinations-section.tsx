@@ -33,11 +33,11 @@ export function DestinationsSection() {
       query={query}
       note={
         <p className="border-b border-line bg-panel-2 px-4 py-2.5 text-meta text-tx-2">
-          This table says which buckets are configured, not whether anything has
-          been written to them. Open one and press{" "}
+          {/* The backups and volume restore flows list what is actually in a
+              bucket; this screen only knows what is configured. */}
+          A bucket listed here is configured, not proven: open it and press{" "}
           <strong className="font-medium text-tx">Test connection</strong> to
-          check it still answers — the backups and volume restore flows list
-          what is actually in a bucket.
+          check it still answers.
         </p>
       }
     />

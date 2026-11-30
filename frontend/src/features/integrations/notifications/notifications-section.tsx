@@ -12,7 +12,10 @@ import { ResourceFormModal } from "@/components/console/resource-form-modal";
 import { Skeleton } from "@/components/console/skeleton";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/api/error-message";
-import type { ChannelType, NotificationChannel } from "@/lib/api/endpoints/notifications";
+import type {
+  ChannelType,
+  NotificationChannel,
+} from "@/lib/api/endpoints/notifications";
 import { useInvalidate } from "@/lib/api/use-invalidate";
 import { roleRefusal, usePermission } from "@/lib/auth/use-permission";
 import { Icon } from "@/lib/design/icons";
@@ -96,7 +99,7 @@ export function NotificationsSection() {
       <Card>
         <Card.Header
           title="Notification channels"
-          sub="Where Cloudgate tells you something happened. A channel subscribes to the events it wants; nothing is sent to a channel with none ticked."
+          sub="Each channel is sent only the events ticked for it."
           headingLevel={2}
           actions={
             <Button

@@ -2,7 +2,6 @@ import { useState } from "react";
 import { FormProvider } from "react-hook-form";
 import { z } from "zod";
 
-import { Chip } from "@/components/console/chip";
 import type { Column } from "@/components/console/data-table";
 import { Field, FormError } from "@/components/console/field";
 import { Modal } from "@/components/console/modal";
@@ -36,22 +35,19 @@ export function powerColumn(
 ): Column<OperatorBoughtServer> {
   return {
     id: "power",
-    head: "Power",
+    // The row's actions column: the state ("Powered off") is shown in the
+    // Stage cell, so this holds only the button and pins beside the name when
+    // the table stacks.
+    head: <span className="sr-only">Power</span>,
     cell: (row) =>
       row.poweredOff ? (
-        <span
-          className="inline-flex items-center gap-1.5"
-          title={row.poweredOff.reason}
+        <Button
+          type="button"
+          size="xs"
+          onClick={() => open({ kind: "on", server: row })}
         >
-          <Chip variant="warn">Powered off</Chip>
-          <Button
-            type="button"
-            size="xs"
-            onClick={() => open({ kind: "on", server: row })}
-          >
-            Power on
-          </Button>
-        </span>
+          Power on
+        </Button>
       ) : POWERED_STAGES.has(row.stage) && row.providerServerId !== null ? (
         <Button
           type="button"
@@ -61,9 +57,7 @@ export function powerColumn(
         >
           Power off
         </Button>
-      ) : (
-        "—"
-      ),
+      ) : null,
   };
 }
 

@@ -19,14 +19,19 @@ import {
   type AuditScope,
 } from "@/lib/api/endpoints/audit-logs";
 import { useArrival } from "@/components/console/use-arrival";
+import { useSwapFade } from "@/components/console/use-swap-fade";
 import { cn } from "@/lib/utils";
 
 import { SectionFailed, SectionPending } from "../../settings/section-states";
-import { ActorName, actorLabel, auditActor } from "./audit-actor";
+import {
+  DeletedOrganizationsStrip,
+  OneActorStrip,
+  OutcomeCell,
+  WhoCell,
+} from "./audit-parts";
 import {
   AuditFilters,
   EMPTY_FILTERS,
-  OUTCOME_LABELS,
   toIso,
   type AuditFilterState,
 } from "./audit-filters";
@@ -130,14 +135,33 @@ export function AuditSection() {
   );
 
   const arrival = useArrival(query.isPending);
+  // The rows fade in place once a page, a picked filter or the scope has been
+  // answered. The two "contains" boxes are left out on purpose: they answer
+  // on every keystroke, and a table being typed into does not animate.
+  const pickKey = [
+    offset,
+    scope,
+    local.actor,
+    local.action,
+    local.resourceType,
+    local.from,
+    local.to,
+    address.outcome,
+    address.userId,
+  ].join("|");
+  const [answeredKey, setAnsweredKey] = useState(pickKey);
+  if (!query.isPending && !query.isPlaceholderData && answeredKey !== pickKey) {
+    setAnsweredKey(pickKey);
+  }
+  const swap = useSwapFade<HTMLDivElement>(answeredKey);
   if (query.isPending) return <SectionPending title="Audit log" rows={6} />;
 
   if (query.error) {
     return (
       <SectionFailed title="Audit log" error={query.error}>
         Reading the trail needs the <code className="font-mono">auditLog</code>{" "}
-        permission, which the owner and admin roles hold and the member role does
-        not. It does not need an enterprise license.
+        permission, which the owner and admin roles hold and the member role
+        does not. It does not need an enterprise license.
       </SectionFailed>
     );
   }
@@ -159,7 +183,7 @@ export function AuditSection() {
           sub={
             deletedScope
               ? "Entries recorded in Organizations that have since been deleted, newest first. They no longer say which Organization they came from."
-              : "Every create, change, delete and deploy a signed-in member made in this Organization, through the console or the API, every sign-in and sign-out, and every call an Agent makes, whether it succeeded, was refused or failed — newest first."
+              : "Every change and deploy made through the console or the API, every sign-in and sign-out, and every call an Agent makes, whether it succeeded, was refused or failed."
           }
           headingLevel={2}
         />
@@ -191,8 +215,9 @@ export function AuditSection() {
             <>
               <strong className="num">{total}</strong>{" "}
               {total === 1 ? "entry" : "entries"}{" "}
-              recorded. A person&apos;s reads, connection tests and refused
-              requests are not recorded.
+              {
+                "recorded. A person's reads, connection tests and refused requests are not recorded."
+              }
               {/* The trail is append-only: nothing in the console edits or
                   removes an entry, so there is no control for it here. */}
             </>
@@ -213,92 +238,93 @@ export function AuditSection() {
         />
 
         <Card.Body flush>
-          <DataTable<AuditLogEntry>
-            label="Audit log entries"
-            rows={logs}
-            getRowId={(row) => row.auditLogId}
-            empty={
-              <EmptyState
-                icon="list"
-                title={
-                  filtered
-                    ? "Nothing matches those filters"
+          <div ref={swap}>
+            <DataTable<AuditLogEntry>
+              label="Audit log entries"
+              rows={logs}
+              getRowId={(row) => row.auditLogId}
+              empty={
+                <EmptyState
+                  icon="list"
+                  title={
+                    filtered
+                      ? "Nothing matches those filters"
+                      : deletedScope
+                        ? "No entries from deleted Organizations"
+                        : "Nothing yet"
+                  }
+                >
+                  {filtered
+                    ? "Try a wider date range, or clear one of the filters."
                     : deletedScope
-                      ? "No entries from deleted Organizations"
-                      : "Nothing yet"
-                }
-              >
-                {filtered
-                  ? "Try a wider date range, or clear one of the filters."
-                  : deletedScope
-                    ? "Every entry on this instance belongs to an Organization that still exists."
-                    : "Actions are recorded as they happen. Invite somebody, create a Project, or change a role and the entry appears here."}
-              </EmptyState>
-            }
-            columns={[
-              {
-                id: "when",
-                head: "When",
-                // Sized by its words ("14 minutes ago"), not a fixed `w-44`:
-                // the 176px it reserved was what put Details behind the
-                // scroll at 1280px.
-                cell: (row) => <RowTime iso={row.createdAt} />,
-              },
-              {
-                id: "who",
-                head: "Who",
-                tone: "key",
-                // An address has no limit and no spaces; it may break
-                // rather than set the row's width (a cell is `nowrap`
-                // until a column says otherwise).
-                className: "whitespace-normal wrap-anywhere",
-                cell: (row) => <WhoCell entry={row} />,
-              },
-              {
-                id: "action",
-                head: "Action",
-                cell: (row) => <Chip>{row.action}</Chip>,
-              },
-              {
-                id: "outcome",
-                head: "Outcome",
-                cell: (row) => OUTCOME_LABELS[row.outcome] ?? row.outcome,
-              },
-              {
-                id: "subject",
-                head: "What",
-                tone: "wrap",
-                cell: (row) => (
-                  <span className="block min-w-0">
-                    {row.resourceName ?? <Dash word="Unnamed" />}
-                    <RowSub>{row.resourceType}</RowSub>
-                  </span>
-                ),
-              },
-              {
-                id: "detail",
-                head: <span className="sr-only">Detail</span>,
-                className: "w-24",
-                cell: (row) => (
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="qt"
-                    onClick={() => setOpen(row)}
-                  >
-                    Details
-                  </Button>
-                ),
-              },
-            ]}
-          />
+                      ? "Every entry on this instance belongs to an Organization that still exists."
+                      : "Actions are recorded as they happen. Invite somebody, create a Project, or change a role and the entry appears here."}
+                </EmptyState>
+              }
+              columns={[
+                {
+                  id: "when",
+                  head: "When",
+                  // Sized by its words ("14 minutes ago"), not a fixed `w-44`:
+                  // the 176px it reserved was what put Details behind the
+                  // scroll at 1280px.
+                  cell: (row) => <RowTime iso={row.createdAt} />,
+                },
+                {
+                  id: "who",
+                  head: "Who",
+                  tone: "key",
+                  // An address has no limit and no spaces; it may break
+                  // rather than set the row's width (a cell is `nowrap`
+                  // until a column says otherwise).
+                  className: "whitespace-normal wrap-anywhere",
+                  cell: (row) => <WhoCell entry={row} />,
+                },
+                {
+                  id: "action",
+                  head: "Action",
+                  cell: (row) => <Chip>{row.action}</Chip>,
+                },
+                {
+                  id: "outcome",
+                  head: "Outcome",
+                  cell: (row) => <OutcomeCell outcome={row.outcome} />,
+                },
+                {
+                  id: "subject",
+                  head: "What",
+                  tone: "wrap",
+                  cell: (row) => (
+                    <span className="block min-w-0">
+                      {row.resourceName ?? <Dash word="Unnamed" />}
+                      <RowSub>{row.resourceType}</RowSub>
+                    </span>
+                  ),
+                },
+                {
+                  id: "detail",
+                  head: <span className="sr-only">Detail</span>,
+                  className: "w-24",
+                  cell: (row) => (
+                    <Button
+                      type="button"
+                      size="xs"
+                      onClick={() => setOpen(row)}
+                    >
+                      Details
+                    </Button>
+                  ),
+                },
+              ]}
+            />
+          </div>
         </Card.Body>
 
         {total > PAGE_SIZE ? (
           <Pager
             shown={logs.length}
             total={total}
-            noun="Audit log"
+            noun="entries"
             from={offset + 1}
             onPrevious={
               offset > 0
@@ -354,103 +380,4 @@ function useAuditAddress() {
   };
 
   return { userId, outcome, key: `${userId ?? ""}|${outcome ?? ""}`, set };
-}
-
-/**
- * Who acted: an Agent by name with an "Agent" marker and its role, a person by
- * address and role. An Agent's address is never rendered — see `auditActor`.
- */
-function WhoCell({ entry }: { entry: AuditLogEntry }) {
-  const actor = auditActor(entry);
-  return (
-    <span className="block min-w-0">
-      <ActorName actor={actor} />
-      <RowSub>{actor.role}</RowSub>
-    </span>
-  );
-}
-
-/**
- * Says the list is one actor's, because `?userId=` has no control of its own
- * to show it. The actor is named from a row when there is one; an empty
- * page names nobody rather than printing an id.
- */
-function OneActorStrip({
-  logs,
-  onShowEveryone,
-}: {
-  logs: AuditLogEntry[];
-  onShowEveryone: () => void;
-}) {
-  const who = logs[0] ? actorLabel(auditActor(logs[0])) : "one member";
-  return (
-    <MetaStrip>
-      Showing only the entries of {who}.{" "}
-      <Button type="button" size="xs" variant="qt" onClick={onShowEveryone}>
-        Show everyone
-      </Button>
-    </MetaStrip>
-  );
-}
-
-/**
- * Where the entries of deleted Organizations are, in one line.
- *
- * `count` is `null` for a caller without instance authority: they are told who
- * can read those entries and nothing about how many there are, since the
- * number would describe other Organizations. A reader who can see them gets
- * the count and a way there — and nothing at all when there are none, which is
- * every single-Organization install that has never deleted one.
- */
-function DeletedOrganizationsStrip({
-  scope,
-  count,
-  onSwitch,
-}: {
-  scope: AuditScope;
-  count: number | null;
-  onSwitch: (next: AuditScope) => void;
-}) {
-  if (scope === "deleted-organizations") {
-    return (
-      <MetaStrip>
-        These entries survived the deletion of their Organization. Only an
-        owner or admin of the instance organization can read them.{" "}
-        <Button
-          type="button"
-          size="xs"
-          variant="qt"
-          onClick={() => onSwitch("organization")}
-        >
-          Back to this Organization
-        </Button>
-      </MetaStrip>
-    );
-  }
-  if (count === null) {
-    return (
-      <MetaStrip>
-        Entries recorded in an Organization that has since been deleted are
-        kept, and only an owner or admin of the instance organization can read
-        them.
-      </MetaStrip>
-    );
-  }
-  if (count === 0) return null;
-  return (
-    <MetaStrip>
-      <strong className="num">{count}</strong> more{" "}
-      {count === 1 ? "entry was" : "entries were"} recorded in Organizations
-      that have since been deleted, and this list cannot show{" "}
-      {count === 1 ? "it" : "them"}.{" "}
-      <Button
-        type="button"
-        size="xs"
-        variant="qt"
-        onClick={() => onSwitch("deleted-organizations")}
-      >
-        Show {count === 1 ? "it" : "them"}
-      </Button>
-    </MetaStrip>
-  );
 }

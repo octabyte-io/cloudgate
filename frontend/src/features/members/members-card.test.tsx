@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MemberWithUser } from "@/lib/api/endpoints/organizations";
@@ -169,8 +175,9 @@ describe("MembersCard", () => {
       /^Your role in this Organization cannot invite someone\./,
     );
     const row = rowOf("ada@example.test");
+    fireEvent.click(within(row).getByRole("button", { name: /^Actions for / }));
     for (const name of ["Change role", "Manage access", "Remove"]) {
-      const control = within(row).getByRole("button", { name });
+      const control = screen.getByRole("menuitem", { name });
       expect(control.getAttribute("aria-disabled"), name).toBe("true");
       expect(control.getAttribute("title"), name).toMatch(/^Your role/);
     }
@@ -207,7 +214,9 @@ describe("MembersCard", () => {
       const pointer = screen.getByText(/2 Agents are managed in/);
       expect(pointer.textContent).toBe("2 Agents are managed in Agents.");
       expect(
-        within(pointer).getByRole("link", { name: "Agents" }).getAttribute("href"),
+        within(pointer)
+          .getByRole("link", { name: "Agents" })
+          .getAttribute("href"),
       ).toBe("/settings/agents");
     });
 
@@ -222,7 +231,9 @@ describe("MembersCard", () => {
 
       // One person row with actions (Ada); the owner row has none, and the
       // Agent has no row at all.
-      expect(screen.getAllByRole("button", { name: "Remove" })).toHaveLength(1);
+      expect(
+        screen.getAllByRole("button", { name: /^Actions for / }),
+      ).toHaveLength(1);
     });
   });
 });

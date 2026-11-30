@@ -146,7 +146,9 @@ function menuItems() {
   if (screen.queryAllByRole("menuitem").length === 0) {
     fireEvent.click(switcher());
   }
-  return screen.queryAllByRole("menuitem").map((item) => item.textContent ?? "");
+  return screen
+    .queryAllByRole("menuitem")
+    .map((item) => item.textContent ?? "");
 }
 
 beforeEach(() => {
@@ -196,11 +198,16 @@ describe("OrganizationsSection", () => {
       ),
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "Rename" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Actions for ui-org-b" }),
+    );
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
     fireEvent.change(screen.getByLabelText(/Name/), {
       target: { value: "ui-org-b-renamed" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Rename Organization" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Rename Organization" }),
+    );
 
     await waitFor(() => expect(update).toHaveBeenCalled());
 
@@ -242,7 +249,9 @@ describe("OrganizationsSection", () => {
     fireEvent.change(screen.getByLabelText(/Name/), {
       target: { value: "ui-org-c" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create Organization" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Create Organization" }),
+    );
 
     await waitFor(() => expect(create).toHaveBeenCalled());
     await waitFor(() => expect(menuItems()).toContain("ui-org-c"));
@@ -262,7 +271,9 @@ describe("OrganizationsSection", () => {
     rows = [];
     render(
       <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
       >
         <OrganizationsSection />
       </QueryClientProvider>,
@@ -514,7 +525,9 @@ describe("OrganizationsSection", () => {
   it("says nothing about how many they own on a Self-hosted instance", async () => {
     render(
       <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
       >
         <OrganizationsSection />
       </QueryClientProvider>,

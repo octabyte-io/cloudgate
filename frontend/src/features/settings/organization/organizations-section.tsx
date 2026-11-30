@@ -131,9 +131,9 @@ export function OrganizationsSection() {
           )}
         </Card.Body>
         <Card.Footer>
-          The default is where you land when you sign in; without one, signing
-          in asks which to work in. Switching here moves the whole console, the
-          same way the switcher in the masthead does.
+          {/* Without a default, signing in asks which one to work in; switching
+              here moves the whole console, as the masthead's switcher does. */}
+          Your default is the Organization you land in when you sign in.
         </Card.Footer>
       </Card>
 

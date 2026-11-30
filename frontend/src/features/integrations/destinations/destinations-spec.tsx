@@ -132,7 +132,7 @@ export function destinationSpec(
     noun: "destination",
     plural: "destinations",
     title: "Destinations",
-    lede: "Database dumps and volume archives are written here. Cloudgate reaches the bucket with rclone, so anything S3-compatible works.",
+    lede: "Database dumps and volume archives are written here, to any S3-compatible bucket.",
     icon: "hdd",
     addLabel: "Add a destination",
     emptyTitle: "No destinations yet",
@@ -295,9 +295,10 @@ export function destinationSpec(
       <>
         Nothing in the bucket is deleted — this removes Cloudgate&rsquo;s
         credentials for it. While a database backup schedule or a volume backup
-        still writes to <strong className="font-medium text-tx">{row.name}</strong>,
-        it cannot be removed; the refusal names each one and the service it is
-        on, so you can point it elsewhere or delete it first.
+        still writes to{" "}
+        <strong className="font-medium text-tx">{row.name}</strong>, it cannot
+        be removed; the refusal names each one and the service it is on, so you
+        can point it elsewhere or delete it first.
       </>
     ),
   };

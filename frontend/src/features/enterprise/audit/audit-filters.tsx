@@ -96,40 +96,54 @@ export function AuditFilters({
   const [open, setOpen] = useState(false);
   const folded = FOLDED.filter((key) => value[key] !== "").length;
 
+  // Two rows: the free-text searches and Clear on one, the six exact filters
+  // in a grid under them. Labels sit above their control, so the controls line
+  // up in columns instead of wrapping as label-and-control pairs of six widths.
   return (
-    <Toolbar className="px-4 py-3">
-      <SearchInput
-        label="Filter by who did it"
-        placeholder="Email contains…"
-        value={value.userEmail}
-        onChange={(event) => set("userEmail", event.target.value)}
-      />
-      <SearchInput
-        label="Filter by what it was done to"
-        placeholder="Name contains…"
-        value={value.resourceName}
-        onChange={(event) => set("resourceName", event.target.value)}
-      />
-      <Button
-        type="button"
-        size="sm"
-        className="hd:hidden"
-        aria-expanded={open}
-        aria-controls={MORE_ID}
-        onClick={() => setOpen((was) => !was)}
-      >
-        {folded > 0 ? `Filters (${folded})` : "Filters"}
-      </Button>
+    <div className="grid gap-3 border-b border-line px-4 py-3">
+      <Toolbar>
+        <SearchInput
+          label="Filter by who did it"
+          placeholder="Email contains…"
+          value={value.userEmail}
+          onChange={(event) => set("userEmail", event.target.value)}
+        />
+        <SearchInput
+          label="Filter by what it was done to"
+          placeholder="Name contains…"
+          value={value.resourceName}
+          onChange={(event) => set("resourceName", event.target.value)}
+        />
+        <Button
+          type="button"
+          size="sm"
+          className="hd:hidden"
+          aria-expanded={open}
+          aria-controls={MORE_ID}
+          onClick={() => setOpen((was) => !was)}
+        >
+          {folded > 0 ? `Filters (${folded})` : "Filters"}
+        </Button>
+        <ToolbarGap />
+        <Button
+          type="button"
+          size="sm"
+          variant="qt"
+          aria-disabled={dirty ? undefined : true}
+          onClick={() => dirty && onChange(EMPTY_FILTERS)}
+        >
+          Clear filters
+        </Button>
+      </Toolbar>
       <div
         id={MORE_ID}
         data-open={open || undefined}
-        className="contents max-hd:hidden max-hd:data-open:contents"
+        className="grid grid-cols-[repeat(auto-fill,minmax(var(--spacing-pick),1fr))] gap-x-3 gap-y-2.5 max-hd:hidden max-hd:data-open:grid max-hd:data-open:animate-fade"
       >
         <Labelled label="Actor">
           <Picker
             value={value.actor}
             onValueChange={(next) => set("actor", next as AuditActorKind | "")}
-            className="w-36"
             options={[
               { value: "", label: "Anyone" },
               { value: "platform", label: "The platform" },
@@ -140,7 +154,6 @@ export function AuditFilters({
           <Picker
             value={value.action}
             onValueChange={(next) => set("action", next as AuditAction | "")}
-            className="w-40"
             options={[{ value: "", label: "Any action" }, ...ACTION_OPTIONS]}
           />
         </Labelled>
@@ -150,7 +163,6 @@ export function AuditFilters({
             onValueChange={(next) =>
               set("resourceType", next as AuditResourceType | "")
             }
-            className="w-44"
             options={[{ value: "", label: "Any kind" }, ...KIND_OPTIONS]}
           />
         </Labelled>
@@ -158,16 +170,13 @@ export function AuditFilters({
           <Picker
             value={value.outcome}
             onValueChange={(next) => set("outcome", next as AuditOutcome | "")}
-            className="w-36"
             options={[{ value: "", label: "Any outcome" }, ...OUTCOME_OPTIONS]}
           />
         </Labelled>
-        <ToolbarGap />
         <Labelled label="From">
           <Input
             type="datetime-local"
             value={value.from}
-            className="w-auto"
             onChange={(event) => set("from", event.target.value)}
           />
         </Labelled>
@@ -175,21 +184,11 @@ export function AuditFilters({
           <Input
             type="datetime-local"
             value={value.to}
-            className="w-auto"
             onChange={(event) => set("to", event.target.value)}
           />
         </Labelled>
       </div>
-      <Button
-        type="button"
-        size="sm"
-        variant="qt"
-        aria-disabled={dirty ? undefined : true}
-        onClick={() => dirty && onChange(EMPTY_FILTERS)}
-      >
-        Clear filters
-      </Button>
-    </Toolbar>
+    </div>
   );
 }
 
@@ -221,8 +220,8 @@ function Labelled({
 }) {
   const id = `audit-filter-${label.toLowerCase()}`;
   return (
-    <div className="flex items-center gap-1.75">
-      <label htmlFor={id} className="text-meta whitespace-nowrap text-tx-2">
+    <div className="grid min-w-0 gap-1">
+      <label htmlFor={id} className="text-meta text-tx-2">
         {label}
       </label>
       {cloneElement(children, { id })}
