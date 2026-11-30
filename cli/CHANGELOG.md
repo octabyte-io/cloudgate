@@ -4,6 +4,8 @@ The Cloudgate CLI's own changes, published to npm as `@octabyte-io/cloudgate`. A
 
 ## Unreleased
 
+## 0.1.3
+
 ### `deploy --new-project <name>` makes a Project and deploys, asking nothing
 
 In a folder with no link, `cloudgate deploy --new-project <name>` makes the Project, its Environment `production` and its Cloudgate-kept config, links the folder as its Project folder and deploys it, with no question, so an AI coding agent can ship a new app in one command (spec #205, #207). It works with `--no-input`, `CI` and `--detach --json`.
