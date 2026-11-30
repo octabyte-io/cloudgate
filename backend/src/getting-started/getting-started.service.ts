@@ -76,13 +76,17 @@ export class GettingStartedService {
         userId: ctx.user.id,
         organizationId: ctx.session.activeOrganizationId,
       })
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning({ id: gettingStartedDismissal.gettingStartedDismissalId });
   }
 
   /** Show Getting started: undoes the caller's own dismissal there. */
   async show(ctx: PermissionCtx): Promise<void> {
     await this.assertOwnerOrAdmin(ctx);
-    await this.db.delete(gettingStartedDismissal).where(this.ownDismissal(ctx));
+    await this.db
+      .delete(gettingStartedDismissal)
+      .where(this.ownDismissal(ctx))
+      .returning({ id: gettingStartedDismissal.gettingStartedDismissalId });
   }
 
   private ownDismissal(ctx: PermissionCtx) {
