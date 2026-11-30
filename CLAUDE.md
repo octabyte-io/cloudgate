@@ -22,6 +22,13 @@ palette, font or aesthetic. The console is an *Operate* surface: precision and r
 | --- | --- |
 | Building or changing a page or component | `frontend-design` (plugin), then the design-system index |
 | Exploring several UI directions | `/planning` (its `PROTOTYPE.md`: variants on `/dev/prototype/<feature>`) |
+| Auditing, critiquing or polishing UI | `impeccable` (plugin), e.g. `/impeccable audit`, `/impeccable polish` |
+| Looking up UX guidelines or stack-specific UI rules | `ui-ux-pro-max` (plugin); ignore its style and palette picks |
+| Adding, reviewing or tuning animation and motion | `emil` (plugin): `animate`, `review-animations`, `emil-design-eng` |
+
+The design plugins are declared in `.claude/settings.json` and install from their upstream
+marketplaces. `impeccable` runs a design detector hook after edits to UI files; turn it off for the
+project with `/impeccable hooks off`.
 
 ## Running tests
 
