@@ -1,4 +1,5 @@
 import { Card } from "@/components/console/card";
+import { Chip } from "@/components/console/chip";
 import { LinkButton } from "@/components/console/link-button";
 import { Meter } from "@/components/console/meter";
 import { toast } from "@/components/console/toast";
@@ -7,9 +8,11 @@ import {
   useDismissGettingStarted,
   useGettingStarted,
 } from "@/lib/api/use-getting-started";
+import type { InstanceMode } from "@/lib/api/endpoints/settings";
 import { Icon } from "@/lib/design/icons";
 import { cn } from "@/lib/utils";
 
+import { StepNote } from "./step-notes";
 import { checklistOf, type Step } from "./steps";
 
 /**
@@ -30,7 +33,7 @@ export function GettingStartedCard() {
   const read = useGettingStarted();
   const dismiss = useDismissGettingStarted();
   if (!read.data) return null;
-  const { steps, next, doneCount, total, shown } = checklistOf(read.data);
+  const { mode, steps, next, doneCount, total, shown } = checklistOf(read.data);
   if (!shown) return null;
 
   return (
@@ -45,7 +48,9 @@ export function GettingStartedCard() {
             size="sm"
             disabled={dismiss.isPending}
             onClick={() =>
-              dismiss.mutate(undefined, { onError: (error) => toast.error(error) })
+              dismiss.mutate(undefined, {
+                onError: (error) => toast.error(error),
+              })
             }
           >
             Dismiss
@@ -67,6 +72,7 @@ export function GettingStartedCard() {
             index={index}
             done={step.done}
             next={step.id === next}
+            mode={mode}
           />
         ))}
       </ol>
@@ -103,17 +109,21 @@ function StepMark({
  * One step as a row: mark, title, its sentence, and the button that opens
  * its screen. A done step keeps its row, struck through, with nothing to
  * press; the next one is `aria-current="step"`, and its button the primary.
+ * An optional step carries an Optional chip. A Self-hosted step's note
+ * (`StepNote`) sits under its sentence, done or not.
  */
 function StepRow({
   step,
   index,
   done,
   next,
+  mode,
 }: {
   step: Step;
   index: number;
   done: boolean;
   next: boolean;
+  mode: InstanceMode;
 }) {
   const variant = next ? "pri" : "gh";
   return (
@@ -124,17 +134,21 @@ function StepRow({
       <div className="flex items-start gap-3 px-4 py-3">
         <StepMark index={index} done={done} next={next} />
         <div className="min-w-0 flex-1">
-          <span
-            className={cn(
-              "text-body font-medium",
-              done ? "text-tx-3 line-through" : "text-tx",
-            )}
-          >
-            {step.title}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={cn(
+                "text-body font-medium",
+                done ? "text-tx-3 line-through" : "text-tx",
+              )}
+            >
+              {step.title}
+            </span>
+            {step.optional ? <Chip>Optional</Chip> : null}
+          </div>
           <p className="mt-0.5 text-ui text-tx-2">{step.line}</p>
+          <StepNote step={step} done={done} mode={mode} className="mt-2.5" />
         </div>
-        {done ? null : (
+        {done || !step.href ? null : (
           <LinkButton
             href={step.href}
             size="sm"

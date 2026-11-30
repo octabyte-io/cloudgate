@@ -7,13 +7,20 @@ import type { InstanceMode } from "./settings";
  * Admin only; anyone else is refused.
  */
 
-/** The steps the backend answers, in the order the checklist shows them. */
+/**
+ * The steps the backend answers, in the order the checklist shows them. The
+ * Hosted instance answers five; a Self-hosted one adds the console domain and
+ * email after Deploy, and the second Server last.
+ */
 export type GettingStartedStepId =
   | "server"
   | "deploy"
+  | "console-domain"
+  | "email"
   | "domain"
   | "invite"
-  | "alerts";
+  | "alerts"
+  | "second-server";
 
 export interface GettingStarted {
   mode: InstanceMode;

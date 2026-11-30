@@ -18,6 +18,7 @@ const checklist = vi.hoisted(() => ({
   dismiss: vi.fn(),
   show: vi.fn(),
 }));
+const instanceMode = vi.hoisted(() => ({ current: "hosted" }));
 const stars = vi.hoisted(() => ({
   current: [] as { id: string; label: string; href: string }[],
 }));
@@ -43,6 +44,10 @@ vi.mock("@/lib/auth/client", async (importOriginal) => ({
 }));
 vi.mock("@/lib/api/endpoints/getting-started", () => ({
   gettingStartedApi: checklist,
+}));
+// The Same-machine warning asks the mode for itself, failing closed.
+vi.mock("@/lib/api/use-instance-mode", () => ({
+  useInstanceMode: () => ({ data: instanceMode.current }),
 }));
 
 vi.mock("@/components/shell/recents", () => ({ useRecents: () => [] }));
@@ -85,6 +90,33 @@ function answer(done: string[] = [], dismissed = false): GettingStarted {
   };
 }
 
+/** The Self-hosted steps, in the order the backend answers them. */
+const SELF_HOSTED_STEPS = [
+  "server",
+  "deploy",
+  "console-domain",
+  "email",
+  "domain",
+  "invite",
+  "alerts",
+  "second-server",
+] as const;
+
+/**
+ * A fresh Self-hosted install's read: the platform host is its Server from
+ * the first sign-in, so "server" is done, and these steps besides.
+ */
+function selfHostedAnswer(done: string[] = []): GettingStarted {
+  return {
+    mode: "self-hosted",
+    dismissed: false,
+    steps: SELF_HOSTED_STEPS.map((id) => ({
+      id,
+      done: id === "server" || done.includes(id),
+    })),
+  };
+}
+
 /** Lets an answered read reach the screen before asserting what is not on it. */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
 
@@ -102,6 +134,7 @@ function renderHome() {
 
 beforeEach(() => {
   role.current = "owner";
+  instanceMode.current = "hosted";
   checklist.read.mockReset().mockResolvedValue(answer(["server"]));
   checklist.dismiss.mockReset().mockResolvedValue(undefined);
   checklist.show.mockReset().mockResolvedValue(undefined);
@@ -137,7 +170,9 @@ describe("OrganizationHome with nothing in it", () => {
       const button = screen.getByRole("button", { name });
       // §3.10 — an off action keeps its place and can say why it is off.
       expect(button.getAttribute("aria-disabled")).toBe("true");
-      expect(button.getAttribute("title")).toMatch(/^Your role in this Organization cannot/);
+      expect(button.getAttribute("title")).toMatch(
+        /^Your role in this Organization cannot/,
+      );
       fireEvent.click(button);
     }
 
@@ -172,7 +207,9 @@ describe("OrganizationHome's Starred card", () => {
     renderHome();
 
     expect(screen.getByRole("heading", { name: "Starred" })).toBeTruthy();
-    expect(screen.getByText(/^Star a Server, a Project or an Environment/)).toBeTruthy();
+    expect(
+      screen.getByText(/^Star a Server, a Project or an Environment/),
+    ).toBeTruthy();
   });
 });
 
@@ -233,7 +270,9 @@ describe("OrganizationHome's Getting started checklist", () => {
     expect(href("Invite")).toBe("/settings/members");
     expect(href("Set up alerts")).toBe("/settings/notifications");
     // A done step has nothing left to press.
-    expect(within(list).queryByRole("link", { name: "Buy a server" })).toBeNull();
+    expect(
+      within(list).queryByRole("link", { name: "Buy a server" }),
+    ).toBeNull();
   });
 
   it("offers a Bought Server first on the Hosted instance", async () => {
@@ -251,7 +290,9 @@ describe("OrganizationHome's Getting started checklist", () => {
     renderHome();
 
     expect(screen.getByRole("heading", { name: "Servers" })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Getting started" })).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "Getting started" }),
+    ).toBeNull();
     expect(checklist.read).not.toHaveBeenCalled();
   });
 
@@ -273,7 +314,9 @@ describe("OrganizationHome's Getting started checklist", () => {
     renderHome();
     await waitFor(() => expect(checklist.read).toHaveBeenCalledTimes(3));
     await settled();
-    expect(screen.queryByRole("heading", { name: "Getting started" })).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "Getting started" }),
+    ).toBeNull();
   });
 
   it("is gone once every step is done", async () => {
@@ -284,6 +327,128 @@ describe("OrganizationHome's Getting started checklist", () => {
 
     await waitFor(() => expect(checklist.read).toHaveBeenCalled());
     await settled();
-    expect(screen.queryByRole("heading", { name: "Getting started" })).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "Getting started" }),
+    ).toBeNull();
+  });
+});
+
+/**
+ * The Self-hosted checklist (#211): the platform host is the Server, with the
+ * Same-machine warning beside it, and the console domain, email and optional
+ * second Server steps are added.
+ */
+describe("OrganizationHome's Getting started checklist on a Self-hosted instance", () => {
+  beforeEach(() => {
+    instanceMode.current = "self-hosted";
+    checklist.read.mockResolvedValue(selfHostedAnswer());
+  });
+
+  async function row(title: string): Promise<HTMLElement> {
+    return (await screen.findByText(title)).closest("li") as HTMLElement;
+  }
+
+  it("shows a fresh install's first Owner the Server done, with the Same-machine warning beside it", async () => {
+    renderHome();
+    const server = await row("Get a Server");
+
+    expect(within(server).getByText("Done")).toBeTruthy();
+    expect(within(server).getByRole("note").textContent).toMatch(
+      /^Cloudgate itself runs on this machine\. If the machine is lost, the apps on it and all of Cloudgate's records go with it/,
+    );
+    expect(
+      within(server)
+        .getByRole("link", { name: "Add a Server" })
+        .getAttribute("href"),
+    ).toBe("/servers");
+  });
+
+  it("opens Settings → Instance from the console domain step", async () => {
+    renderHome();
+    const consoleDomain = await row("Set the console domain and HTTPS");
+
+    expect(
+      within(consoleDomain)
+        .getByRole("link", { name: "Open Instance settings" })
+        .getAttribute("href"),
+    ).toBe("/settings/instance");
+  });
+
+  it("names MAIL_PROVIDER and the SMTP or Resend settings while this Instance cannot send email", async () => {
+    renderHome();
+    const email = await row("Set up email");
+
+    expect(within(email).getByText(/cannot send email yet/)).toBeTruthy();
+    const settings = within(email).getByLabelText(
+      "Mail settings for the install",
+    ).textContent;
+    for (const name of [
+      "MAIL_PROVIDER=smtp",
+      "MAIL_FROM_ADDRESS=",
+      "SMTP_SERVER=",
+      "SMTP_PORT=",
+      "SMTP_USERNAME=",
+      "SMTP_PASSWORD=",
+      "RESEND_API_KEY=",
+    ]) {
+      expect(settings).toContain(name);
+    }
+  });
+
+  it("ticks email and names no settings once a mail sender is set", async () => {
+    checklist.read.mockResolvedValue(selfHostedAnswer(["email"]));
+    renderHome();
+    const email = await row("Set up email");
+
+    expect(within(email).getByText("Done")).toBeTruthy();
+    expect(
+      within(email).getByText("This Instance can send email."),
+    ).toBeTruthy();
+    expect(within(email).queryByText(/MAIL_PROVIDER/)).toBeNull();
+  });
+
+  it("marks Add a second Server Optional and never counts it in N of M", async () => {
+    renderHome();
+    const second = await row("Add a second Server");
+
+    expect(within(second).getByText("Optional")).toBeTruthy();
+    expect(screen.getByText("1 of 7 done")).toBeTruthy();
+    expect(second.hasAttribute("aria-current")).toBe(false);
+  });
+
+  it("is gone once every required step is done, the second Server still not added", async () => {
+    checklist.read.mockResolvedValue(
+      selfHostedAnswer([
+        "deploy",
+        "console-domain",
+        "email",
+        "domain",
+        "invite",
+        "alerts",
+      ]),
+    );
+    renderHome();
+
+    await waitFor(() => expect(checklist.read).toHaveBeenCalled());
+    await settled();
+    expect(
+      screen.queryByRole("heading", { name: "Getting started" }),
+    ).toBeNull();
+  });
+
+  it("never shows the console domain, email or second Server steps, nor the warning, on the Hosted instance", async () => {
+    instanceMode.current = "hosted";
+    checklist.read.mockResolvedValue(answer(["server"]));
+    renderHome();
+    await screen.findByRole("heading", { name: "Getting started" });
+
+    for (const title of [
+      "Set the console domain and HTTPS",
+      "Set up email",
+      "Add a second Server",
+    ]) {
+      expect(screen.queryByText(title)).toBeNull();
+    }
+    expect(screen.queryByRole("note")).toBeNull();
   });
 });
