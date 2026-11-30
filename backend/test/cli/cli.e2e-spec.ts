@@ -31,6 +31,7 @@ import { EnvironmentsService } from '../../src/environments/environments.service
 import { ProjectsService } from '../../src/projects/projects.service';
 import { PtyChannelService } from '../../src/realtime/channels/pty-channel.service';
 import type { StreamChannel } from '../../src/realtime/channels/stream-channel';
+import { InstanceMode } from '../../src/instance-mode/instance-mode.service';
 import { PermissionService } from '../../src/rbac/permission.service';
 import type {
   ExecOptions,
@@ -2131,8 +2132,11 @@ describe('Cloudgate CLI (e2e)', () => {
         }
       });
 
-      it('with nowhere to deploy, refuses saying to add a Server in the console, exit 1, and makes nothing', async () => {
+      it('on the Hosted instance with nowhere to deploy, refuses saying to add a Server in the console, exit 1, and makes nothing', async () => {
         const seeded = await seededProject();
+        const hosted = jest
+          .spyOn(ctx.app.get(InstanceMode), 'isHosted', 'get')
+          .mockReturnValue(true);
         const repo = emptyFolder('agent-app');
         try {
           const refused = await runCli(
@@ -2149,6 +2153,63 @@ describe('Cloudgate CLI (e2e)', () => {
           );
           expect(await projectNames(seeded.organization.id)).toEqual(['shop']);
           expect(existsSync(join(repo, '.cloudgate'))).toBe(false);
+        } finally {
+          hosted.mockRestore();
+          removeFolder(repo);
+        }
+      });
+
+      it('on a Self-hosted instance with no Server or Cloud account, deploys onto this machine, the platform host, and prints its generated Domain', async () => {
+        const seeded = await seededProject();
+        // The platform host's address, which a created web's Domain carries.
+        await ctx.db
+          .insert(schema.webServerSettings)
+          .values({ serverIp: '198.51.100.7' });
+        const repo = emptyFolder('agent-app');
+        try {
+          writeFileSync(join(repo, 'index.js'), 'console.log("hi");\n');
+
+          const deployed = await runCli(
+            ['deploy', '--new-project', 'storefront', '--no-input'],
+            { home, cwd: repo, env: seeded.env },
+          );
+
+          expect(deployed.stderr).not.toContain('Error');
+          expect(deployed.code).toBe(0);
+          expect(deployed.stderr).toContain(
+            '✓ Created Project storefront, its Environment production deploying to this machine (the platform host)\n',
+          );
+          const [made] = await ctx.db
+            .select()
+            .from(schema.project)
+            .where(eq(schema.project.name, 'storefront'));
+          const [production] = await ctx.db
+            .select()
+            .from(schema.environment)
+            .where(eq(schema.environment.projectId, made.projectId));
+          expect(production.deployTarget).toEqual({ kind: 'platform-host' });
+          const [web] = await ctx.db
+            .select()
+            .from(schema.application)
+            .where(
+              eq(schema.application.environmentId, production.environmentId),
+            );
+          expect(web).toMatchObject({ configName: 'web', serverId: null });
+          const deployments = await ctx.db
+            .select({ status: schema.deployment.status })
+            .from(schema.deployment)
+            .where(eq(schema.deployment.applicationId, web.applicationId));
+          expect(deployments).toEqual([{ status: 'done' }]);
+          const [domain] = await ctx.db
+            .select()
+            .from(schema.domain)
+            .where(eq(schema.domain.applicationId, web.applicationId));
+          expect(domain.host).toMatch(/-198-51-100-7\.sslip\.io$/);
+          expect(deployed.stdout).toMatch(
+            new RegExp(
+              `Address {2}${domain.https ? 'https' : 'http'}://${domain.host.replaceAll('.', '\\.')}\n$`,
+            ),
+          );
         } finally {
           removeFolder(repo);
         }

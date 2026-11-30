@@ -167,15 +167,17 @@ export function newProjectName(
  * Project" with no question, then the first deploy of `folder` as its
  * Project folder. The Deploy target is the only ready deploy Server or
  * Cloud account the Organization has, or the one `--server` names (a Cloud
- * account also needs `--region`). The starter it saves
+ * account also needs `--region`); with neither, on a Self-hosted instance,
+ * the platform host. The starter it saves
  * ({@link NEW_PROJECT_DEPLOY_CONFIG}) has one `web` built from the folder
  * itself, and the run applies that plan itself
  * ({@link NEW_PROJECT_APPLIES_ITS_OWN_PLAN}), builds it, and prints its
  * address.
  *
  * Refused before anything is made: a folder already linked, several places
- * to deploy and no `--server` (listing them, exit 2), none at all (pointing
- * to the console), a working copy already here, and a name already used.
+ * to deploy and no `--server` (listing them, exit 2), none at all on the
+ * Hosted instance (pointing to the console), a working copy already here,
+ * and a name already used.
  */
 export async function deployNewProject(
   context: CommandContext,
@@ -201,15 +203,25 @@ export async function deployNewProject(
   );
 
   const targets = await readTargets(context, client);
-  if (targets.length === 0) {
+  const server = typeof values.server === 'string' ? values.server : undefined;
+  const region = typeof values.region === 'string' ? values.region : undefined;
+  let target: PickedTarget;
+  if (targets.length > 0) {
+    target = pickTarget(targets, organization, server, region);
+  } else if (
+    connection.checked.mode === 'self-hosted' &&
+    server === undefined
+  ) {
+    // Nowhere else to deploy on a Self-hosted instance: this machine, as
+    // the backend itself takes it then and the Getting started checklist
+    // counts it as the first Server (spec #205, story 9).
+    target = {
+      deployTarget: { kind: 'platform-host' },
+      shown: 'this machine (the platform host)',
+    };
+  } else {
     throw noTarget(organization, connection.instance.url);
   }
-  const target = pickTarget(
-    targets,
-    organization,
-    typeof values.server === 'string' ? values.server : undefined,
-    typeof values.region === 'string' ? values.region : undefined,
-  );
   const copy = readWorkingCopy(folder, out);
   if (copy.text !== undefined) {
     throw new CliError(
@@ -390,6 +402,7 @@ async function askRegion(
 /** A Deploy target as `POST /environments` takes it. */
 type DeployTarget =
   | { kind: 'server'; serverId: string }
+  | { kind: 'platform-host' }
   | { kind: 'cloud'; cloudAccountId: string; region: string };
 
 /** A Deploy target picked, and how the run's line names it. */

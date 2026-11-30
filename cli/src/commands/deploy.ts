@@ -107,14 +107,16 @@ USAGE
   --new-project <name>, in a folder with no link, asks nothing: it makes
   the Project with one Environment, production, deploying to your only
   ready Server or Cloud account, or the one --server names (a Cloud
-  account also takes --region). It links this folder as the whole Project,
-  writes a cloudgate.yaml with one web app built from this folder, applies
-  that plan without --yes (it only creates), deploys it, and prints its
-  address: its generated Domain on a Server, its console page in a Cloud
-  account. Refused, with nothing made: several places to deploy and no
-  --server (exit 2, listing them), none (get a Server in the console), a
-  Project already named so, a cloudgate.yaml already here, and --project,
-  --env or --service beside it.
+  account also takes --region); on a Self-hosted instance with neither,
+  to this machine. It links this folder as the whole Project, writes a
+  cloudgate.yaml with one web app built from this folder, applies that
+  plan without --yes (it only creates), deploys it, and prints its
+  address: its generated Domain on a Server or this machine, its console
+  page in a Cloud account. Refused, with nothing made: several places to
+  deploy and no --server (exit 2, listing them), none on the Hosted
+  instance (get a Server in the console), a Project already named so, a
+  cloudgate.yaml already here, and --project, --env or --service beside
+  it.
 
 FLAGS
   --org <name|id>        Organization            (CLOUDGATE_ORG)
