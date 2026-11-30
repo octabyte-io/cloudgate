@@ -52,7 +52,7 @@ const {
   BoughtServerMain,
   BOUGHT_SERVER_CHANGE_REFUSAL,
 } = await import("./bought-server-tab");
-const { BACKUPS_POLL_MS } = await import("../buy/use-bought-servers");
+const { BACKUPS_POLL_MS } = await import("@/lib/api/use-bought-servers");
 
 const SERVER = {
   serverId: "abc",

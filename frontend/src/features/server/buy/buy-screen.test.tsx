@@ -54,8 +54,8 @@ vi.mock("@/lib/api/use-billing", () => ({
 vi.mock("@/lib/api/use-invalidate", () => ({
   useInvalidate: () => ({ boughtServers: () => Promise.resolve() }),
 }));
-vi.mock("./where-you-are", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./where-you-are")>()),
+vi.mock("@/lib/buy/where-you-are", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/buy/where-you-are")>()),
   browserTimeZone: () => zone.current,
 }));
 

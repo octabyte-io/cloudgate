@@ -4,15 +4,15 @@ import type {
   BoughtServerCatalogue,
   CatalogueLocation,
 } from "@/lib/api/endpoints/bought-servers";
+import { FAMILIES } from "@/lib/buy/buy-model";
+import type { BuyForm } from "@/lib/buy/use-buy-form";
+import type { WhereYouAre } from "@/lib/buy/use-where-you-are";
 
-import { FAMILIES } from "./buy-model";
 import { ExtrasCard } from "./extras-card";
 import { ImageCard } from "./image-card";
-import type { WhereYouAre } from "./location-cards";
 import { LocationChooser } from "./location-chooser";
 import { SizeTable } from "./size-table";
-import { Suggested } from "./suggestion-cards";
-import type { BuyForm } from "./use-buy-form";
+import { Suggested } from "./suggested";
 
 /**
  * Every option of one Buy, in the order both buy forms show them:

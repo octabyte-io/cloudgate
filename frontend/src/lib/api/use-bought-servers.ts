@@ -2,8 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 import { ApiError } from "@/lib/api/api-error";
-
-import { boughtServersApi } from "@/lib/api/endpoints/bought-servers";
 import type {
   BoughtServerRow,
   BoughtServerStage,
@@ -11,9 +9,10 @@ import type {
   BuyChoice,
   BuyInput,
 } from "@/lib/api/endpoints/bought-servers";
+import { boughtServersApi } from "@/lib/api/endpoints/bought-servers";
 import { keys } from "@/lib/api/keys";
-import { useInvalidate } from "@/lib/api/use-invalidate";
 import { useInstanceMode } from "@/lib/api/use-instance-mode";
+import { useInvalidate } from "@/lib/api/use-invalidate";
 import { useActiveOrganizationId } from "@/lib/auth/client";
 
 /** Every Location and size with its price; asked only once buying is offered. */

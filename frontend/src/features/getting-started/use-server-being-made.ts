@@ -4,12 +4,11 @@ import type {
   BoughtServerRow,
   BoughtServerStage,
 } from "@/lib/api/endpoints/bought-servers";
-import { useInvalidate } from "@/lib/api/use-invalidate";
-
 import {
   PURCHASES_POLL_MS,
   useBoughtServers,
-} from "../server/buy/use-bought-servers";
+} from "@/lib/api/use-bought-servers";
+import { useInvalidate } from "@/lib/api/use-invalidate";
 
 /** The stages of a Bought Server still on its way to Ready. */
 const MAKING: ReadonlySet<BoughtServerStage> = new Set([

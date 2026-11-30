@@ -6,12 +6,11 @@ import { toast } from "@/components/console/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { BoughtServerView } from "@/lib/api/endpoints/bought-servers";
-
-import { storageMonthly, wholeUsd } from "../buy/buy-model";
 import {
   useBoughtServerCatalogue,
   useGrowStorage,
-} from "../buy/use-bought-servers";
+} from "@/lib/api/use-bought-servers";
+import { storageMonthly, wholeUsd } from "@/lib/buy/buy-model";
 
 /** Where the machine mounts the extra storage (`bought-servers/storage.ts`). */
 export const STORAGE_MOUNT_POINT = "/mnt/storage";

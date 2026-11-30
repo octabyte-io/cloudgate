@@ -35,8 +35,8 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(search.current),
   useRouter: () => ({ push: vi.fn(), replace }),
 }));
-vi.mock("../server/buy/where-you-are", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../server/buy/where-you-are")>()),
+vi.mock("@/lib/buy/where-you-are", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/buy/where-you-are")>()),
   browserTimeZone: () => "Europe/Berlin",
 }));
 
@@ -158,7 +158,7 @@ vi.mock("@/lib/auth/use-permission", () => ({
 vi.mock("@/lib/api/use-bought-server-offer", () => ({
   useBoughtServerOffer: () => ({ offered: reads.offered, pending: false }),
 }));
-vi.mock("../server/buy/use-bought-servers", () => ({
+vi.mock("@/lib/api/use-bought-servers", () => ({
   useBoughtServerCatalogue: () => ({ data: catalogue.current }),
   useCancelPurchase: () => ({ mutate: vi.fn(), isPending: false }),
   useBoughtServerToday: (choice: unknown) => ({

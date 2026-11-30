@@ -1,3 +1,4 @@
+import { stageMark } from "@/components/console/buy/stage-mark";
 import { Dash } from "@/components/console/dash";
 import type { Column } from "@/components/console/data-table";
 import { LinkButton } from "@/components/console/link-button";
@@ -7,10 +8,9 @@ import type {
   BoughtServerRow,
   BoughtServerStage,
 } from "@/lib/api/endpoints/bought-servers";
+import { countryName, sizeName } from "@/lib/buy/buy-model";
 
 import { perMonth } from "../bought-server/per-month";
-import { stageMark } from "../bought-server/stage-mark";
-import { countryName, sizeName } from "../buy/buy-model";
 
 /**
  * Whether a Bought Server in this stage is on the plan's invoice: not while

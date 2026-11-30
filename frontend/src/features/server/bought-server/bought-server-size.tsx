@@ -9,11 +9,11 @@ import type {
   BoughtServerView,
   SizeChoice,
 } from "@/lib/api/endpoints/bought-servers";
+import { useBoughtServerSizes, useSetSize } from "@/lib/api/use-bought-servers";
 import { usePermission } from "@/lib/auth/use-permission";
+import { FAMILIES, sizeLabel } from "@/lib/buy/buy-model";
 import { cn } from "@/lib/utils";
 
-import { FAMILIES, sizeLabel } from "../buy/buy-model";
-import { useBoughtServerSizes, useSetSize } from "../buy/use-bought-servers";
 import { perMonth } from "./per-month";
 
 /** Said first, whatever the size: the change means downtime. */

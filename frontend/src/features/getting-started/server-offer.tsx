@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { useId, useMemo, useState } from "react";
 
+import {
+  BuyDeletionWarning,
+  BuyTerms,
+} from "@/components/console/buy/buy-terms";
+import { stageMark } from "@/components/console/buy/stage-mark";
+import { SuggestionCards } from "@/components/console/buy/suggestion-cards";
 import { LinkButton } from "@/components/console/link-button";
 import { Skeleton } from "@/components/console/skeleton";
 import { StatusPill } from "@/components/console/status-pill";
@@ -12,26 +18,18 @@ import type {
 } from "@/lib/api/endpoints/bought-servers";
 import { errorMessage } from "@/lib/api/error-message";
 import { useBoughtServerOffer } from "@/lib/api/use-bought-server-offer";
-
-import { stageMark } from "../server/bought-server/stage-mark";
-import { SUGGESTED_MEMORY_GB } from "../server/buy/buy-model";
-import {
-  BuyDeletionWarning,
-  BuyTerms,
-  TICK_TERMS,
-  addOnNote,
-  todayText,
-} from "../server/buy/buy-summary";
-import { useWhereYouAre } from "../server/buy/location-chooser";
-import { SuggestionCards } from "../server/buy/suggestion-cards";
-import { closestAndCheapest } from "../server/buy/suggestions";
 import {
   useBoughtServerCatalogue,
   useBoughtServerToday,
   useBuyServer,
-} from "../server/buy/use-bought-servers";
-import { useBuyForm } from "../server/buy/use-buy-form";
-import { byDistance } from "../server/buy/where-you-are";
+} from "@/lib/api/use-bought-servers";
+import { TICK_TERMS, addOnNote, todayText } from "@/lib/buy/buy-charges";
+import { SUGGESTED_MEMORY_GB } from "@/lib/buy/buy-model";
+import { closestAndCheapest } from "@/lib/buy/suggestions";
+import { useBuyForm } from "@/lib/buy/use-buy-form";
+import { useWhereYouAre } from "@/lib/buy/use-where-you-are";
+import { byDistance } from "@/lib/buy/where-you-are";
+
 import { useServerBeingMade } from "./use-server-being-made";
 
 /** Where Checkout and a bank's check send the buyer back to: the Organization home. */

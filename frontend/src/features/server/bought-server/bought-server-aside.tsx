@@ -5,8 +5,8 @@ import type {
   BoughtServerLineKind,
   BoughtServerView,
 } from "@/lib/api/endpoints/bought-servers";
+import { countryName, sizeName } from "@/lib/buy/buy-model";
 
-import { countryName, sizeName } from "../buy/buy-model";
 import { perMonth } from "./per-month";
 
 /** What each line of a Bought Server's charge is called. */

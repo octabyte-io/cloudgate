@@ -12,15 +12,15 @@ import { Skeleton } from "@/components/console/skeleton";
 import type { BoughtServerCatalogue } from "@/lib/api/endpoints/bought-servers";
 import { errorMessage } from "@/lib/api/error-message";
 import { useBoughtServerOffer } from "@/lib/api/use-bought-server-offer";
+import { useBoughtServerCatalogue } from "@/lib/api/use-bought-servers";
+import { SUGGESTED_MEMORY_GB } from "@/lib/buy/buy-model";
+import { openingSuggestion } from "@/lib/buy/suggestions";
+import { useBuyForm } from "@/lib/buy/use-buy-form";
+import { useWhereYouAre } from "@/lib/buy/use-where-you-are";
+import { byDistance } from "@/lib/buy/where-you-are";
 
-import { SUGGESTED_MEMORY_GB } from "./buy-model";
 import { BuyOptions } from "./buy-options";
 import { BuySummary } from "./buy-summary";
-import { useWhereYouAre } from "./location-chooser";
-import { openingSuggestion } from "./suggestions";
-import { useBoughtServerCatalogue } from "./use-bought-servers";
-import { useBuyForm } from "./use-buy-form";
-import { byDistance } from "./where-you-are";
 
 /**
  * *Buy a Server* (ADR-0071), layout A of #1384's prototype: the map and the

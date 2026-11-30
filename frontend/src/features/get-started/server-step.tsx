@@ -11,12 +11,12 @@ import type { Server } from "@/lib/api/endpoints/servers";
 import type { TemplateSummary } from "@/lib/api/endpoints/templates";
 import { errorMessage } from "@/lib/api/error-message";
 import { useBoughtServerOffer } from "@/lib/api/use-bought-server-offer";
+import { useBoughtServerCatalogue } from "@/lib/api/use-bought-servers";
 import { usePermission } from "@/lib/auth/use-permission";
+import { wholeUsd } from "@/lib/buy/buy-model";
 import { cn } from "@/lib/utils";
 import { wizardHref, type WizardState } from "@/lib/wizard-state";
 
-import { wholeUsd } from "../server/buy/buy-model";
-import { useBoughtServerCatalogue } from "../server/buy/use-bought-servers";
 import { BuyFlow } from "./buy-flow";
 import { OwnFlow } from "./own-flow";
 import { useWizardPurchases, useWizardServers } from "./use-get-started";

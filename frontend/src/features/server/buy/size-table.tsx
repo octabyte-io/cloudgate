@@ -4,9 +4,8 @@ import type {
   CatalogueSize,
   SizeFamily,
 } from "@/lib/api/endpoints/bought-servers";
+import { FAMILIES, offerIn, sizeLabel, wholeUsd } from "@/lib/buy/buy-model";
 import { cn } from "@/lib/utils";
-
-import { FAMILIES, offerIn, sizeLabel, wholeUsd } from "./buy-model";
 
 /**
  * The sizes of one family in the chosen Location, each described by what it

@@ -80,10 +80,8 @@ vi.mock("@/lib/api/endpoints/bought-servers", async (importOriginal) => ({
   boughtServersApi: bought,
 }));
 // The browser's time zone is where the suggestions are worked out from.
-vi.mock("@/features/server/buy/where-you-are", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@/features/server/buy/where-you-are")
-  >()),
+vi.mock("@/lib/buy/where-you-are", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/buy/where-you-are")>()),
   browserTimeZone: () => "Europe/Berlin",
 }));
 
@@ -120,9 +118,7 @@ vi.mock("@/features/ssh-keys/manage-keys-modal", () => ({
 vi.mock("./quick-search", () => ({ QuickSearch: () => null }));
 
 const { OrganizationHome } = await import("./organization-home");
-const { PURCHASES_POLL_MS } = await import(
-  "@/features/server/buy/use-bought-servers"
-);
+const { PURCHASES_POLL_MS } = await import("@/lib/api/use-bought-servers");
 
 /** The checklist as `GET /getting-started` answers it, with these steps done. */
 function answer(done: string[] = [], dismissed = false): GettingStarted {
@@ -168,8 +164,20 @@ function selfHostedAnswer(done: string[] = []): GettingStarted {
  */
 const CATALOGUE: BoughtServerCatalogue = {
   locations: [
-    { id: "hel1", city: "Helsinki", country: "FI", latitude: 60.17, longitude: 24.94 },
-    { id: "nbg1", city: "Nuremberg", country: "DE", latitude: 49.45, longitude: 11.08 },
+    {
+      id: "hel1",
+      city: "Helsinki",
+      country: "FI",
+      latitude: 60.17,
+      longitude: 24.94,
+    },
+    {
+      id: "nbg1",
+      city: "Nuremberg",
+      country: "DE",
+      latitude: 49.45,
+      longitude: 11.08,
+    },
   ],
   sizes: [
     {
@@ -187,7 +195,11 @@ const CATALOGUE: BoughtServerCatalogue = {
   ],
   storage: { minGb: 10, maxGb: 10240, perGbMonthly: 0.09 },
   images: [
-    { id: "ubuntu-24.04", label: "Ubuntu 24.04", architectures: ["x86", "arm"] },
+    {
+      id: "ubuntu-24.04",
+      label: "Ubuntu 24.04",
+      architectures: ["x86", "arm"],
+    },
   ],
   defaultImage: "ubuntu-24.04",
 };
@@ -430,7 +442,9 @@ describe("OrganizationHome's Getting started checklist", () => {
         .getAttribute("href"),
     ).toBe("/templates");
     expect(
-      within(list).queryAllByRole("tab").map((tab) => tab.textContent),
+      within(list)
+        .queryAllByRole("tab")
+        .map((tab) => tab.textContent),
     ).not.toContain("With your AI agent");
   });
 
@@ -635,7 +649,9 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
       "true",
     ]);
     // The step's own button gives way to its body's Buy.
-    expect(within(step).queryByRole("link", { name: "Buy a Server" })).toBeNull();
+    expect(
+      within(step).queryByRole("link", { name: "Buy a Server" }),
+    ).toBeNull();
   });
 
   it("says what Buy starts and charges, as the Buy screen does", async () => {
@@ -669,9 +685,13 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
 
     // Not before the terms are accepted, as on the Buy screen.
     expect(buy.getAttribute("aria-disabled")).toBe("true");
-    expect(within(step).getByText("Tick the box to accept the terms.")).toBeTruthy();
+    expect(
+      within(step).getByText("Tick the box to accept the terms."),
+    ).toBeTruthy();
     fireEvent.click(within(step).getByRole("checkbox"));
-    await waitFor(() => expect(buy.getAttribute("aria-disabled")).not.toBe("true"));
+    await waitFor(() =>
+      expect(buy.getAttribute("aria-disabled")).not.toBe("true"),
+    );
     fireEvent.click(buy);
 
     await waitFor(() => expect(bought.buy).toHaveBeenCalledTimes(1));
@@ -685,7 +705,9 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
       returnTo: "/",
     });
     await waitFor(() =>
-      expect(went).toHaveBeenCalledWith("https://checkout.stripe.com/c/pay/cs_1"),
+      expect(went).toHaveBeenCalledWith(
+        "https://checkout.stripe.com/c/pay/cs_1",
+      ),
     );
   });
 

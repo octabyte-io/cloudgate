@@ -7,8 +7,8 @@ import type {
   BoughtServerView,
   ServerBackup,
 } from "@/lib/api/endpoints/bought-servers";
+import { useRestoreBackup } from "@/lib/api/use-bought-servers";
 
-import { useRestoreBackup } from "../buy/use-bought-servers";
 import { STORAGE_MOUNT_POINT } from "./extra-storage-row";
 
 /**
