@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 import {
   AGENT_PROMPT,
-  CLOSEST,
+  SUGGESTIONS,
   TEMPLATES,
   TERMINAL_COMMANDS,
   type Mode,
@@ -116,17 +116,45 @@ export function ServerOffer({ mode }: { mode: Mode }) {
   }
   return (
     <div className="grid gap-3">
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-brand-line bg-brand-tint p-3">
-        <Icon name="hdd" size={18} className="text-brand-tx" />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-body font-medium text-tx">Closest</span>
-            <Chip variant="brand">{CLOSEST.place}</Chip>
+      <div
+        role="radiogroup"
+        aria-label="Suggested servers"
+        className="grid gap-2.5 sm:grid-cols-2"
+      >
+        {SUGGESTIONS.map((s) => (
+          <div
+            key={s.label}
+            role="radio"
+            aria-checked={s.picked}
+            className={cn(
+              "flex items-start gap-3 rounded-lg border p-3",
+              s.picked
+                ? "border-brand-line bg-brand-tint"
+                : "border-line bg-panel",
+            )}
+          >
+            <span
+              className={cn(
+                "mt-0.5 grid size-4 flex-none place-items-center rounded-pill border",
+                s.picked ? "border-brand bg-brand" : "border-line-2 bg-panel",
+              )}
+            >
+              {s.picked ? (
+                <span className="size-1.5 rounded-pill bg-panel" />
+              ) : null}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Chip>{s.label}</Chip>
+                <span className="text-body font-medium text-tx">{s.place}</span>
+              </div>
+              <p className="mt-1 text-ui text-tx-2">{s.size}</p>
+              <p className="text-ui font-medium text-tx">{s.price}</p>
+            </div>
           </div>
-          <p className="mt-0.5 text-ui text-tx-2">
-            {CLOSEST.size} · {CLOSEST.price}
-          </p>
-        </div>
+        ))}
+      </div>
+      <div>
         <LinkButton href="#" variant="pri">
           Buy this server
         </LinkButton>

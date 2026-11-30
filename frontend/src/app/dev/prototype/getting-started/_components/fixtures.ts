@@ -130,11 +130,23 @@ export function doneFor(mode: Mode, moment: Moment): Set<StepId> {
 }
 
 /** The Closest suggestion the Buy form would open with. Fixture figures. */
-export const CLOSEST = {
-  place: "Frankfurt",
-  size: "Standard · 2 cores · 4 GB · 40 GB",
-  price: "6.20 USD a month",
-};
+/** Closest and Cheapest, as the Buy form would open with them. Fixture figures. */
+export const SUGGESTIONS = [
+  {
+    label: "Cheapest",
+    place: "Helsinki",
+    size: "Arm · 2 cores · 4 GB · 40 GB",
+    price: "4.40 USD a month",
+    picked: true,
+  },
+  {
+    label: "Closest",
+    place: "Frankfurt",
+    size: "Standard · 2 cores · 4 GB · 40 GB",
+    price: "6.20 USD a month",
+    picked: false,
+  },
+];
 
 export const TEMPLATES = [
   {
