@@ -183,11 +183,16 @@ describe('Getting started (e2e)', () => {
       expect((res.body as { message: string }).message).toBe(REFUSAL);
     });
 
-    it('refuses an Agent', async () => {
+    // A Reader and an Operator are the Agent roles that may read (an Agent
+    // holds no other); the Operator may also deploy, the most an Agent may.
+    it.each([
+      ['a Reader', 'agentReader'],
+      ['an Operator, the Agent role that may do the most', 'agentOperator'],
+    ])('refuses %s', async (_who, role) => {
       const created = await request(http)
         .post('/agents')
         .set('Cookie', ownerCookie)
-        .send({ name: 'deploy-bot', role: 'agentReader' });
+        .send({ name: 'deploy-bot', role });
       expect(created.status).toBe(201);
 
       const res = await request(http)
