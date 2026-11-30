@@ -31,6 +31,7 @@ const bought = vi.hoisted(() => ({
   buy: vi.fn(),
   list: vi.fn(),
 }));
+const catalogue = vi.hoisted(() => ({ list: vi.fn() }));
 const stars = vi.hoisted(() => ({
   current: [] as { id: string; label: string; href: string }[],
 }));
@@ -79,6 +80,11 @@ vi.mock("@/features/server/buy/where-you-are", async (importOriginal) => ({
     typeof import("@/features/server/buy/where-you-are")
   >()),
   browserTimeZone: () => "Europe/Berlin",
+}));
+
+vi.mock("@/lib/api/endpoints/templates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/endpoints/templates")>()),
+  templatesApi: catalogue,
 }));
 
 vi.mock("@/components/shell/recents", () => ({ useRecents: () => [] }));
@@ -208,6 +214,22 @@ function boughtRow(stage: BoughtServerRow["stage"]): BoughtServerRow {
   };
 }
 
+/** A catalogue entry as `GET /templates` answers it. */
+function template(id: string, name: string, description: string) {
+  return {
+    id,
+    revision: "r1",
+    name,
+    description,
+    version: null,
+    tags: [],
+    links: {},
+    logo: `/backend/templates/${id}/logo?rev=r1`,
+    runsOn: ["server"],
+    page: null,
+  };
+}
+
 /** Lets an answered read reach the screen before asserting what is not on it. */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
 
@@ -234,6 +256,19 @@ beforeEach(() => {
   bought.today.mockReset().mockResolvedValue(TODAY);
   bought.buy.mockReset();
   bought.list.mockReset().mockResolvedValue([]);
+  catalogue.list.mockReset().mockResolvedValue({
+    templates: [
+      template("ghost", "Ghost", "Publishing"),
+      template("n8n", "n8n", "Workflow automation"),
+      template("plausible", "Plausible", "Privacy-friendly analytics"),
+      template("uptime-kuma", "Uptime Kuma", "Status pages and uptime checks"),
+    ],
+    copy: {
+      fetchedAt: "2026-11-30T00:00:00Z",
+      checkedAt: "2026-11-30T00:00:00Z",
+      problem: null,
+    },
+  });
   stars.current = [];
   grants.project = true;
   grants.server = true;
@@ -356,7 +391,12 @@ describe("OrganizationHome's Getting started checklist", () => {
     const primary = within(list)
       .getAllByRole("link")
       .filter((link) => link.dataset.variant === "pri");
-    expect(primary.map((link) => link.textContent)).toEqual(["Deploy an app"]);
+    // Opened into its three ways, the deploy step holds its actions in its
+    // body rather than a button of its own, and no other row has a primary.
+    expect(primary.filter((link) => !next.contains(link))).toEqual([]);
+    expect(
+      within(next).queryByRole("link", { name: "Deploy an app" }),
+    ).toBeNull();
   });
 
   it("opens each undone step's screen from its row", async () => {
@@ -365,7 +405,6 @@ describe("OrganizationHome's Getting started checklist", () => {
 
     const href = (name: string) =>
       within(list).getByRole("link", { name }).getAttribute("href");
-    expect(href("Deploy an app")).toBe("/templates");
     expect(href("Add a domain")).toBe("/projects");
     expect(href("Invite")).toBe("/settings/members");
     expect(href("Set up alerts")).toBe("/settings/notifications");
@@ -373,6 +412,21 @@ describe("OrganizationHome's Getting started checklist", () => {
     expect(
       within(list).queryByRole("link", { name: "Buy a server" }),
     ).toBeNull();
+  });
+
+  it("opens the Templates from the deploy step's row while it is not yet the next one", async () => {
+    checklist.read.mockResolvedValue(answer());
+    renderHome();
+    const list = await card();
+
+    expect(
+      within(list)
+        .getByRole("link", { name: "Deploy an app" })
+        .getAttribute("href"),
+    ).toBe("/templates");
+    expect(
+      within(list).queryAllByRole("tab").map((tab) => tab.textContent),
+    ).not.toContain("With your AI agent");
   });
 
   it("is hidden from a Member, and not asked for", async () => {
@@ -691,5 +745,113 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
     await vi.advanceTimersByTimeAsync(PURCHASES_POLL_MS);
 
     expect(await within(step).findByText("Creating")).toBeTruthy();
+  });
+});
+
+/**
+ * The deploy step opened (spec #205, #210): three ways, the AI agent's first,
+ * each with text to copy that names this console's origin.
+ */
+describe("OrganizationHome's opened deploy step", () => {
+  async function deployStep(): Promise<HTMLElement> {
+    const title = await screen.findByText("Deploy your first app");
+    return title.closest("li") as HTMLElement;
+  }
+
+  /** What a well shows, as selecting all of it would copy it. */
+  function wellText(step: HTMLElement, name: string): string {
+    return within(step).getByLabelText(name).textContent ?? "";
+  }
+
+  it("offers a Template, the terminal and an AI agent, opened on the AI agent", async () => {
+    renderHome();
+    const step = await deployStep();
+
+    expect(
+      within(step)
+        .getAllByRole("tab")
+        .map((tab) => tab.textContent),
+    ).toEqual(["With your AI agent", "From a Template", "From your terminal"]);
+    expect(
+      within(step)
+        .getByRole("tab", { name: "With your AI agent" })
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+  });
+
+  it("opens the Get started wizard for each of three Templates, and offers every Template", async () => {
+    renderHome();
+    const step = await deployStep();
+    fireEvent.click(within(step).getByRole("tab", { name: "From a Template" }));
+
+    const tiles = await within(step).findAllByRole("link", {
+      name: /^Deploy /,
+    });
+    expect(
+      tiles.map((tile) => [
+        tile.getAttribute("aria-label"),
+        tile.getAttribute("href"),
+      ]),
+    ).toEqual([
+      ["Deploy Uptime Kuma", "/get-started?template=uptime-kuma"],
+      ["Deploy n8n", "/get-started?template=n8n"],
+      ["Deploy Plausible", "/get-started?template=plausible"],
+    ]);
+    expect(
+      within(step)
+        .getByRole("link", { name: "Browse every Template" })
+        .getAttribute("href"),
+    ).toBe("/templates");
+  });
+
+  it("copies the agent prompt the well shows, which logs in to this console's origin with --new-project --no-input", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    renderHome();
+    const step = await deployStep();
+
+    const shown = wellText(step, "Prompt for an AI agent");
+    expect(shown).toContain(
+      `\`cloudgate login --instance ${window.location.origin}\``,
+    );
+    expect(shown).toContain(
+      "`cloudgate deploy --new-project <this folder's name> --no-input`",
+    );
+    fireEvent.click(
+      within(step).getByRole("button", { name: "Copy the prompt" }),
+    );
+    await within(step).findByRole("button", { name: "prompt copied" });
+    expect(writeText).toHaveBeenCalledWith(shown);
+  });
+
+  it("copies the terminal commands the well shows, which log in to this console's origin", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    renderHome();
+    const step = await deployStep();
+    fireEvent.click(
+      within(step).getByRole("tab", { name: "From your terminal" }),
+    );
+
+    const shown = wellText(step, "Commands to deploy from a terminal");
+    expect(shown).toContain(
+      `cloudgate login --instance ${window.location.origin}\n`,
+    );
+    fireEvent.click(
+      within(step).getByRole("button", { name: "Copy the commands" }),
+    );
+    await within(step).findByRole("button", { name: "commands copied" });
+    expect(writeText).toHaveBeenCalledWith(shown);
+  });
+
+  it("links Connect an Agent to Settings → Agents", async () => {
+    renderHome();
+    const step = await deployStep();
+
+    expect(
+      within(step)
+        .getByRole("link", { name: "Connect an Agent" })
+        .getAttribute("href"),
+    ).toBe("/settings/agents");
   });
 });

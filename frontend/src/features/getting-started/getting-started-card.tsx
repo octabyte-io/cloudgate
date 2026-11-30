@@ -12,6 +12,7 @@ import type { InstanceMode } from "@/lib/api/endpoints/settings";
 import { Icon } from "@/lib/design/icons";
 import { cn } from "@/lib/utils";
 
+import { DeployWays } from "./deploy-ways";
 import { StepNote } from "./step-notes";
 import { ServerOffer } from "./server-offer";
 import { checklistOf, type Step } from "./steps";
@@ -28,8 +29,9 @@ import { checklistOf, type Step } from "./steps";
  *
  * The next step is highlighted here, and opens into its own body under its
  * row where it has one: on the Hosted instance, the Server step's offer
- * (#209). `onAddServer` is the home's own Add a Server, which that offer's
- * "Use my own machine" opens.
+ * (#209), and on either instance the deploy step's three ways (#210).
+ * `onAddServer` is the home's own Add a Server, which that offer's "Use my
+ * own machine" opens.
  */
 export function GettingStartedCard({
   onAddServer,
@@ -80,10 +82,13 @@ export function GettingStartedCard({
             next={step.id === next}
             mode={mode}
           >
-            {step.id === next &&
-            step.id === "server" &&
-            mode === "hosted" ? (
+            {/* One expression, never two siblings: two would be an array,
+                which is truthy, and would take every row's button away. */}
+            {step.id !== next ? null : step.id === "server" &&
+              mode === "hosted" ? (
               <ServerOffer onUseOwnMachine={onAddServer} />
+            ) : step.id === "deploy" ? (
+              <DeployWays />
             ) : null}
           </StepRow>
         ))}

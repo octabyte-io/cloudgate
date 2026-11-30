@@ -15,7 +15,7 @@ import {
  * `invitationLink` gives: nothing reliably answers with one, and the origin the
  * operator reached the console on is the one their client can reach.
  */
-function consoleOrigin(): string {
+export function consoleOrigin(): string {
   return typeof window === "undefined" ? "" : window.location.origin;
 }
 
