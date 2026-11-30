@@ -35,6 +35,11 @@ export type MeterProps = Omit<React.ComponentProps<"div">, "children"> & {
    * spirit for `warn` and `alarm` — see the note below.
    */
   note?: string;
+  /**
+   * Keep the label and figure for a screen reader only, when the words
+   * already sit beside the bar: a card whose subtitle says "2 of 5 done".
+   */
+  hideLabel?: boolean;
 };
 
 /**
@@ -62,6 +67,7 @@ export function Meter({
   percent,
   tone = "brand",
   note,
+  hideLabel = false,
   ...props
 }: MeterProps) {
   const filled = Math.max(0, Math.min(100, percent));
@@ -69,7 +75,12 @@ export function Meter({
 
   return (
     <div data-slot="meter" className={className} {...props}>
-      <div className="mb-1.75 flex items-baseline gap-2 text-ui">
+      <div
+        className={cn(
+          "flex items-baseline gap-2 text-ui",
+          hideLabel ? "sr-only" : "mb-1.75",
+        )}
+      >
         <span className="min-w-0 flex-1 text-tx-2">{label}</span>
         <span className="num font-medium text-tx">{value}</span>
       </div>

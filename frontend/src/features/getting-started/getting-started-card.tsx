@@ -35,8 +35,11 @@ import { checklistOf, type Step } from "./steps";
  */
 export function GettingStartedCard({
   onAddServer,
+  className,
 }: {
   onAddServer: () => void;
+  /** Layout from the page it sits on: the home spaces it from the cards below. */
+  className?: string;
 }) {
   const read = useGettingStarted();
   const dismiss = useDismissGettingStarted();
@@ -45,7 +48,7 @@ export function GettingStartedCard({
   if (!shown) return null;
 
   return (
-    <Card>
+    <Card className={className}>
       <Card.Header
         headingLevel={2}
         title="Getting started"
@@ -64,15 +67,19 @@ export function GettingStartedCard({
             Dismiss
           </Button>
         }
-      />
-      <div className="px-4 pt-3">
+      >
+        {/* Under the title, inside the header's band: the subtitle already
+            says "N of M done", so the bar is the picture of it and nothing
+            more. */}
         <Meter
           label="Progress"
           value={`${doneCount} of ${total}`}
           percent={(doneCount / total) * 100}
+          hideLabel
+          className="order-last mt-1 basis-full"
         />
-      </div>
-      <ol className="mt-2 divide-y divide-line border-t border-line">
+      </Card.Header>
+      <ol className="divide-y divide-line">
         {steps.map((step, index) => (
           <StepRow
             key={step.id}
@@ -112,7 +119,7 @@ function StepMark({
       className={cn(
         "grid size-6 flex-none place-items-center rounded-pill border text-chip font-semibold",
         done && "border-ok-line bg-ok-tint text-ok",
-        !done && next && "border-brand-line bg-brand-tint text-brand-tx",
+        !done && next && "border-brand bg-brand text-primary-foreground",
         !done && !next && "border-line bg-panel-2 text-tx-3",
       )}
     >
@@ -150,9 +157,15 @@ function StepRow({
   return (
     <li
       aria-current={next ? "step" : undefined}
-      className={cn(next && "bg-panel-2")}
+      className={cn(
+        "relative",
+        // The next step reads as the one to do: its band, and a brand rule
+        // down its leading edge, the way the rail marks the open screen.
+        next &&
+          "bg-panel-2 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-brand",
+      )}
     >
-      <div className="flex items-start gap-3 px-4 py-3">
+      <div className="flex items-start gap-3 px-4 py-3.5">
         <StepMark index={index} done={done} next={next} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -166,7 +179,9 @@ function StepRow({
             </span>
             {step.optional ? <Chip>Optional</Chip> : null}
           </div>
-          <p className="mt-0.5 text-ui text-tx-2">{step.line}</p>
+          <p className={cn("mt-0.5 text-ui", done ? "text-tx-3" : "text-tx-2")}>
+            {step.line}
+          </p>
           <StepNote step={step} done={done} mode={mode} className="mt-2.5" />
         </div>
         {done || children || !step.href ? null : (

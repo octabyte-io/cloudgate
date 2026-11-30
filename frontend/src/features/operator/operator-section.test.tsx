@@ -162,6 +162,18 @@ function renderSection(): { notFound: () => boolean } {
   return { notFound: () => thrown };
 }
 
+/** The value under an account fact's name, on one Organization's entry. */
+function factOf(row: HTMLElement, term: string): string | undefined {
+  const value = row.querySelector(`[data-fact="${term}"] dd`);
+  if (!value) return undefined;
+  // A State pill's glyph is decoration (aria-hidden); the word is the State.
+  const copy = value.cloneNode(true) as HTMLElement;
+  copy
+    .querySelectorAll('[aria-hidden="true"]')
+    .forEach((mark) => mark.remove());
+  return copy.textContent ?? undefined;
+}
+
 /**
  * The Operator page in the console (ADR-0050): only on the Hosted
  * instance and only for an Operator. Anybody else gets the not-found screen,
@@ -174,10 +186,10 @@ describe("OperatorSection", () => {
 
     renderSection();
 
-    const table = await screen.findByRole("table", {
+    const table = await screen.findByRole("list", {
       name: "Organizations on this instance",
     });
-    const hopper = within(table).getByText("Hopper Labs").closest("tr");
+    const hopper = within(table).getByText("Hopper Labs").closest("li");
     expect(hopper).not.toBeNull();
     const cells = within(hopper as HTMLElement);
     expect(cells.getByText("grace@example.com")).toBeDefined();
@@ -185,15 +197,18 @@ describe("OperatorSection", () => {
     expect(cells.getByText("Payment failing")).toBeDefined();
     expect(cells.getByText("2 of 4")).toBeDefined();
     expect(cells.getByText("1 of 4")).toBeDefined();
-    expect(cells.getByText("No")).toBeDefined();
+    // Not Enterprise: no chip by its name.
+    expect(
+      (hopper as HTMLElement).querySelector('[data-slot="chip"]'),
+    ).toBeNull();
 
     const wu = within(
-      within(table).getByText("Wu Contracting").closest("tr") as HTMLElement,
+      within(table).getByText("Wu Contracting").closest("li") as HTMLElement,
     );
-    expect(wu.getAllByText("Enterprise").length).toBeGreaterThan(0);
+    // The chip by its name, its Plan, and the button.
+    expect(wu.getAllByText("Enterprise")).toHaveLength(3);
     expect(wu.getByText("0 of 10")).toBeDefined();
-    // Trial used, and Enterprise.
-    expect(wu.getAllByText("Yes")).toHaveLength(2);
+    expect(wu.getByText("Yes")).toBeDefined();
   });
 
   it("is not found for a person who is not an Operator, and lists nothing", async () => {
@@ -284,16 +299,11 @@ describe("OperatorSection: Plan, State and Trial used", () => {
       api.organizations.mockResolvedValue([org(name, fields)]);
       renderSection();
 
-      const table = await screen.findByRole("table", {
+      const list = await screen.findByRole("list", {
         name: "Organizations on this instance",
       });
-      const headers = within(table)
-        .getAllByRole("columnheader")
-        .map((cell) => cell.textContent);
-      const row = within(table).getByText(name).closest("tr") as HTMLElement;
-      const cells = within(row).getAllByRole("cell");
-      const cellUnder = (head: string) =>
-        cells[headers.findIndex((text) => text?.startsWith(head))]?.textContent;
+      const row = within(list).getByText(name).closest("li") as HTMLElement;
+      const cellUnder = (term: string) => factOf(row, term);
       expect(cellUnder("Plan")).toBe(plan);
       expect(cellUnder("State")).toBe(state);
       expect(cellUnder("Trial used")).toBe(trialUsed);
@@ -304,10 +314,10 @@ describe("OperatorSection: Plan, State and Trial used", () => {
 
 describe("OperatorSection: suspend and lift", () => {
   async function rowOf(name: string) {
-    const table = await screen.findByRole("table", {
+    const table = await screen.findByRole("list", {
       name: "Organizations on this instance",
     });
-    return within(within(table).getByText(name).closest("tr") as HTMLElement);
+    return within(within(table).getByText(name).closest("li") as HTMLElement);
   }
 
   it("shows a suspension and its reason on the row", async () => {
@@ -321,7 +331,7 @@ describe("OperatorSection: suspend and lift", () => {
     expect(wu.getByText("Crypto mining against the terms")).toBeDefined();
     expect(wu.getByRole("button", { name: "Lift suspension" })).toBeDefined();
     const hopper = await rowOf("Hopper Labs");
-    expect(hopper.getByText("None")).toBeDefined();
+    expect(hopper.queryByText("Suspended")).toBeNull();
     expect(
       hopper.queryByRole("button", { name: "Lift suspension" }),
     ).toBeNull();
@@ -408,10 +418,10 @@ describe("OperatorSection: suspend and lift", () => {
 
 describe("OperatorSection: Forward abuse report", () => {
   async function rowOf(name: string) {
-    const table = await screen.findByRole("table", {
+    const table = await screen.findByRole("list", {
       name: "Organizations on this instance",
     });
-    return within(within(table).getByText(name).closest("tr") as HTMLElement);
+    return within(within(table).getByText(name).closest("li") as HTMLElement);
   }
 
   it("forwards the report typed to the row's Organization, and asks for one first", async () => {
@@ -455,11 +465,11 @@ describe("OperatorSection: Forward abuse report", () => {
 
 describe("OperatorSection: Enterprise and its counts", () => {
   async function openEnterprise(name: string) {
-    const table = await screen.findByRole("table", {
+    const table = await screen.findByRole("list", {
       name: "Organizations on this instance",
     });
     const row = within(
-      within(table).getByText(name).closest("tr") as HTMLElement,
+      within(table).getByText(name).closest("li") as HTMLElement,
     );
     fireEvent.click(row.getByRole("button", { name: "Enterprise" }));
     return screen.findByRole("dialog");
@@ -648,24 +658,19 @@ describe("OperatorSection: Paying and Attached Organizations", () => {
   };
 
   async function cellsOf(name: string) {
-    const table = await screen.findByRole("table", {
+    const list = await screen.findByRole("list", {
       name: "Organizations on this instance",
     });
-    const headers = within(table)
-      .getAllByRole("columnheader")
-      .map((cell) => cell.textContent);
-    const row = within(table).getByText(name).closest("tr") as HTMLElement;
-    const cells = within(row).getAllByRole("cell");
-    return (head: string) =>
-      cells[headers.findIndex((text) => text?.startsWith(head))]?.textContent;
+    const row = within(list).getByText(name).closest("li") as HTMLElement;
+    return (term: string) => factOf(row, term);
   }
 
   async function open(name: string, button: string) {
-    const table = await screen.findByRole("table", {
+    const table = await screen.findByRole("list", {
       name: "Organizations on this instance",
     });
     const row = within(
-      within(table).getByText(name).closest("tr") as HTMLElement,
+      within(table).getByText(name).closest("li") as HTMLElement,
     );
     fireEvent.click(row.getByRole("button", { name: button }));
     return screen.findByRole("dialog");
@@ -676,11 +681,11 @@ describe("OperatorSection: Paying and Attached Organizations", () => {
     api.organizations.mockResolvedValue([ACME, TURING, BABBAGE]);
     renderSection();
 
-    const table = await screen.findByRole("table", {
+    const table = await screen.findByRole("list", {
       name: "Organizations on this instance",
     });
     // One row each, none nested under another.
-    expect(within(table).getAllByRole("row")).toHaveLength(4);
+    expect(within(table).getAllByRole("listitem")).toHaveLength(3);
 
     const acme = await cellsOf("Acme");
     expect(acme("Plan")).toBe("Business, pays for 2");
@@ -705,7 +710,7 @@ describe("OperatorSection: Paying and Attached Organizations", () => {
     api.organizations.mockResolvedValue([ACME, TURING, BABBAGE]);
     renderSection();
 
-    const table = await screen.findByRole("table", {
+    const table = await screen.findByRole("list", {
       name: "Organizations on this instance",
     });
     const names = within(table)
@@ -720,7 +725,7 @@ describe("OperatorSection: Paying and Attached Organizations", () => {
             "Lift suspension",
           ].includes(name ?? ""),
       );
-    // Only the column sort buttons remain.
+    // Nothing else is a button on a row.
     for (const name of names) {
       expect(name).not.toMatch(/attach|detach|paid by|pays for|move/i);
     }

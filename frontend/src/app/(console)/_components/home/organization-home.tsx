@@ -87,7 +87,10 @@ export function OrganizationHome() {
     <Page>
       <QuickSearch />
 
-      <GettingStartedCard onAddServer={() => open("server")} />
+      <GettingStartedCard
+        onAddServer={() => open("server")}
+        className="mb-6"
+      />
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(var(--spacing-tile),1fr))] gap-4.5">
         <ListCard
