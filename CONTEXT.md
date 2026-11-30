@@ -340,7 +340,7 @@ The operating system and version a **Bought Server** is made from, picked at Buy
 _Avoid_: OS template, distro, snapshot
 
 **Closest and Cheapest**:
-The two **Bought Server** suggestions the Buy form opens with: the nearest place where the app fits, and the place and size anywhere that fits it for the least money. Picking one sets the place and size; every other place and size stays one click away.
+The two **Bought Server** suggestions every Buy form opens with, the Get started wizard and the **Getting started checklist** included: the nearest place where the app fits, and the place and size anywhere that fits it for the least money. Both are always shown, and Cheapest is picked until the buyer picks another. Picking one sets the place and size; every other place and size stays one click away.
 _Avoid_: Recommended, best value
 
 **Server markup**:
@@ -468,3 +468,7 @@ _Avoid_: Template link, origin, installation
 **Template catalogue**:
 The published list of Templates an install offers, read from one address set for the whole install, the official one unless its operator changes or turns it off (ADR-0062). Each published version is fixed once published, and an install reads the newest one it can use.
 _Avoid_: Marketplace, blueprint repo, registry (a **Registry** is something else)
+
+**Getting started checklist**:
+The short list of first steps an Organization's home shows until it is done or dismissed: get a Server, deploy a first app (from the console, the CLI or an AI agent), and the few steps after that. Each step opens the screen that does it, and the list is the only onboarding: nothing blocks the console until it is finished. On the Hosted instance its Server step offers a **Bought Server** first, showing **Closest and Cheapest** with Cheapest picked, and adding your own machine as the smaller choice.
+_Avoid_: Onboarding wizard, tour, setup guide, welcome flow (the **Get started** wizard is the template button's path, which the checklist's deploy step reuses)
