@@ -1886,6 +1886,10 @@ that render `HealthPanel` with their `serviceType`, so the seven kinds cannot dr
 `ResourceSpec` gained **`deleteDescription`** here: the confirmation's default "removes the *noun* and
 nothing else" is false for a check, whose Probes and Incident history go with it.
 
+#### `getting-started/` (the Getting started checklist, spec #205)
+
+`getting-started-card.tsx` is the one card on top of the Organization home, built from prototype variant A: header "Getting started", "N of M done", a `Meter`, Dismiss, and one row per step. The next undone row is `aria-current="step"` and holds the card's only primary button; a done row is struck through with nothing to press. It renders nothing until `GET /getting-started` answers, and nothing when that is refused, dismissed or every step is done. `steps.ts` is the words and screen for each step; whether a step is done is only ever the backend's. The read (`lib/api/use-getting-started.ts`) is asked only by an Owner or Admin, the people the route answers.
+
 #### `help/` (Help & support)
 
-`help-screen.tsx` is `/help`, the Organization rail's last row: the public docs as two link cards and the support address (`OCTABYTE_CONTACT`) in the rail. It fetches nothing. `help-links.ts` is the one table of docs addresses, so a page that moves on the website is one line; `help-link-list.tsx` renders a card's list, each row one `<a>` opening in a new tab. No issue-tracker link, on `no-tracker-links.test.ts`'s rule.
+`help-screen.tsx` is `/help`, the Organization rail's last row: the public docs as two link cards and the support address (`OCTABYTE_CONTACT`) in the rail. Its one read is `show-getting-started.tsx`'s, a card that appears in the rail only while the caller has dismissed the Getting started checklist, and whose Show Getting started brings it back and goes to the Organization home. `help-links.ts` is the one table of docs addresses, so a page that moves on the website is one line; `help-link-list.tsx` renders a card's list, each row one `<a>` opening in a new tab. No issue-tracker link, on `no-tracker-links.test.ts`'s rule.

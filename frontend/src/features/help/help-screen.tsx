@@ -11,13 +11,16 @@ import { Icon } from "@/lib/design/icons";
 
 import { HelpLinkList } from "./help-link-list";
 import { ALL_DOCS, ANSWERS, GUIDES } from "./help-links";
+import { ShowGettingStarted } from "./show-getting-started";
 
 /**
  * Help & support: where to read, and who to write to.
  *
- * Everything on it is static — the docs live on the public website and the
- * address is `OCTABYTE_CONTACT`, the one the billing and license screens
- * already name — so the screen fetches nothing and cannot fail.
+ * Nearly everything on it is static — the docs live on the public website and
+ * the address is `OCTABYTE_CONTACT`, the one the billing and license screens
+ * already name — so the screen cannot fail. The one read is Show Getting
+ * started's, which renders nothing unless it answers that the caller
+ * dismissed the checklist.
  *
  * The guides are the main column because reading comes before writing; the
  * support address sits in the rail beside them, with the answers people most
@@ -77,6 +80,7 @@ export function HelpScreen() {
                 <HelpLinkList links={ANSWERS} />
               </Card.Body>
             </Card>
+            <ShowGettingStarted />
           </>
         }
       >
