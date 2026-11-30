@@ -503,7 +503,7 @@ describe("OrganizationHome's Getting started checklist on a Self-hosted instance
 
     expect(within(server).getByText("Done")).toBeTruthy();
     expect(within(server).getByRole("note").textContent).toMatch(
-      /^Cloudgate itself runs on this machine\. If the machine is lost, the apps on it and all of Cloudgate's records go with it/,
+      /^Cloudgate itself runs on this machine\. If the machine is lost, the Services on it and all of Cloudgate's records go with it/,
     );
     expect(
       within(server)

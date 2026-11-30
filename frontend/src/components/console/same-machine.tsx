@@ -35,7 +35,7 @@ export function SameMachineNote({
   className?: string;
   /**
    * What is lost with the machine: the one Service being put there, or, on
-   * the Getting started checklist's Server step, "the apps on it".
+   * the Getting started checklist's Server step, "the Services on it".
    */
   subject?: string;
 }) {

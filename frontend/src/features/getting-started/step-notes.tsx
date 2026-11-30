@@ -25,7 +25,9 @@ export function StepNote({
 }) {
   if (mode !== "self-hosted") return null;
   if (step.id === "server") {
-    return <SameMachineNote subject="the apps on it" className={className} />;
+    return (
+      <SameMachineNote subject="the Services on it" className={className} />
+    );
   }
   if (step.id === "email" && !done)
     return <MailSettings className={className} />;
