@@ -207,6 +207,11 @@ export function OrganizationHome() {
  * The control that makes the first one, held off with the reason for a
  * role that cannot — the same treatment the Projects screen gives New Project,
  * so a member is not handed a dialog that ends in a 403.
+ *
+ * Secondary, not the primary fill: on a new Organization the Getting started
+ * checklist sits above these cards and its next step holds the page's one
+ * primary button. Two more filled buttons below it made three equal "start
+ * here"s on one screen.
  */
 function CreateFirst({
   label,
@@ -222,7 +227,6 @@ function CreateFirst({
   return (
     <Button
       size="sm"
-      variant="pri"
       disabled={!allowed}
       title={allowed ? undefined : refusal}
       onClick={() => allowed && onClick()}
