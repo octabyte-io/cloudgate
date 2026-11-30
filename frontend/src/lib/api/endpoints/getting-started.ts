@@ -31,7 +31,7 @@ export interface GettingStarted {
 }
 
 export const gettingStartedApi = {
-  read: () => api.get<GettingStarted>("/getting-started"),
+  findOne: () => api.get<GettingStarted>("/getting-started"),
   /** Hides it for the caller in this Organization. */
   dismiss: () => api.post<void>("/getting-started/dismiss"),
   /** Help & support's Show Getting started: undoes the caller's dismissal. */

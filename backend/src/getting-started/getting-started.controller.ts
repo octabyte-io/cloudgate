@@ -37,11 +37,11 @@ export class GettingStartedController {
   constructor(private readonly gettingStarted: GettingStartedService) {}
 
   @Get()
-  read(
+  findOne(
     @CurrentUser() user: AuthSession['user'],
     @CurrentSession() session: Session,
   ) {
-    return this.gettingStarted.read(toCtx(user, session));
+    return this.gettingStarted.findOne(toCtx(user, session));
   }
 
   @Post('dismiss')

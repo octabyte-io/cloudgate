@@ -1361,7 +1361,7 @@
     },
     "/getting-started": {
       "get": {
-        "operationId": "GettingStartedController_read",
+        "operationId": "GettingStartedController_findOne",
         "parameters": [],
         "responses": {
           "200": {

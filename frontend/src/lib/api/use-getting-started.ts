@@ -38,7 +38,7 @@ export function useGettingStarted() {
   const shown = role === "owner" || role === "admin";
   return useQuery({
     queryKey: keys.gettingStarted(organizationId),
-    queryFn: gettingStartedApi.read,
+    queryFn: gettingStartedApi.findOne,
     enabled: organizationId !== null && shown,
     refetchOnWindowFocus: "always",
     refetchInterval: (query) =>

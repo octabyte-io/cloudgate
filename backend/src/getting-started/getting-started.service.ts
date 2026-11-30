@@ -40,7 +40,7 @@ export class GettingStartedService {
    * Organization; the steps about the Instance itself only to a caller who
    * holds its authority (`stepIdsFor`).
    */
-  async read(ctx: PermissionCtx): Promise<GettingStarted> {
+  async findOne(ctx: PermissionCtx): Promise<GettingStarted> {
     await this.assertOwnerOrAdmin(ctx);
     const facts: StepFacts = {
       db: this.db,

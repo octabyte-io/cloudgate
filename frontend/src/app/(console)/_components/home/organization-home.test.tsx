@@ -24,7 +24,7 @@ import { makeQueryClient } from "@/lib/api/query-client";
 const grants = vi.hoisted(() => ({ project: true, server: true }));
 const role = vi.hoisted(() => ({ current: "owner" }));
 const checklist = vi.hoisted(() => ({
-  read: vi.fn(),
+  findOne: vi.fn(),
   dismiss: vi.fn(),
   show: vi.fn(),
 }));
@@ -253,7 +253,7 @@ function renderHome() {
 beforeEach(() => {
   role.current = "owner";
   instanceMode.current = "hosted";
-  checklist.read.mockReset().mockResolvedValue(answer(["server"]));
+  checklist.findOne.mockReset().mockResolvedValue(answer(["server"]));
   checklist.dismiss.mockReset().mockResolvedValue(undefined);
   checklist.show.mockReset().mockResolvedValue(undefined);
   bought.offer.mockReset().mockResolvedValue({ offered: true });
@@ -420,7 +420,7 @@ describe("OrganizationHome's Getting started checklist", () => {
   });
 
   it("opens the Templates from the deploy step's row while it is not yet the next one", async () => {
-    checklist.read.mockResolvedValue(answer());
+    checklist.findOne.mockResolvedValue(answer());
     renderHome();
     const list = await card();
 
@@ -442,13 +442,13 @@ describe("OrganizationHome's Getting started checklist", () => {
     expect(
       screen.queryByRole("heading", { name: "Getting started" }),
     ).toBeNull();
-    expect(checklist.read).not.toHaveBeenCalled();
+    expect(checklist.findOne).not.toHaveBeenCalled();
   });
 
   it("stays dismissed once dismissed", async () => {
     renderHome();
     const list = await card();
-    checklist.read.mockResolvedValue(answer(["server"], true));
+    checklist.findOne.mockResolvedValue(answer(["server"], true));
 
     fireEvent.click(within(list).getByRole("button", { name: "Dismiss" }));
 
@@ -461,7 +461,7 @@ describe("OrganizationHome's Getting started checklist", () => {
 
     cleanup();
     renderHome();
-    await waitFor(() => expect(checklist.read).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(checklist.findOne).toHaveBeenCalledTimes(3));
     await settled();
     expect(
       screen.queryByRole("heading", { name: "Getting started" }),
@@ -469,12 +469,12 @@ describe("OrganizationHome's Getting started checklist", () => {
   });
 
   it("is gone once every step is done", async () => {
-    checklist.read.mockResolvedValue(
+    checklist.findOne.mockResolvedValue(
       answer(["server", "deploy", "domain", "invite", "alerts"]),
     );
     renderHome();
 
-    await waitFor(() => expect(checklist.read).toHaveBeenCalled());
+    await waitFor(() => expect(checklist.findOne).toHaveBeenCalled());
     await settled();
     expect(
       screen.queryByRole("heading", { name: "Getting started" }),
@@ -490,7 +490,7 @@ describe("OrganizationHome's Getting started checklist", () => {
 describe("OrganizationHome's Getting started checklist on a Self-hosted instance", () => {
   beforeEach(() => {
     instanceMode.current = "self-hosted";
-    checklist.read.mockResolvedValue(selfHostedAnswer());
+    checklist.findOne.mockResolvedValue(selfHostedAnswer());
   });
 
   async function row(title: string): Promise<HTMLElement> {
@@ -545,7 +545,7 @@ describe("OrganizationHome's Getting started checklist on a Self-hosted instance
   });
 
   it("ticks email and names no settings once a mail sender is set", async () => {
-    checklist.read.mockResolvedValue(selfHostedAnswer(["email"]));
+    checklist.findOne.mockResolvedValue(selfHostedAnswer(["email"]));
     renderHome();
     const email = await row("Set up email");
 
@@ -566,7 +566,7 @@ describe("OrganizationHome's Getting started checklist on a Self-hosted instance
   });
 
   it("is gone once every required step is done, the second Server still not added", async () => {
-    checklist.read.mockResolvedValue(
+    checklist.findOne.mockResolvedValue(
       selfHostedAnswer([
         "deploy",
         "console-domain",
@@ -578,7 +578,7 @@ describe("OrganizationHome's Getting started checklist on a Self-hosted instance
     );
     renderHome();
 
-    await waitFor(() => expect(checklist.read).toHaveBeenCalled());
+    await waitFor(() => expect(checklist.findOne).toHaveBeenCalled());
     await settled();
     expect(
       screen.queryByRole("heading", { name: "Getting started" }),
@@ -587,7 +587,7 @@ describe("OrganizationHome's Getting started checklist on a Self-hosted instance
 
   it("never shows the console domain, email or second Server steps, nor the warning, on the Hosted instance", async () => {
     instanceMode.current = "hosted";
-    checklist.read.mockResolvedValue(answer(["server"]));
+    checklist.findOne.mockResolvedValue(answer(["server"]));
     renderHome();
     await screen.findByRole("heading", { name: "Getting started" });
 
@@ -616,7 +616,7 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
   }
 
   beforeEach(() => {
-    checklist.read.mockResolvedValue(answer());
+    checklist.findOne.mockResolvedValue(answer());
   });
 
   it("opens on Closest and Cheapest, with Cheapest picked", async () => {
@@ -724,7 +724,7 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
 
     // It becomes Ready: the Organization now has a Server to deploy onto.
     bought.list.mockResolvedValue([boughtRow("ready")]);
-    checklist.read.mockResolvedValue(answer(["server"]));
+    checklist.findOne.mockResolvedValue(answer(["server"]));
     await vi.advanceTimersByTimeAsync(PURCHASES_POLL_MS);
 
     const heading = screen.getByRole("heading", { name: "Getting started" });
@@ -885,7 +885,7 @@ describe("OrganizationHome's deploy step after a Deployment elsewhere", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     renderAsTheConsole();
     await screen.findByText("1 of 5 done");
-    checklist.read.mockResolvedValue(answer(["server", "deploy"]));
+    checklist.findOne.mockResolvedValue(answer(["server", "deploy"]));
 
     await vi.advanceTimersByTimeAsync(10_000);
 
@@ -900,7 +900,7 @@ describe("OrganizationHome's deploy step after a Deployment elsewhere", () => {
   it("ticks when the operator comes back to the console's tab", async () => {
     renderAsTheConsole();
     await screen.findByText("1 of 5 done");
-    checklist.read.mockResolvedValue(answer(["server", "deploy"]));
+    checklist.findOne.mockResolvedValue(answer(["server", "deploy"]));
 
     focusManager.setFocused(false);
     focusManager.setFocused(true);
@@ -910,12 +910,12 @@ describe("OrganizationHome's deploy step after a Deployment elsewhere", () => {
 
   it("does not ask again once the deploy step is no longer the open one", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    checklist.read.mockResolvedValue(answer(["server", "deploy"]));
+    checklist.findOne.mockResolvedValue(answer(["server", "deploy"]));
     renderAsTheConsole();
     await screen.findByText("2 of 5 done");
 
     await vi.advanceTimersByTimeAsync(60_000);
 
-    expect(checklist.read).toHaveBeenCalledTimes(1);
+    expect(checklist.findOne).toHaveBeenCalledTimes(1);
   });
 });

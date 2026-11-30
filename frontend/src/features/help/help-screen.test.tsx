@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const role = vi.hoisted(() => ({ current: "owner" }));
 const checklist = vi.hoisted(() => ({
-  read: vi.fn(),
+  findOne: vi.fn(),
   dismiss: vi.fn(),
   show: vi.fn(),
 }));
@@ -58,7 +58,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
 beforeEach(() => {
   role.current = "owner";
   push.mockReset();
-  checklist.read.mockReset().mockResolvedValue(read(false));
+  checklist.findOne.mockReset().mockResolvedValue(read(false));
   checklist.show.mockReset().mockResolvedValue(undefined);
 });
 afterEach(cleanup);
@@ -97,7 +97,7 @@ describe("HelpScreen", () => {
 
 describe("HelpScreen's Show Getting started", () => {
   it("brings the dismissed checklist back and goes to the Organization home", async () => {
-    checklist.read.mockResolvedValue(read(true));
+    checklist.findOne.mockResolvedValue(read(true));
     renderHelp();
 
     fireEvent.click(
@@ -111,7 +111,7 @@ describe("HelpScreen's Show Getting started", () => {
   it("is not offered while the checklist is not dismissed", async () => {
     renderHelp();
 
-    await waitFor(() => expect(checklist.read).toHaveBeenCalled());
+    await waitFor(() => expect(checklist.findOne).toHaveBeenCalled());
     await settled();
     expect(
       screen.queryByRole("button", { name: "Show Getting started" }),
@@ -123,7 +123,7 @@ describe("HelpScreen's Show Getting started", () => {
     renderHelp();
 
     await settled();
-    expect(checklist.read).not.toHaveBeenCalled();
+    expect(checklist.findOne).not.toHaveBeenCalled();
     expect(
       screen.queryByRole("button", { name: "Show Getting started" }),
     ).toBeNull();
