@@ -55,6 +55,7 @@ import { composeStackConfigName } from '../traefik/config/names';
 import { rewriteRoutingForDelete } from '../traefik/routing-delete';
 import { GARAGE_S3_PORT } from '../buckets/garage';
 import { bucketDomainRefusal } from './bucket-domain';
+import { isGeneratedHost } from './generated-host';
 import { ipLiteral } from './ip-literal';
 import { isPublicAddress } from './public-address';
 import { storedDomainRoutingSchema } from './dto/domain.dto';
@@ -1434,12 +1435,7 @@ export class DomainsService {
       if (error instanceof BadRequestException) return false;
       throw error;
     }
-    const escape = (text: string) =>
-      text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp(
-      `^${escape(appName.substring(0, 40))}-[0-9a-f]{6}${slugIp === '' ? '' : `-${escape(slugIp)}`}\\.sslip\\.io$`,
-      'i',
-    ).test(host);
+    return isGeneratedHost(host, appName, slugIp);
   }
 
   /**
