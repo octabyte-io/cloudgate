@@ -61,21 +61,31 @@ export function ServerOffer({
 
   const others = (
     <p className="text-ui text-tx-2">
-      {offer.offered ? (
-        <>
-          <Link href="/servers/buy" className={LINK}>
-            Other places and sizes
-          </Link>
-          {" · "}
-        </>
-      ) : null}
+      <Link href="/servers/buy" className={LINK}>
+        Other places and sizes
+      </Link>
+      {" · "}
       <button type="button" className={LINK} onClick={onUseOwnMachine}>
         Use my own machine
       </button>
     </p>
   );
+  // With nothing to buy, a machine of the buyer's own is the step's one way
+  // on, so it is the primary button the next step always has.
+  const ownMachine = (
+    <div>
+      <Button
+        variant="pri"
+        size="sm"
+        data-variant="pri"
+        onClick={onUseOwnMachine}
+      >
+        Use my own machine
+      </Button>
+    </div>
+  );
 
-  if (!offer.pending && !offer.offered) return others;
+  if (!offer.pending && !offer.offered) return ownMachine;
   if (being.making) {
     return (
       <ServerBeingMade row={being.making} confirming={being.following} />
@@ -85,7 +95,7 @@ export function ServerOffer({
     return (
       <div className="grid gap-3">
         <p className="text-ui text-tx-2">{errorMessage(catalogue.error)}</p>
-        {others}
+        {ownMachine}
       </div>
     );
   }
@@ -101,6 +111,7 @@ export function ServerOffer({
     <Offer
       catalogue={catalogue.data}
       others={others}
+      ownMachine={ownMachine}
       onBought={being.follow}
     />
   );
@@ -156,10 +167,14 @@ function ServerBeingMade({
 function Offer({
   catalogue,
   others,
+  ownMachine,
   onBought,
 }: {
   catalogue: BoughtServerCatalogue;
+  /** The smaller ways on beside Buy. */
   others: React.ReactNode;
+  /** Use my own machine as the primary, for when nothing can be bought. */
+  ownMachine: React.ReactNode;
   /** A Buy was answered: the Server it made is followed here until Ready. */
   onBought: () => void;
 }) {
@@ -186,7 +201,7 @@ function Offer({
           No server can be bought right now. Try again later, or use a machine
           of your own.
         </p>
-        {others}
+        {ownMachine}
       </div>
     );
   }

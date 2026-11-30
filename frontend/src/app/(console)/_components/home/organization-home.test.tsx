@@ -710,6 +710,31 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
     expect(screen.getByRole("dialog", { name: "Add a Server" })).toBeTruthy();
   });
 
+  it("makes Use my own machine the step's primary button when no Server is offered for sale", async () => {
+    bought.offer.mockResolvedValue({ offered: false });
+    renderHome();
+    const step = await serverStep();
+
+    const own = await within(step).findByRole("button", {
+      name: "Use my own machine",
+    });
+    expect(own.dataset.variant).toBe("pri");
+    expect(
+      within(step).queryByRole("link", { name: "Other places and sizes" }),
+    ).toBeNull();
+  });
+
+  it("keeps Use my own machine the smaller choice beside Buy", async () => {
+    renderHome();
+    const step = await serverStep();
+
+    await within(step).findByRole("button", { name: "Buy this server" });
+    expect(
+      within(step).getByRole("button", { name: "Use my own machine" }).dataset
+        .variant,
+    ).toBeUndefined();
+  });
+
   it("shows a Bought Server being made as in progress, and ticks the step once it is Ready", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     bought.list.mockResolvedValue([boughtRow("setting_up")]);
