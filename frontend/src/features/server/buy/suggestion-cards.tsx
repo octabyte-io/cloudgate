@@ -65,8 +65,8 @@ export function Suggested({
  * one sets the place and the size below, where every other choice stays.
  * When both are the same Server, one card carries both chips.
  *
- * Nothing is picked until the customer picks: the cards suggest, the form
- * below decides.
+ * The form opens on Cheapest (`openingSuggestion`); the card whose place and
+ * size the form holds is the picked one, so a change below lets it go.
  */
 export function SuggestionCards({
   closest,
