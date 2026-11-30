@@ -95,19 +95,6 @@ export function ownerCell(row: DeploymentFeedRow): DeploymentOwner | null {
   return path ? { path } : null;
 }
 
-/**
- * What the log dialog calls the thing, for the one sentence that names it.
- *
- * Only reached for a row with no description of its own, which in practice
- * means a build: every run the backend records writes one (`run-recorder`).
- */
-export function ownerNoun(row: DeploymentFeedRow): string {
-  if (row.owner.type === "compose") return "stack";
-  if (row.owner.type === "application") return "Application";
-  if (row.owner.type === "environmentNetwork") return "Environment network";
-  return "service";
-}
-
 /** Whether a row belongs to one of the services this session has opened. */
 export function ownedByOneOf(
   row: DeploymentFeedRow,

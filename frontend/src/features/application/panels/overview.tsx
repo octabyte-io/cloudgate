@@ -357,23 +357,21 @@ export default function Panel({ id, label, icon }: PanelProps) {
 const AFTER_FAILURE = {
   "previous-serving": {
     title: "The previous Deployment is still serving traffic.",
-    description:
-      "A failed Deployment does not take the Application down — nothing was swapped in. Read the output below, fix the cause, and build it again.",
+    description: "Read the output below, fix the cause, and build it again.",
   },
   "nothing-running": {
     title: "Nothing is serving traffic.",
     description:
-      "An earlier Deployment succeeded, but Swarm has no task of this Application running now, so its domains have nothing behind them. Read the output below, fix the cause, and build it again.",
+      "Its domains have nothing behind them. Read the output below, fix the cause, and build it again.",
   },
   "running-unproven": {
     title: "No Deployment of this Application has succeeded yet.",
     description:
-      "Swarm reports a task of it running, but it belongs to a Deployment that failed, not to one that finished — it can stop at any moment. Read the output below, fix the cause, and deploy again.",
+      "The task running belongs to a failed Deployment and can stop at any moment. Read the output below, fix the cause, and deploy again.",
   },
   "never-ran": {
     title: "This Application has never run.",
-    description:
-      "No Deployment of it has succeeded yet, so nothing is serving traffic. Read the output below, fix the cause, and deploy again.",
+    description: "Read the output below, fix the cause, and deploy again.",
   },
 } as const;
 

@@ -12,6 +12,7 @@ import { FormError } from "@/components/console/field";
 import { MetaStrip } from "@/components/console/meta-strip";
 import { SubmitButton } from "@/components/console/submit-button";
 import { toast } from "@/components/console/toast";
+import { useUnsavedChangesGuard } from "@/components/console/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/api/error-message";
 import {
@@ -26,6 +27,9 @@ import { unsetInterpolations } from "./interpolation-check";
 import { DeclaredServices } from "./declared-services";
 import { COMPOSE_UPDATE_REFUSAL } from "../use-compose";
 import { COMPOSE_FILE_FOUND } from "../source/compose-source";
+
+const LEAVE_WARNING =
+  "The compose file has changes that are not saved. Leave without saving them?";
 
 /**
  * The compose file, edited. **This is the screen for this service kind** — the one
@@ -71,7 +75,14 @@ export function ComposeFileCard({
 
 /** The card's title row, drawn by each half, because only the editable one has Expand. */
 function Header({ sub, actions }: { sub: string; actions?: React.ReactNode }) {
-  return <Card.Header title="Compose file" sub={sub} headingLevel={2} actions={actions} />;
+  return (
+    <Card.Header
+      title="Compose file"
+      sub={sub}
+      headingLevel={2}
+      actions={actions}
+    />
+  );
 }
 
 /** The editable half. One field, one Save, and a YAML check before it. */
@@ -100,6 +111,9 @@ function RawEditor({
   const stored = compose.composeFile;
   const draft = edit ?? stored;
   const changed = draft !== stored;
+  // The Config files card guards its edits; the compose file, the one an
+  // operator edits most, lost them to a stray click on the rail.
+  useUnsavedChangesGuard(changed, LEAVE_WARNING);
   const problem = changed ? yamlProblem(draft) : null;
   const unset = unsetInterpolations(draft, compose.env);
   const [expanded, setExpanded] = useState(false);
@@ -161,7 +175,11 @@ function RawEditor({
       <Header
         sub="Stored in Cloudgate. Written to the deploy target on every Deployment."
         actions={
-          <ExpandButton name="Compose file" size="sm" onClick={() => setExpanded(true)} />
+          <ExpandButton
+            name="Compose file"
+            size="sm"
+            onClick={() => setExpanded(true)}
+          />
         }
       />
       <ExpandedEditor
@@ -181,21 +199,19 @@ function RawEditor({
         }
         status={
           // Parsed only while open: the card itself checks an edited draft alone.
-          expanded ? <ExpandedEditorStatus yaml={draft} refusal={refusal} /> : null
+          expanded ? (
+            <ExpandedEditorStatus yaml={draft} refusal={refusal} />
+          ) : null
         }
       />
       {changed ? (
         <MetaStrip>
-          <strong>Unsaved changes.</strong> Nothing is applied until this is saved
-          and the stack is deployed.
+          <strong>Unsaved changes.</strong> Nothing is applied until this is
+          saved and the stack is deployed.
         </MetaStrip>
       ) : null}
       <Card.Body className="flex flex-col gap-3">
-        <CodeEditor
-          label={label}
-          value={draft}
-          onChange={setEdit}
-        />
+        <CodeEditor label={label} value={draft} onChange={setEdit} />
 
         {problem ? (
           <p className="rounded-lg border border-bad-line bg-bad-tint px-3 py-2.5 text-meta text-tx">
@@ -214,7 +230,9 @@ function RawEditor({
           <p className="rounded-lg border border-warn-line bg-warn-tint px-3 py-2.5 text-meta text-tx">
             <strong className="font-medium">
               Not set in this stack&rsquo;s variables:{" "}
-              {unset.map(({ name, line }) => `${name} (line ${line})`).join(", ")}
+              {unset
+                .map(({ name, line }) => `${name} (line ${line})`)
+                .join(", ")}
               .
             </strong>{" "}
             Docker interpolates each as a blank string. Set them under
@@ -267,15 +285,16 @@ function ClonedFile({ compose }: { compose: ComposeDetail }) {
             ) : (
               <span className="font-mono text-meta">{compose.composePath}</span>
             )}
-            , on the branch the Source card names. Cloudgate clones it as part of a
-            Deployment and reads it from there.
+            , on the branch the Source card names. Cloudgate clones it as part
+            of a Deployment and reads it from there.
           </p>
           <p className="mt-2 text-meta text-tx-2">
-            There is no route that reads that file back, so there is nothing to show
-            here and nothing to edit: the column an editor would write is only read
-            for a source of type <span className="font-mono">raw</span>. Change the
-            file where it lives, then deploy — or change the source above to a file
-            written here.
+            There is no route that reads that file back, so there is nothing to
+            show here and nothing to edit: the column an editor would write is
+            only read for a source of type{" "}
+            <span className="font-mono">raw</span>. Change the file where it
+            lives, then deploy — or change the source above to a file written
+            here.
           </p>
         </div>
 

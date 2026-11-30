@@ -84,7 +84,11 @@ function EnvironmentCopy({
         <p className="text-meta text-tx-2">{where}</p>
         <div className="flex items-center gap-3">
           {openTheFile}
-          <ExpandButton name="Project config" size="sm" onClick={() => setExpanded(true)} />
+          <ExpandButton
+            name="Project config"
+            size="sm"
+            onClick={() => setExpanded(true)}
+          />
         </div>
       </div>
       <CodeEditor value={found.copy.text} label={label} />
@@ -96,7 +100,9 @@ function EnvironmentCopy({
         label={label}
         value={found.copy.text}
         actions={openTheFile}
-        status={expanded ? <ExpandedEditorStatus yaml={found.copy.text} /> : null}
+        status={
+          expanded ? <ExpandedEditorStatus yaml={found.copy.text} /> : null
+        }
       />
     </div>
   );
@@ -156,6 +162,7 @@ export function EnvironmentPlanCard({
     <Card id={`plan-${environment.environmentId}`} aria-busy={plan.isPending}>
       <Card.Header
         title={environment.name}
+        headingLevel={2}
         sub={planSubtitle(current)}
         actions={
           <>

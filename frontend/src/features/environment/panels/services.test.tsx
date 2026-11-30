@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EnvironmentService } from "@/lib/api/endpoints/environments";
@@ -216,12 +222,17 @@ describe("Environment Services table, Health column", () => {
 });
 
 describe("Add an AI model", () => {
-  it("is a fifth create button for a role holding service create", async () => {
+  it("is a create action under More for a role holding service create", async () => {
     mount();
 
     await screen.findByRole("table");
-    const button = screen.getByRole("button", { name: /Add an AI model/ });
-    expect(button.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "More ways to add a Service" }),
+    );
+    const item = await screen.findByRole("menuitem", {
+      name: /Add an AI model/,
+    });
+    expect(item.getAttribute("aria-disabled")).toBeNull();
   });
 
   it("is hidden for a role without service create", async () => {
@@ -229,10 +240,14 @@ describe("Add an AI model", () => {
     mount();
 
     await screen.findByRole("table");
+    fireEvent.click(
+      screen.getByRole("button", { name: "More ways to add a Service" }),
+    );
+    await screen.findByRole("menuitem", { name: /Draft one with AI/ });
     expect(
-      screen.queryByRole("button", { name: /Add an AI model/ }),
+      screen.queryByRole("menuitem", { name: /Add an AI model/ }),
     ).toBeNull();
-    // The four it sits beside stay, turned off with the reason.
+    // The create actions it sits beside stay, turned off with the reason.
     expect(
       screen
         .getByRole("button", { name: /Add an Application/ })

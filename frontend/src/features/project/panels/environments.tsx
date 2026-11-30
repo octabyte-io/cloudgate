@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Card } from "@/components/console/card";
+import { useArrival } from "@/components/console/use-arrival";
 import { Cols } from "@/components/console/cols";
 import { DataTable } from "@/components/console/data-table";
 import { EmptyState } from "@/components/console/empty-state";
@@ -25,7 +26,6 @@ import {
 } from "@/features/environment/use-environments";
 
 import { ProjectFactsCard } from "../project-facts-card";
-import { useProject } from "../use-projects";
 
 /**
  * The Environments in this Project (the reference's `viewProject`,
@@ -46,8 +46,8 @@ import { useProject } from "../use-projects";
  * row statements are read here and handed down as `grants`.
  */
 export default function Panel({ id, label, icon }: PanelProps) {
-  const project = useProject(id);
   const environments = useEnvironments(id);
+  const arrival = useArrival(environments.isPending);
   const canCreate = usePermission({ environment: ["create"] });
   const canUpdate = usePermission({ environment: ["update"] });
   const canDelete = usePermission({ environment: ["delete"] });
@@ -67,10 +67,9 @@ export default function Panel({ id, label, icon }: PanelProps) {
       <PageHeader
         title={label}
         icon={icon}
-        lede={
-          project.data?.description ||
-          "Each Environment is one copy of what this Project deploys, with its own variables."
-        }
+        // Not the Project's description: the facts card beside the list
+        // already shows it, and a lede says what the page is for.
+        lede="Each Environment is one copy of what this Project deploys, with its own variables."
         actions={
           <Button
             variant="pri"
@@ -113,9 +112,9 @@ export default function Panel({ id, label, icon }: PanelProps) {
                   variables are not inherited, which is the Variables tab's to
                   say, beside the variables. On this list it was a permanent
                   design note above the table. */}
-              {/* Mounts once, when the skeleton gives way: the rows arrive as one
-                  block. A refetch keeps it mounted, so it never replays. */}
-              <Card.Body flush className="animate-rise">
+              {/* Rises once, and only when a skeleton was actually drawn: a
+                  repeat visit over cached rows does not move. */}
+              <Card.Body flush className={arrival}>
                 <DataTable
                   label="Environments"
                   rows={environments.data ?? []}

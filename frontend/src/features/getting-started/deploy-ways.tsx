@@ -78,7 +78,7 @@ function TemplateWay() {
               key={template.id}
               className="flex items-center gap-2.5 rounded-lg border border-line bg-panel p-3"
             >
-              <span className="grid size-8 flex-none place-items-center rounded-md border border-line bg-panel-2">
+              <span className="grid size-8 flex-none place-items-center rounded-md border border-line bg-logo-tile">
                 {/* eslint-disable-next-line @next/next/no-img-element -- the backend's own logo, as `TemplateCard` draws it */}
                 <img
                   src={template.logo}

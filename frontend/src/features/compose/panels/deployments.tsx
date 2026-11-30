@@ -48,7 +48,7 @@ export default function Panel(props: PanelProps) {
         <PageHeader
           title={props.label}
           icon={props.icon}
-          lede={`A Deployment reads ${row.name}'s compose file, applies it, and records what Docker said. Newest first.`}
+          lede={`Every time ${row.name}'s compose file was applied, newest first.`}
         />
       )}
     >
@@ -124,7 +124,7 @@ function Body({ compose }: { compose: ComposeDetail }) {
           title="Deployments"
           sub={
             rows.length > 0
-              ? `${rows.length} ${rows.length === 1 ? "attempt" : "attempts"} recorded.`
+              ? `${rows.length} ${rows.length === 1 ? "Deployment" : "Deployments"}.`
               : undefined
           }
           headingLevel={2}
@@ -163,13 +163,17 @@ function Body({ compose }: { compose: ComposeDetail }) {
             <Card.Body flush>
               <DeploymentTable
                 deployments={rows}
+                // The row a Deploy press just added rises in, once; no other row moves.
+                rowClassName={(row) =>
+                  row.deploymentId === watchingId ? "animate-rise" : undefined
+                }
                 label={`Deployments of ${compose.name}`}
                 action={(row) => (
                   <Button
                     size="xs"
                     onClick={() => setOpenedId(row.deploymentId)}
                   >
-                    Open
+                    Log
                   </Button>
                 )}
                 empty={
@@ -200,7 +204,6 @@ function Body({ compose }: { compose: ComposeDetail }) {
 
       <DeploymentModal
         deployment={opened}
-        noun="stack"
         open={opened !== null}
         onOpenChange={(next) => {
           if (!next) setOpenedId(null);
