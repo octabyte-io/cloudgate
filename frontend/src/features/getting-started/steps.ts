@@ -58,7 +58,7 @@ const STEPS: Record<GettingStartedStepId, Omit<Step, "id">> = {
   },
   alerts: {
     title: "Get alerts when something breaks",
-    line: "Email, Slack or Discord when an app goes down or a deploy fails.",
+    line: "Email, Slack or Discord when a Service goes down or a deploy fails.",
     action: "Set up alerts",
     href: "/settings/notifications",
     icon: "alert",
@@ -79,7 +79,7 @@ const STEPS: Record<GettingStartedStepId, Omit<Step, "id">> = {
   },
   "second-server": {
     title: "Add a second Server",
-    line: "Keep your apps apart from Cloudgate's own machine.",
+    line: "Keep your Services apart from Cloudgate's own machine.",
     action: "Add a Server",
     href: "/servers",
     icon: "server",
