@@ -75,12 +75,12 @@ export function useRequestLogging() {
  * `retry: false` and no polling: this walks a filesystem to answer a question
  * whose answer changes when somebody provisions a host, which is not often.
  */
-export function useTraefikPresence() {
+export function useTraefikPresence(enabled = true) {
   const { organizationId } = useActiveOrganizationId();
   return useQuery({
     queryKey: keys.traefik.directories(organizationId, null),
     queryFn: () => traefikApi.directories(null),
-    enabled: organizationId !== null,
+    enabled: enabled && organizationId !== null,
     retry: false,
   });
 }

@@ -16,6 +16,25 @@ import {
 import { RestartTraefikModal } from "./restart-traefik-modal";
 
 /**
+ * What the Traefik directory walk says about this host, as the card reads it:
+ * a 404 or an empty tree is `absent`, a 403 is `refused` (about the reader,
+ * not the host), any other failure is `failed`, and a listing is `present`.
+ * Only `present` gets the switch; the Requests page asks too, so its message
+ * does not send anyone to a switch this card is not showing.
+ */
+export function traefikFound(presence: {
+  data?: unknown[];
+  error: unknown;
+}): "present" | "absent" | "refused" | "failed" | "pending" {
+  const failure = presence.error;
+  if (isApiError(failure) && failure.isForbidden) return "refused";
+  if (isApiError(failure) && failure.isMissing) return "absent";
+  if (failure !== null && failure !== undefined) return "failed";
+  if (presence.data === undefined) return "pending";
+  return presence.data.length === 0 ? "absent" : "present";
+}
+
+/**
  * Whether Traefik is writing an access log at all — and the switch.
  *
  * **Three states, not two, and that is the whole reason this file exists.**
@@ -79,10 +98,9 @@ export function LoggingCard({ logging }: { logging: boolean }) {
   // nor the reader, and claims nothing either way. Anything that lists files
   // means there is a Traefik, whatever the switch says.
   const failure = presence.error;
-  const refused = isApiError(failure) && failure.isForbidden;
-  const absent =
-    (isApiError(failure) && failure.isMissing) ||
-    (presence.data !== undefined && presence.data.length === 0);
+  const found = traefikFound(presence);
+  const refused = found === "refused";
+  const absent = found === "absent";
 
   if (state.isPending || presence.isPending) {
     return (

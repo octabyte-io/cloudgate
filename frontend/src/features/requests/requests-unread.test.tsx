@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   cleanup,
   fireEvent,
@@ -17,6 +18,8 @@ const hooks = vi.hoisted(() => ({
   useRequestTargets: vi.fn(),
   useRequestsRead: vi.fn(),
   useRequestLogging: vi.fn(),
+  useTraefikPresence: vi.fn(),
+  useToggleRequestLogging: vi.fn(),
 }));
 const address = vi.hoisted(() => ({ search: "", replace: vi.fn() }));
 const gate = vi.hoisted(() => ({ allowed: true }));
@@ -92,7 +95,31 @@ beforeEach(() => {
     isPending: false,
   });
   hooks.useRequestLogging.mockReturnValue({ data: undefined });
+  hooks.useTraefikPresence.mockReturnValue(presence(TRAEFIK_YML));
+  hooks.useToggleRequestLogging.mockReturnValue({
+    isSuccess: false,
+    isPending: false,
+    mutate: vi.fn(),
+  });
 });
+
+const TRAEFIK_YML = [
+  {
+    id: "/etc/cloudgate/traefik/traefik.yml",
+    name: "traefik.yml",
+    type: "file",
+  },
+];
+
+/** The Traefik directory walk behind the platform host's logging card. */
+function presence(data: unknown[] | undefined, error: unknown = null) {
+  return {
+    data,
+    error,
+    isPending: data === undefined && error === null,
+    refetch: vi.fn(),
+  };
+}
 
 afterEach(() => {
   cleanup();
@@ -291,6 +318,70 @@ describe("RequestsScreen, when a read has nothing to show", () => {
 
     const filters = screen.getByRole("group", { name: "Filters" });
     expect((filters as HTMLFieldSetElement).disabled).toBe(false);
+  });
+});
+
+describe("RequestsScreen, on the platform host with logging off", () => {
+  beforeEach(() => {
+    address.search = "server=platform-host";
+    hooks.useRequestTargets.mockReturnValue({
+      data: { servers: [], platformHost: true, cloudAccountServices: false },
+      error: null,
+      isPending: false,
+    });
+    hooks.useRequestLogging.mockReturnValue({ data: { enabled: false } });
+    hooks.useRequestsRead.mockReturnValue({
+      data: {
+        state: "logging-off",
+        target: { serverId: null, name: "the platform host" },
+        canSwitchLogging: true,
+        readAt: "2026-11-06T10:30:00.000Z",
+        data: [],
+        totalCount: 0,
+        hours: [],
+        services: [],
+        noService: false,
+        wholeServer: true,
+        covers: "server",
+        withheldShared: 0,
+      } satisfies RequestsRead,
+      error: null,
+      isPending: false,
+      isFetching: false,
+      refetch,
+    });
+  });
+
+  const title = "Request logging is off on the platform host";
+
+  /** The logging card's restart dialog reads through a QueryClient. */
+  function renderWithClient() {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RequestsScreen />
+      </QueryClientProvider>,
+    );
+  }
+
+  it("points an owner or admin to the Request logging card above when that card offers the switch", () => {
+    renderWithClient();
+
+    expect(
+      screen.getByRole("button", { name: "Turn on request logging" }),
+    ).toBeTruthy();
+    expect(message(title).textContent).toContain("Request logging card above");
+  });
+
+  it("names no Request logging card above when the host has no Traefik configuration", () => {
+    hooks.useTraefikPresence.mockReturnValue(presence([]));
+    renderWithClient();
+
+    screen.getByRole("heading", {
+      name: "There is no Traefik configuration on this host",
+    });
+    const box = message(title);
+    expect(box.textContent).not.toContain("Request logging card");
+    expect(box.textContent).toContain("The card above says why");
   });
 });
 

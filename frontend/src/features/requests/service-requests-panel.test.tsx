@@ -202,6 +202,29 @@ describe("ServiceRequestsPanel", () => {
     expect(screen.queryByRole("link")).toBeNull();
   });
 
+  it("sends a platform-host Service's owner or admin to the Requests page, which holds the Request logging card", () => {
+    answer({
+      ...READ,
+      target: { serverId: null, name: "Platform host" },
+      state: "logging-off",
+      canSwitchLogging: true,
+      data: [],
+      totalCount: 0,
+    });
+    renderTab();
+
+    const heading = screen.getByRole("heading", {
+      name: "Request logging is off on Platform host",
+    });
+    const box = heading.parentElement as HTMLElement;
+    expect(box.textContent).not.toContain("card above");
+    expect(box.textContent).toContain("on the Requests page");
+    expect(screen.getByRole("link", { name: "Open Requests" })).toHaveProperty(
+      "href",
+      expect.stringMatching(/\/requests\?server=platform-host$/),
+    );
+  });
+
   it("says a Cloud account Service has no Requests, and where its requests are logged", () => {
     answer({
       state: "cloud-account",

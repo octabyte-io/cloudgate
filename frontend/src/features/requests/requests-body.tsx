@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { RequestsChart } from "./requests-chart";
 import { RequestsLogCard } from "./requests-log-card";
 import { RequestsToolbar } from "./requests-toolbar";
-import { UnreadMessage } from "./requests-unread";
+import { type PlatformLoggingCard, UnreadMessage } from "./requests-unread";
 import type { ServiceFilter } from "./service-filter";
 import type { RequestsAddress } from "./use-requests-address";
 
@@ -30,6 +30,7 @@ export function RequestsBody({
   serviceFilter,
   serviceColumn,
   organizationName,
+  platformCard,
 }: {
   address: RequestsAddress;
   read: {
@@ -45,6 +46,8 @@ export function RequestsBody({
   serviceColumn: boolean;
   /** The Server's Organization, for "ask an owner or admin of …". */
   organizationName: string;
+  /** Where the platform host's Request logging card is, if this reads it. */
+  platformCard?: PlatformLoggingCard;
 }) {
   const { range, bounds, term, classes, methods, page, navigate } = address;
   const filtered =
@@ -84,6 +87,7 @@ export function RequestsBody({
         <UnreadMessage
           read={unread}
           organizationName={organizationName}
+          platformCard={platformCard}
           onRetry={() => void read.refetch()}
           onLastFifteenMinutes={() => navigate({ range: NARROW_RANGE.value })}
         />
