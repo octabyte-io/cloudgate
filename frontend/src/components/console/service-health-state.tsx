@@ -88,18 +88,15 @@ export function HealthFactRow({
     value = <Skeleton className="ml-auto h-4 w-24" />;
   } else {
     const words = factWords(data);
-    // A block-level flex row, not `inline-flex`: the row's `truncate` cannot put
-    // an ellipsis on an inline-flex box, so a narrow side card cut "no Uptime
-    // check" to "no Uptime ch" with nothing to say so. The words carry
-    // the ellipsis themselves, and their whole text as a title.
+    // The words wrap rather than truncate: beside the pill and the "Health
+    // tab" link, the Overview's side card cut "no Uptime check" to "no Uptime
+    // c…", and the words are the fact the row exists to give.
     value = (
-      <span className="flex min-w-0 items-center justify-end gap-2">
+      <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
         <span className="flex-none">
           <StatusPill mark={healthStateMark(data.state)} />
         </span>
-        <span className="min-w-0 truncate text-tx-2" title={words || undefined}>
-          {words}
-        </span>
+        <span className="min-w-0 text-tx-2">{words}</span>
       </span>
     );
   }
@@ -108,6 +105,7 @@ export function HealthFactRow({
     <KVRow
       label="Health"
       value={value}
+      wrap
       action={
         <Link
           href={href}

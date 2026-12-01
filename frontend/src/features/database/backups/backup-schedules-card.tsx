@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { TEXT_LINK } from "@/components/console/text-link";
+import { cn } from "@/lib/utils";
 import { MetaStrip } from "@/components/console/meta-strip";
 import { ResourceList } from "@/components/console/resource-list";
 import { toast } from "@/components/console/toast";
@@ -152,7 +154,7 @@ export function BackupSchedulesCard({
           Every run of these schedules, Run now included, is listed on{" "}
           <Link
             href="/deployments"
-            className="font-medium text-brand-tx underline-offset-3 hover:underline focus-visible:underline"
+            className={cn("font-medium", TEXT_LINK)}
           >
             Deployments
           </Link>{" "}

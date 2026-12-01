@@ -87,7 +87,7 @@ export function ConnectGithubApp({ onDone }: { onDone: () => Promise<unknown> })
         // requests (preview comments), and push and pull_request events
         // pointed at this instance; GitHub lists all of it before creating it.
         sub="GitHub shows you the app Cloudgate needs before creating it, and sends its private key straight back here."
-        headingLevel={3}
+        headingLevel={2}
       />
       <Card.Body className="grid gap-3">
         <div className="grid gap-3 md:grid-cols-2">

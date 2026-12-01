@@ -5,11 +5,13 @@ import { useState } from "react";
 import { Card } from "@/components/console/card";
 import { Cols } from "@/components/console/cols";
 import { EmptyState } from "@/components/console/empty-state";
+import { LinkButton } from "@/components/console/link-button";
 import { MetaStrip } from "@/components/console/meta-strip";
 import { Page } from "@/components/console/page";
 import { PageHeader } from "@/components/console/page-header";
 import { Skeleton } from "@/components/console/skeleton";
 import { DeploymentTable } from "@/components/console/rows/deployment-row";
+import { serviceHref } from "@/components/shell/service-href";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/api/error-message";
 import { newestLive, watchingOther } from "@/lib/format/deployment-facts";
@@ -204,25 +206,49 @@ export default function Panel({ id, label, icon }: PanelProps) {
                     </>
                   )}
                   empty={
-                    <EmptyState
-                      icon="rocket"
-                      title="Nothing has been deployed yet"
-                      action={
-                        <DeployButton
-                          applicationId={id}
-                          environmentId={application.data?.environmentId}
-                          unavailable={deployUnavailable(application.data)}
-                          onDeployed={(deployment) =>
-                            setWatchingId(deployment.deploymentId)
-                          }
-                          size="sm"
-                        />
-                      }
-                    >
-                      {source?.branch
-                        ? `The first Deployment clones ${source.detail ?? "the source"} at ${source.branch} and builds it.`
-                        : "A Deployment builds this Application's source and releases the result. Set a source first if it has none."}
-                    </EmptyState>
+                    deployUnavailable(application.data) ? (
+                      // No source yet: the next action is choosing one, so the
+                      // empty state offers that rather than a second Deploy
+                      // that is off, with its reason squeezed to the button's
+                      // width under it.
+                      <EmptyState
+                        icon="rocket"
+                        title="Nothing has been deployed yet"
+                        action={
+                          <LinkButton
+                            size="sm"
+                            variant="pri"
+                            href={serviceHref({
+                              serviceType: "application",
+                              serviceId: id,
+                            })}
+                          >
+                            Choose a source
+                          </LinkButton>
+                        }
+                      >
+                        Choose a source on the Overview tab, then deploy it.
+                      </EmptyState>
+                    ) : (
+                      <EmptyState
+                        icon="rocket"
+                        title="Nothing has been deployed yet"
+                        action={
+                          <DeployButton
+                            applicationId={id}
+                            environmentId={application.data?.environmentId}
+                            onDeployed={(deployment) =>
+                              setWatchingId(deployment.deploymentId)
+                            }
+                            size="sm"
+                          />
+                        }
+                      >
+                        {source?.branch
+                          ? `The first Deployment clones ${source.detail ?? "the source"} at ${source.branch} and builds it.`
+                          : "Deploy to build this Application's source and release it."}
+                      </EmptyState>
+                    )
                   }
                 />
               </Card.Body>

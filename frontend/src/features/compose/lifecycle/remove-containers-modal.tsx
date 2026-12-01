@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { TEXT_LINK } from "@/components/console/text-link";
+import { cn } from "@/lib/utils";
 import { KVList, KVRow } from "@/components/console/kv-list";
 import { Modal } from "@/components/console/modal";
 import { Button } from "@/components/ui/button";
@@ -122,7 +124,7 @@ export function RemoveContainersModal({
           deploy target with nothing using it.{" "}
           <Link
             href={settingsHref("maintenance")}
-            className="font-medium text-brand-tx underline-offset-3 hover:underline focus-visible:underline"
+            className={cn("font-medium", TEXT_LINK)}
           >
             Settings → Maintenance
           </Link>{" "}

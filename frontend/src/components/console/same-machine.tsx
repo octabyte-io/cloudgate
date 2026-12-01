@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useInstanceMode } from "@/lib/api/use-instance-mode";
 import { cn } from "@/lib/utils";
 
+import { TEXT_LINK } from "./text-link";
+
 /**
  * **The Same-machine warning** (`CONTEXT.md`, spec #146): a Service put on
  * the machine Cloudgate itself runs on is lost with Cloudgate's own records
@@ -25,8 +27,7 @@ import { cn } from "@/lib/utils";
 /** The Hosted instance's address, which the note offers in a new tab. */
 export const CLOUDGATE_HOSTED_URL = "https://cloudgate.octabyte.app";
 
-const LINK =
-  "font-medium text-brand-tx underline-offset-3 hover:underline focus-visible:underline";
+const LINK = cn("font-medium", TEXT_LINK);
 
 export function SameMachineNote({
   className,

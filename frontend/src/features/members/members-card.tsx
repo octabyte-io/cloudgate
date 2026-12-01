@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { TEXT_LINK } from "@/components/console/text-link";
 import { Avatar } from "@/components/console/avatar";
 import { Card } from "@/components/console/card";
 import { Chip } from "@/components/console/chip";
@@ -277,7 +278,7 @@ export function MembersCard() {
           {counted(agentCount, "Agent is", "Agents are")} managed in{" "}
           <Link
             href={settingsHref("agents")}
-            className="text-brand-tx underline-offset-2 hover:underline"
+            className={TEXT_LINK}
           >
             Agents
           </Link>

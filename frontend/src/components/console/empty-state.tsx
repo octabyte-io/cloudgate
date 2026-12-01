@@ -10,6 +10,12 @@ export type EmptyStateProps = {
   /** The invitation. An empty screen with no way out of it is a dead end. */
   action?: React.ReactNode;
   className?: string;
+  /**
+   * 2 when the empty state is the first heading under the page's `h1` (a
+   * screen-level empty list in a card with no title); 3, the default, under a
+   * card or section that has its own `h2`.
+   */
+  headingLevel?: 2 | 3;
 };
 
 /**
@@ -25,7 +31,9 @@ export function EmptyState({
   children,
   action,
   className,
+  headingLevel = 3,
 }: EmptyStateProps) {
+  const Heading = `h${headingLevel}` as const;
   return (
     <div
       className={cn(
@@ -38,7 +46,7 @@ export function EmptyState({
       {icon ? (
         <Icon name={icon} size={28} className="mb-1 text-tx-4" />
       ) : null}
-      <h3 className="text-sect wrap-anywhere text-tx">{title}</h3>
+      <Heading className="text-sect wrap-anywhere text-tx">{title}</Heading>
       {children ? (
         <p className="max-w-copy text-body text-tx-2">{children}</p>
       ) : null}

@@ -136,14 +136,20 @@ export function LoggingCard({ logging }: { logging: boolean }) {
     return (
       <Card>
         <Card.Body flush>
-          <NoListing icon="globe" title="There is no Traefik configuration on this host">
-            Request analytics are read out of Traefik&rsquo;s own access log, and
-            Cloudgate cannot find a <code className="font-mono">traefik.yml</code>{" "}
-            here — so there is nothing to switch on and nothing to read. Traefik is
-            installed by a Server&rsquo;s setup run; a host provisioned with a
-            custom command may have skipped that step. Until then this screen has no
-            data source, which is a different thing from an Organization with no
-            traffic.
+          {/* Request analytics are read out of Traefik's own access log, so
+              with no traefik.yml there is nothing to switch on and nothing to
+              read. Traefik is installed by a Server's setup run; a host
+              provisioned with a custom command may have skipped that step.
+              That is a missing data source, not an Organization with no
+              traffic. The copy budget keeps the why here, not on screen. */}
+          <NoListing
+            icon="globe"
+            headingLevel={2}
+            title="There is no Traefik configuration on this host"
+          >
+            Requests are read from Traefik&rsquo;s access log, and this host
+            has no <code className="font-mono">traefik.yml</code> to read it
+            from.
           </NoListing>
         </Card.Body>
       </Card>

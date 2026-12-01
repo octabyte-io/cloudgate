@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { TEXT_LINK } from "@/components/console/text-link";
+import { cn } from "@/lib/utils";
 import { useLicenseStatus } from "@/features/enterprise/use-license";
 
 /**
@@ -38,7 +40,7 @@ export function ConsoleOriginRemedy({
   const ssoScreen = (
     <Link
       href="/settings/sso"
-      className="font-medium text-brand-tx underline-offset-3 hover:underline focus-visible:underline"
+      className={cn("font-medium", TEXT_LINK)}
     >
       Settings → Single sign-on
     </Link>

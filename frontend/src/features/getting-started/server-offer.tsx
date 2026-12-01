@@ -5,6 +5,7 @@ import {
   BuyDeletionWarning,
   BuyTerms,
 } from "@/components/console/buy/buy-terms";
+import { TEXT_LINK } from "@/components/console/text-link";
 import { stageMark } from "@/components/console/buy/stage-mark";
 import { SuggestionCards } from "@/components/console/buy/suggestion-cards";
 import { LinkButton } from "@/components/console/link-button";
@@ -35,7 +36,7 @@ import { useServerBeingMade } from "./use-server-being-made";
 /** Where Checkout and a bank's check send the buyer back to: the Organization home. */
 const HOME = "/";
 
-const LINK = "text-brand-tx underline-offset-2 hover:underline";
+const LINK = TEXT_LINK;
 
 /**
  * The Hosted Server step opened in place (spec #205, prototype variant A's

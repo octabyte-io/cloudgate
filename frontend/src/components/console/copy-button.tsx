@@ -161,7 +161,7 @@ export function CopyButton({
           rows={Math.min(value.split("\n").length, 8)}
           onFocus={(event) => event.currentTarget.select()}
           onCopy={() => setState("done")}
-          className="w-full resize-none rounded-md border border-line bg-panel-2 px-2 py-1.5 font-mono text-meta break-all text-tx outline-none"
+          className="w-full resize-none rounded-md border border-line bg-panel-2 px-2 py-1.5 font-mono text-meta break-all text-tx"
         />
       </PopoverContent>
     </Popover>

@@ -170,10 +170,11 @@ function StepRow({
       aria-current={next ? "step" : undefined}
       className={cn(
         "relative",
-        // The next step reads as the one to do: its band, and a brand rule
-        // down its leading edge, the way the rail marks the open screen.
-        next &&
-          "bg-panel-2 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-brand",
+        // The next step reads as the one to do by its band, its filled brand
+        // number and its primary button, the way the rail marks the open
+        // screen with a band alone. No rule down its leading edge: a bar down
+        // one side of a rounded card reads as decoration, not as state.
+        next && "bg-panel-2",
       )}
     >
       <div className="flex items-start gap-3 px-4 py-3.5">

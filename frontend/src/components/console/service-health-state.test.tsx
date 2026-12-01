@@ -116,14 +116,13 @@ describe("HealthFactRow", () => {
     expect(await screen.findByText("no Uptime check")).toBeTruthy();
   });
 
-  it("ellipsizes its words on a narrow card rather than clipping them", async () => {
+  it("wraps its words on a narrow card rather than cutting them short", async () => {
     mount(summary({ state: "unchecked", uptimeChecks: [check(false)] }));
     const words = await screen.findByText("no Uptime check");
-    // `truncate` only ellipsizes text in a block or flex item that may shrink;
-    // inside the old `inline-flex` wrapper it clipped mid-word with no mark.
-    expect(words.className).toMatch(/\bmin-w-0\b/);
-    expect(words.className).toMatch(/\btruncate\b/);
-    expect(words.parentElement?.className).not.toMatch(/inline-flex/);
-    expect(words.getAttribute("title")).toBe("no Uptime check");
+    // Beside the pill and the "Health tab" link the side card cut the words to
+    // "no Uptime c…"; they are the fact the row gives, so they wrap instead.
+    expect(words.className).not.toMatch(/\btruncate\b/);
+    expect(words.parentElement?.className).toMatch(/\bflex-wrap\b/);
+    expect(words.closest("dd")?.className).toMatch(/\bwrap-anywhere\b/);
   });
 });

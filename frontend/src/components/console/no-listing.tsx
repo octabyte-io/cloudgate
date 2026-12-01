@@ -44,18 +44,22 @@ export function NoListing({
   children,
   /** What *does* work, so the screen is not a dead end. */
   footer,
+  headingLevel = 3,
 }: {
   icon: IconName;
   title: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  /** 2 when it is the first heading under the page's `h1`. */
+  headingLevel?: 2 | 3;
 }) {
+  const Heading = `h${headingLevel}` as const;
   return (
     <div className="grid place-items-center gap-2.25 px-5 py-14 text-center">
       <span className="mb-1 grid size-11 place-items-center rounded-pill border border-info-line bg-info-tint text-info">
         <Icon name={icon} size={20} />
       </span>
-      <h3 className="text-sect text-tx">{title}</h3>
+      <Heading className="text-sect text-tx">{title}</Heading>
       <p className="max-w-copy text-body text-tx-2">{children}</p>
       {footer ? (
         <p className="mt-0.5 max-w-copy text-meta text-tx-2">{footer}</p>
