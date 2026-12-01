@@ -155,7 +155,7 @@ function AppHeader({ template }: { template: TemplateSummary }) {
       <img
         src={template.logo}
         alt=""
-        className="size-12 flex-none rounded-xl border border-line bg-panel object-contain p-2"
+        className="size-12 flex-none rounded-xl border border-line bg-logo-tile object-contain p-2"
       />
       <div className="grid min-w-0 gap-0.5">
         <h1 className="text-disp wrap-anywhere text-tx">

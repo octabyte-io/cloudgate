@@ -25,6 +25,11 @@
   --ground: oklch(0.9875 0 0);
   --panel: #fff;
   --panel-2: oklch(0.982 0 0);
+  /* A Template's logo tile. Light in both themes: a catalogue logo is
+     drawn for a light page, and a dark one (Ghost's) vanished on
+     --panel-2 in dark. Dimmer than --paper there, so 585 tiles down a
+     dark page read as tiles, not lamps. */
+  --logo-tile: oklch(0.982 0 0);
   --raise: oklch(0.965 0 0);
   --raise-2: oklch(0.935 0 0);
   --line: oklch(0.922 0 0);
@@ -84,6 +89,7 @@
   --ground: oklch(0.178 0 0);
   --panel: oklch(0.216 0 0);
   --panel-2: oklch(0.245 0 0);
+  --logo-tile: oklch(0.88 0 0);
   --raise: oklch(0.275 0 0);
   --raise-2: oklch(0.32 0 0);
   --line: oklch(0.302 0 0);
@@ -345,6 +351,7 @@
   --color-ground: var(--ground);
   --color-panel: var(--panel);
   --color-panel-2: var(--panel-2);
+  --color-logo-tile: var(--logo-tile);
   --color-raise: var(--raise);
   --color-raise-2: var(--raise-2);
   --color-line: var(--line);

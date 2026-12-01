@@ -83,7 +83,7 @@ export default function Panel({ id, label, icon }: PanelProps) {
       <PageHeader
         title={label}
         icon={icon}
-        lede="A Deployment is one attempt to build this Application and release it. Newest first."
+        lede="Every attempt to build and release this Application, newest first."
         actions={
           <DeployButton
             applicationId={id}
@@ -141,7 +141,7 @@ export default function Panel({ id, label, icon }: PanelProps) {
             title="Deployments"
             sub={
               rows.length > 0
-                ? `${rows.length} ${rows.length === 1 ? "attempt" : "attempts"} recorded.`
+                ? `${rows.length} ${rows.length === 1 ? "Deployment" : "Deployments"}.`
                 : undefined
             }
             headingLevel={2}
@@ -170,13 +170,16 @@ export default function Panel({ id, label, icon }: PanelProps) {
                   <strong>
                     {live.status === "pending" ? "queued" : "running"}
                   </strong>
-                  . Its output is above, and this table updates as the engine
-                  records each step.
+                  . Its output is above.
                 </MetaStrip>
               ) : null}
               <Card.Body flush>
                 <DeploymentTable
                   deployments={rows}
+                  // The row a Deploy press just added rises in, once; no other row moves.
+                  rowClassName={(row) =>
+                    row.deploymentId === watchingId ? "animate-rise" : undefined
+                  }
                   label={`Deployments of this Application`}
                   action={(row) => (
                     <>
@@ -196,7 +199,7 @@ export default function Panel({ id, label, icon }: PanelProps) {
                         size="xs"
                         onClick={() => setOpenedId(row.deploymentId)}
                       >
-                        Open
+                        Log
                       </Button>
                     </>
                   )}

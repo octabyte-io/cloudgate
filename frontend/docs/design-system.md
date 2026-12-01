@@ -204,6 +204,7 @@ and everything downstream follows for free.
 | `--well*` | a log well: near-black in **both** themes, with its own text, timestamp and tone tokens. The only place light borrows from dark — see below. |
 | `--series-1..4` / `--series-other` | a **categorical** ramp: which part of a total, never how it is doing. Four, and why, below. |
 | `--hatch` | means "does not exist yet", never "disabled for you" |
+| `--logo-tile` | the tile behind a Template's logo. Light in both themes, because catalogue logos are drawn for a light page and a dark one (Ghost's) vanished on `--panel-2` in dark; dimmer than `--paper` there so a page of tiles is not a page of lamps |
 | `--land` / `--sea` | a map's two surfaces — *Buy a Server*'s world map of Locations. The sea carries a breath of the brand hue so grey land never reads as a disabled fill |
 | `--shadow-panel` `--shadow-float` `--shadow-pop` | a control resting / floating / popping over |
 | `--scrim` | behind a dialog or the mobile rail |

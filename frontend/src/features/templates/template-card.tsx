@@ -79,7 +79,7 @@ export function TemplateCard({
     >
       <TemplateHomeLogo
         template={template}
-        className="grid size-11 flex-none place-items-center rounded-lg border border-line bg-panel-2"
+        className="grid size-11 flex-none place-items-center rounded-lg border border-line bg-logo-tile"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { Card } from "@/components/console/card";
+import { useArrival } from "@/components/console/use-arrival";
 import { Cols } from "@/components/console/cols";
 import { DataTable } from "@/components/console/data-table";
 import { EmptyState } from "@/components/console/empty-state";
@@ -49,6 +50,7 @@ import {
  */
 export function ProjectsScreen() {
   const projects = useProjects();
+  const arrival = useArrival(projects.isPending);
   const tags = useTags();
   const canWrite = usePermission({ project: ["update"] });
   const canDelete = usePermission({ project: ["delete"] });
@@ -178,13 +180,13 @@ export function ProjectsScreen() {
                 ) : (
                   <>
                     <strong>{rows.length}</strong>{" "}
-                    {rows.length === 1 ? "Project" : "Projects"} here.
+                    {rows.length === 1 ? "Project" : "Projects"}
                   </>
                 )}
               </MetaStrip>
-              {/* Mounts once, when the skeleton gives way: the rows arrive as one
-                  block. A refetch keeps it mounted, so it never replays. */}
-              <Card.Body flush className="animate-rise">
+              {/* Rises once, and only when a skeleton was actually drawn: a
+                  repeat visit over cached rows does not move. */}
+              <Card.Body flush className={arrival}>
                 <DataTable
                   label="Projects"
                   rows={shown}

@@ -1,6 +1,5 @@
 import { Chip } from "@/components/console/chip";
 import { DataTable, type Column } from "@/components/console/data-table";
-import { Dot } from "@/components/console/dot";
 import { EmptyState } from "@/components/console/empty-state";
 import { StatusPill } from "@/components/console/status-pill";
 import type { CronRunMark, Deployment } from "@/lib/api/endpoints/deployments";
@@ -84,6 +83,15 @@ export function runStatusMark(
   return mark;
 }
 
+/**
+ * How long a Deployment took, where a run under a second says so: a refusal
+ * that ended in 50ms read "0s", as though it had not run at all.
+ */
+export function took(row: Pick<Deployment, "startedAt" | "finishedAt">) {
+  const value = timeTaken(row.startedAt, row.finishedAt);
+  return value === "0s" ? "<1s" : value;
+}
+
 export function deploymentColumns({
   owner,
   action,
@@ -97,8 +105,9 @@ export function deploymentColumns({
       compare: (a, b) => a.title.localeCompare(b.title),
       cell: (row) => (
         <>
+          {/* No status dot here: the Status column says it in a word, and a
+              dot beside the title made a screen reader hear it twice. */}
           <span className="flex items-center gap-1.75">
-            <Dot status={row.status} className="flex-none" />
             {/* `min-w-0`: a flex item will not shrink below its text without it,
                 so `truncate` alone never cut a long commit message short. */}
             <span className="min-w-0 truncate">{row.title}</span>
@@ -145,8 +154,8 @@ export function deploymentColumns({
     {
       id: "took",
       head: "Duration",
-      className: "font-mono",
-      cell: (row) => timeTaken(row.startedAt, row.finishedAt) ?? <Dash />,
+      tone: "num",
+      cell: (row) => took(row) ?? <Dash />,
     },
     {
       id: "when",

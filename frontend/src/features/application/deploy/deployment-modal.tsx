@@ -3,7 +3,8 @@ import { Modal } from "@/components/console/modal";
 import { Dash } from "@/components/console/dash";
 import { Button } from "@/components/ui/button";
 import type { Deployment } from "@/lib/api/endpoints/deployments";
-import { timeExact, timeTaken } from "@/lib/format/time";
+import { took } from "@/components/console/rows/deployment-row";
+import { timeExact } from "@/lib/format/time";
 
 import { DeploymentLog } from "./deployment-log";
 
@@ -23,13 +24,10 @@ export function DeploymentModal({
   deployment,
   open,
   onOpenChange,
-  /** What was deployed, for the one sentence that names it (F12 passes "stack"). */
-  noun = "Application",
 }: {
   deployment: Deployment | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  noun?: string;
 }) {
   if (!deployment) return null;
 
@@ -37,10 +35,7 @@ export function DeploymentModal({
     <Modal wide open={open} onOpenChange={onOpenChange}>
       <Modal.Header
         title={deployment.title}
-        description={
-          deployment.description ||
-          `One attempt to build this ${noun} and release it.`
-        }
+        description={deployment.description || undefined}
       />
       <Modal.Body>
         <KVList>
@@ -81,11 +76,7 @@ export function DeploymentModal({
           />
           <KVRow
             label="Took"
-            value={
-              timeTaken(deployment.startedAt, deployment.finishedAt) ?? (
-                <Dash word="Unknown" />
-              )
-            }
+            value={took(deployment) ?? <Dash word="Unknown" />}
           />
           <KVRow
             label="Log file"

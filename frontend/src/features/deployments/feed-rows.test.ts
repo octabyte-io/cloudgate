@@ -5,7 +5,7 @@ import type {
   DeploymentOwnerType,
 } from "@/lib/api/endpoints/deployments";
 
-import { ownedByOneOf, ownerCell, ownerNoun, projectsIn } from "./feed-rows";
+import { ownedByOneOf, ownerCell, projectsIn } from "./feed-rows";
 
 /**
  * The organization-wide feed carries rows the by-service feed could never
@@ -50,7 +50,9 @@ describe("ownerCell", () => {
     });
 
     expect(
-      ownerCell(row({ owner: { type: "compose", id: "cmp-1", name: "stack" } })),
+      ownerCell(
+        row({ owner: { type: "compose", id: "cmp-1", name: "stack" } }),
+      ),
     ).toEqual({
       label: "stack",
       href: "/compose/cmp-1/deployments",
@@ -88,7 +90,9 @@ describe("ownerCell", () => {
    */
   it("names the run and links where it ran, for the three kinds that are not builds", () => {
     expect(
-      ownerCell(row({ owner: { type: "schedule", id: "sch-1", name: "nightly" } })),
+      ownerCell(
+        row({ owner: { type: "schedule", id: "sch-1", name: "nightly" } }),
+      ),
     ).toEqual({
       label: "nightly",
       href: "/environments/env-1",
@@ -138,18 +142,6 @@ describe("ownerCell", () => {
       href: "/applications/app-1/deployments",
       path: undefined,
     });
-  });
-});
-
-describe("ownerNoun", () => {
-  it("names what the log dialog is looking at", () => {
-    expect(ownerNoun(row())).toBe("Application");
-    expect(
-      ownerNoun(row({ owner: { type: "compose", id: "c", name: "s" } })),
-    ).toBe("stack");
-    expect(
-      ownerNoun(row({ owner: { type: "backup", id: "b", name: "orders" } })),
-    ).toBe("service");
   });
 });
 

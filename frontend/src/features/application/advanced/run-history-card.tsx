@@ -115,16 +115,16 @@ export function RunHistoryCard({
       {entries.length === 0 ? (
         <Card.Body>
           <p className="text-body text-tx-2">
-            Nothing is scheduled yet, so there is no history. Add one above and its
-            runs show up here — including the ones the cron fires while nobody is
-            looking, which is the point.
+            Nothing is scheduled yet, so there is no history. Add one above and
+            its runs show up here — including the ones the cron fires while
+            nobody is looking, which is the point.
           </p>
         </Card.Body>
       ) : selectedId === null ? (
         <Card.Body>
           <p className="max-w-copy text-body text-tx-2">
-            Pick one to see its runs. Each run is recorded as a Deployment against
-            it, with its own output — so a{" "}
+            Pick one to see its runs. Each run is recorded as a Deployment
+            against it, with its own output — so a{" "}
             <strong className="font-medium text-tx">3am failure</strong> is
             readable in the morning.
           </p>
@@ -149,8 +149,8 @@ export function RunHistoryCard({
         <>
           {live ? (
             <MetaStrip>
-              A run is <strong>going right now</strong>. This table updates as it
-              finishes, and its output is readable while it goes.
+              A run is <strong>going right now</strong>. This table updates as
+              it finishes, and its output is readable while it goes.
             </MetaStrip>
           ) : null}
           <Card.Body flush>
@@ -176,7 +176,6 @@ export function RunHistoryCard({
 
       <DeploymentModal
         deployment={opened}
-        noun={noun}
         open={opened !== null}
         onOpenChange={(next) => {
           if (!next) setOpenedId(null);
