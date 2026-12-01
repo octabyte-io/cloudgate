@@ -196,83 +196,90 @@ export function DraftServiceModal({
           currentId={STEP_IDS[step]}
         />
 
-        {available.length === 0 ? (
-          // Not an error: most Organizations have no AI provider, and this is a
-          // statement about configuration rather than about a failed request.
-          // Two configurations, two different things to go and do — the one
-          // sentence used to cover both and only described one of them.
-          //
-          // The section is a link in all three: it was plain text naming
-          // "Organization settings", which is not what the strip is called.
-          <p className="text-body text-tx-2">
-            {switchedOff.length === 1 ? (
-              <>
-                {switchedOff[0].name} is turned off. Turn it back on under{" "}
-                {AI_SETTINGS}, then come back — nothing else on this screen
-                changes.
-              </>
-            ) : switchedOff.length > 1 ? (
-              <>
-                All {switchedOff.length}{" "}
-                of this Organization&rsquo;s AI providers are turned off. Turn one
-                back on under {AI_SETTINGS}, then come back — nothing else on this
-                screen changes.
-              </>
-            ) : (
-              <>
-                No AI provider is available. Add one under {AI_SETTINGS}, then
-                come back — nothing else on this screen changes.
-              </>
-            )}
-          </p>
-        ) : step === 0 ? (
-          <DescribeStep
-            available={available}
-            provider={provider}
-            onProvider={setAiId}
-            input={input}
-            onInput={setInput}
-          />
-        ) : step === 1 && suggestions ? (
-          <PickGrid label="Suggestions">
-            {suggestions.map((suggestion) => (
-              <PickCard
-                key={suggestion.id}
-                icon="box"
-                title={suggestion.name}
-                description={suggestion.shortDescription}
-                meta={serviceCount(suggestion.dockerCompose)}
-                onClick={() => setChosen(suggestion)}
-              />
-            ))}
-          </PickGrid>
-        ) : chosen ? (
-          <>
-            <ReviewStep chosen={chosen} />
-            <Field
-              name="serverId"
-              label="Server"
-              manual
-              optional={picker.optional}
-              hint={picker.hint(
-                "Which host the stack runs on.",
-                "Which of your Servers the stack runs on.",
+        {/* Keyed on the step: each step's body replaces the last in place and
+            fades in, while the Stepper above says where in the flow this is. */}
+        <div
+          key={available.length === 0 ? "none" : STEP_IDS[step]}
+          className="flex animate-fade flex-col gap-3.5"
+        >
+          {available.length === 0 ? (
+            // Not an error: most Organizations have no AI provider, and this is a
+            // statement about configuration rather than about a failed request.
+            // Two configurations, two different things to go and do — the one
+            // sentence used to cover both and only described one of them.
+            //
+            // The section is a link in all three: it was plain text naming
+            // "Organization settings", which is not what the strip is called.
+            <p className="text-body text-tx-2">
+              {switchedOff.length === 1 ? (
+                <>
+                  {switchedOff[0].name} is turned off. Turn it back on under{" "}
+                  {AI_SETTINGS}, then come back — nothing else on this screen
+                  changes.
+                </>
+              ) : switchedOff.length > 1 ? (
+                <>
+                  All {switchedOff.length}{" "}
+                  of this Organization&rsquo;s AI providers are turned off. Turn one
+                  back on under {AI_SETTINGS}, then come back — nothing else on this
+                  screen changes.
+                </>
+              ) : (
+                <>
+                  No AI provider is available. Add one under {AI_SETTINGS}, then
+                  come back — nothing else on this screen changes.
+                </>
               )}
-              error={servers.error ? errorMessage(servers.error) : undefined}
-            >
-              <Picker
-                options={picker.options(servers.data)}
-                pending={servers.isPending}
-                placeholder={picker.placeholder}
-                value={serverId}
-                onValueChange={setServerId}
-              />
-            </Field>
-            {picker.onSameMachine(serverId, servers.data) ? (
-              <SameMachineNote />
-            ) : null}
-          </>
-        ) : null}
+            </p>
+          ) : step === 0 ? (
+            <DescribeStep
+              available={available}
+              provider={provider}
+              onProvider={setAiId}
+              input={input}
+              onInput={setInput}
+            />
+          ) : step === 1 && suggestions ? (
+            <PickGrid label="Suggestions">
+              {suggestions.map((suggestion) => (
+                <PickCard
+                  key={suggestion.id}
+                  icon="box"
+                  title={suggestion.name}
+                  description={suggestion.shortDescription}
+                  meta={serviceCount(suggestion.dockerCompose)}
+                  onClick={() => setChosen(suggestion)}
+                />
+              ))}
+            </PickGrid>
+          ) : chosen ? (
+            <>
+              <ReviewStep chosen={chosen} />
+              <Field
+                name="serverId"
+                label="Server"
+                manual
+                optional={picker.optional}
+                hint={picker.hint(
+                  "Which host the stack runs on.",
+                  "Which of your Servers the stack runs on.",
+                )}
+                error={servers.error ? errorMessage(servers.error) : undefined}
+              >
+                <Picker
+                  options={picker.options(servers.data)}
+                  pending={servers.isPending}
+                  placeholder={picker.placeholder}
+                  value={serverId}
+                  onValueChange={setServerId}
+                />
+              </Field>
+              {picker.onSameMachine(serverId, servers.data) ? (
+                <SameMachineNote />
+              ) : null}
+            </>
+          ) : null}
+        </div>
 
         {refusal ? (
           <p className="rounded-md border border-bad-line bg-bad-tint px-3 py-2.5 text-meta wrap-anywhere text-tx">

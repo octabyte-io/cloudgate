@@ -478,6 +478,12 @@ Where the shared primitives already use it, so a screen inherits it rather than 
 | `EmptyState` · `Banner`'s body · a rail group's sub-list | `animate-fade`; `Banner` and the rail group turn one chevron 90° over 150ms |
 | `CopyButton` | the tick replaces the copy glyph with `animate-fade`; back to idle is instant |
 | `Switch` | track colour and thumb, 150ms |
+| `Stepper` | a step's mark changes colour over 200ms as it turns current or done |
+| A Stepper flow's step body | keyed on the step with `animate-fade`, so the next step replaces the last in place (both restores, two-factor, Draft with AI, Add a database) |
+| A card's **Edit** view | `animate-fade` as the form replaces the read-out (Source, Build, Compose source, Variables); back to the read-out is instant |
+| `details` | the opened body fades in (`animate-fade`, base layer); closing is instant |
+| `Meter` | a new reading moves the fill's end over 200ms `ease-in-out-strong`, clipped (`clip-path`) rather than resized, so `width` never animates; the first reading draws in place |
+| `ExpandedEditor` | the dialog's fade without its zoom: a full-viewport sheet scaled from 96% would show the page at its edges |
 | `PickCard` · `DataTable` rows · `FormError` | colours over 100ms (a card also takes `Button`'s 1px press); a refusal arrives with `animate-fade` |
 | `DataTable` `rowClassName` (and `DeploymentTable`'s) | the hook for **one** row's motion — `animate-rise` on a row a mutation added, `animate-fade` on a status change. Never every row |
 | `useArrival(pending)` (`console/use-arrival.ts`) | returns `animate-rise` only if this mount actually drew a skeleton, so a card over cached data does not move on a repeat visit. The way a feature section arrives |
