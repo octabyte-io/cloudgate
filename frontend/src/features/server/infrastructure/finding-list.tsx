@@ -100,7 +100,7 @@ export function FindingList({
                 key={finding.title}
                 className="flex gap-2.5 border-b border-line py-3 last:border-b-0"
               >
-                <span className="mt-1 flex-none">
+                <span className="flex h-lh flex-none items-center text-body">
                   <Dot
                     mark={{
                       tone: finding.tone,

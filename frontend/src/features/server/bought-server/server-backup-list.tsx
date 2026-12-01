@@ -4,6 +4,7 @@ import { Card } from "@/components/console/card";
 import { DataTable, type Column } from "@/components/console/data-table";
 import { MetaStrip } from "@/components/console/meta-strip";
 import { Skeleton } from "@/components/console/skeleton";
+import { useArrivedRows } from "@/components/console/use-arrived-rows";
 import { Button } from "@/components/ui/button";
 import type {
   BoughtServerView,
@@ -118,6 +119,11 @@ export function ServerBackupList({
   const canChange = usePermission({ server: ["create"] });
   const [restoring, setRestoring] = useState<ServerBackup | null>(null);
   const rowId = useId();
+  // The backup Back up now (or the day's own) adds rises in under the strip;
+  // the ones already listed when the tab drew stay still.
+  const fresh = useArrivedRows(
+    backups.data?.map((backup) => String(backup.id)),
+  );
   if (!view.backups) return null;
 
   if (backups.error) {
@@ -230,6 +236,9 @@ export function ServerBackupList({
             columns={columns}
             rows={rows}
             getRowId={(backup) => String(backup.id)}
+            rowClassName={(backup) =>
+              fresh.has(String(backup.id)) ? "animate-rise" : undefined
+            }
           />
         </Card.Body>
       ) : null}

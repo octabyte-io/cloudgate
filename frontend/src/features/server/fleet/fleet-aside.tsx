@@ -3,7 +3,7 @@ import { KVList, KVRow } from "@/components/console/kv-list";
 import { Skeleton } from "@/components/console/skeleton";
 import { StatGrid, StatTile } from "@/components/console/stat-tile";
 import type { Server } from "@/lib/api/endpoints/servers";
-import { reachCounts, reachSummary } from "@/lib/design/server-mark";
+import { SERVER_REACH, reachCounts } from "@/lib/design/server-mark";
 
 import {
   declaredMissingNote,
@@ -154,6 +154,25 @@ function DeclaredVersionRow({
   );
 }
 
+/**
+ * The line under the Reachable figure. The figure already says how many are
+ * reachable, so the line says out of how many, and what the rest are:
+ * "of 5 · 1 not reachable · 1 not checked". It used to repeat the figure
+ * ("3 reachable · …"), which wrapped to three lines in the tile.
+ */
+export function reachDetail(
+  reach: ReturnType<typeof reachCounts>,
+  total: number,
+): string {
+  if (total === 0) return "none yet";
+  const rest = (["unreachable", "unchecked"] as const)
+    .filter((key) => reach[key] > 0)
+    .map((key) => `${reach[key]} ${SERVER_REACH[key].label}`);
+  return rest.length === 0
+    ? "all of them"
+    : [`of ${total}`, ...rest].join(" · ");
+}
+
 export function FleetAside({
   servers,
   pending,
@@ -189,7 +208,7 @@ export function FleetAside({
             <StatTile
               label="Reachable"
               value={pending ? "—" : reach.reachable}
-              detail={pending ? "Unknown" : reachSummary(reach)}
+              detail={pending ? "Unknown" : reachDetail(reach, servers.length)}
             />
           </StatGrid>
         </Card.Body>
@@ -232,7 +251,7 @@ export function FleetAside({
              */}
           {pending || servers.length > 0
             ? "Each Server’s Infrastructure tab checks what is really there."
-            : "Nothing has been set up yet — once a Server is added, its Infrastructure tab is where a reading off a real machine appears."}
+            : "Nothing is set up yet; once a Server is added, its Infrastructure tab shows what is on it."}
         </Card.Footer>
       </Card>
     </>

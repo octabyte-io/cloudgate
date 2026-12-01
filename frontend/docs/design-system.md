@@ -481,6 +481,7 @@ Where the shared primitives already use it, so a screen inherits it rather than 
 | `DataTable` `rowClassName` (and `DeploymentTable`'s) | the hook for **one** row's motion — `animate-rise` on a row a mutation added, `animate-fade` on a status change. Never every row |
 | `useArrival(pending)` (`console/use-arrival.ts`) | returns `animate-rise` only if this mount actually drew a skeleton, so a card over cached data does not move on a repeat visit. The way a feature section arrives |
 | `useSwapFade(signal)` (`console/use-swap-fade.ts`) | replays `animate-fade` on one element when a read's *result* changes (filter, page, range answered), by toggling the class rather than remounting, so a `DataTable`'s sort survives |
+| `useArrivedRows(ids)` (`console/use-arrived-rows.ts`) | the ids a list gained after its first answer, for `rowClassName`'s `animate-rise` on just those rows. The rows there when the screen drew never move. Used by Server backups, Servers being bought |
 
 What does **not** move, on purpose: ⌘K, the palette's highlighted row and a menu's highlighted row (keyboard),
 a `Dot` or `StatusPill` (an Application `running` for a month is steady, not busy — the Dock's live log
