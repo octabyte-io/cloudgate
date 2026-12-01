@@ -47,7 +47,9 @@ export function Stepper({
             <>
               <span
                 className={cn(
-                  "grid size-pill flex-none place-items-center rounded-pill border text-chip font-semibold",
+                  // Colours over 200ms, as the Getting started marks: a step
+                  // turning done reads as a change, not a swap.
+                  "grid size-pill flex-none place-items-center rounded-pill border text-chip font-semibold transition-colors duration-200 ease-out-strong",
                   step.done
                     ? "border-transparent bg-ok text-primary-foreground"
                     : current

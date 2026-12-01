@@ -133,7 +133,9 @@ export function EnrolTwoFactorModal({
             </Field>
           </form>
         ) : (
-          <div className="grid gap-3.5">
+          // The second step replaces the password form in place: it fades in
+          // while the Stepper above moves on.
+          <div className="grid animate-fade gap-3.5">
             <div className="flex flex-wrap items-start gap-4">
               <QrCode
                 value={enrolment.totpURI}
