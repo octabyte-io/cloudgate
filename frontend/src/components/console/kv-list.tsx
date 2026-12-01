@@ -74,7 +74,10 @@ export function KVRow({
       >
         {value}
       </dd>
-      {action ? <div className="flex-none text-tx-3">{action}</div> : null}
+      {/* A `<dd>`, not a `<div>`: a `<dl>`'s row may hold only terms and
+          definitions, and a `<div>` here made every row with a control an
+          invalid list to a screen reader (axe's \`definition-list\`). */}
+      {action ? <dd className="flex-none text-tx-3">{action}</dd> : null}
     </div>
   );
 }

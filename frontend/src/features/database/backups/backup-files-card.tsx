@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { TEXT_LINK } from "@/components/console/text-link";
+import { cn } from "@/lib/utils";
 import { Card } from "@/components/console/card";
 import { DataTable } from "@/components/console/data-table";
 import { EmptyState } from "@/components/console/empty-state";
@@ -138,7 +140,7 @@ export function BackupFilesCard({
           <p className="text-body text-tx-2">
             <Link
               href="/settings/destinations"
-              className="font-medium text-brand-tx underline-offset-3 hover:underline focus-visible:underline"
+              className={cn("font-medium", TEXT_LINK)}
             >
               Connect a destination
             </Link>{" "}

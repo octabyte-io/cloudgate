@@ -127,6 +127,7 @@ export function DeploymentsTableCard({
                 empty={
                   <EmptyState
                     icon="rocket"
+                    headingLevel={2}
                     title={
                       total > 0
                         ? "Nothing matches those filters"

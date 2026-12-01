@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
+import { TEXT_LINK } from "@/components/console/text-link";
+import { cn } from "@/lib/utils";
 import { Field } from "@/components/console/field";
 import { PasswordInput } from "@/components/console/password-input";
 import { Button } from "@/components/ui/button";
@@ -268,7 +270,7 @@ function hostHint(
       public IP under{" "}
       <Link
         href={settingsHref("instance")}
-        className="font-medium text-brand-tx underline-offset-3 hover:underline focus-visible:underline"
+        className={cn("font-medium", TEXT_LINK)}
       >
         Settings, Instance
       </Link>

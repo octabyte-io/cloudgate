@@ -2,6 +2,7 @@ import { useState } from "react";
 import { FormProvider } from "react-hook-form";
 import { z } from "zod";
 
+import { TEXT_LINK } from "@/components/console/text-link";
 import { Card } from "@/components/console/card";
 import { Field, FormError } from "@/components/console/field";
 import { Skeleton } from "@/components/console/skeleton";
@@ -217,7 +218,7 @@ function DnsChallengeForm({
                   href={TRAEFIK_PROVIDERS}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="text-brand-tx underline-offset-3 hover:underline focus-visible:underline"
+                  className={TEXT_LINK}
                 >
                   Traefik&rsquo;s provider list
                 </a>{" "}

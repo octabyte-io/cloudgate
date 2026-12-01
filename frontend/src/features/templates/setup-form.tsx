@@ -10,6 +10,7 @@ import {
   CardFooter,
   CardHeader,
 } from "@/components/console/card";
+import { TEXT_LINK } from "@/components/console/text-link";
 import { Field, FormError } from "@/components/console/field";
 import { LinkButton } from "@/components/console/link-button";
 import { SubmitButton } from "@/components/console/submit-button";
@@ -167,7 +168,7 @@ export function SetupFormView({
                           sets this template up on it (ADR-0073). */}
                       <Link
                         href={`${GET_STARTED_PATH}?template=${encodeURIComponent(setup.templateId)}`}
-                        className="font-medium text-brand-tx underline-offset-3 hover:underline focus-visible:underline"
+                        className={cn("font-medium", TEXT_LINK)}
                       >
                         Get a server for this app
                       </Link>

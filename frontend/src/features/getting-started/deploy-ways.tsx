@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { TEXT_LINK } from "@/components/console/text-link";
 import { CodeWell } from "@/components/console/code-well";
 import { CopyButton } from "@/components/console/copy-button";
 import { LinkButton } from "@/components/console/link-button";
@@ -145,7 +146,7 @@ function AgentWay({ prompt }: { prompt: string }) {
         Running apps already?{" "}
         <Link
           href="/settings/agents"
-          className="text-brand-tx underline-offset-2 hover:underline"
+          className={TEXT_LINK}
         >
           Connect an Agent
         </Link>{" "}

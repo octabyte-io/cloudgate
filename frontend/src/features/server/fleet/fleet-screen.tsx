@@ -210,6 +210,7 @@ export function FleetScreen() {
                     rows.length === 0 ? (
                       <EmptyState
                         icon="hdd"
+                        headingLevel={2}
                         title="No Servers yet"
                         action={
                           <Button

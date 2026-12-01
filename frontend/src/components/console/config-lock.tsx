@@ -6,6 +6,8 @@ import type {
   VariableList,
 } from "@/lib/api/endpoints/project-config";
 
+import { TEXT_LINK } from "@/components/console/text-link";
+import { cn } from "@/lib/utils";
 import { useEnvironmentConfigCopy } from "@/lib/api/use-config-copy";
 
 /**
@@ -148,7 +150,7 @@ export function ConfigLockNote({
           href={lock.fileUrl}
           target="_blank"
           rel="noreferrer"
-          className="font-medium text-brand-tx underline-offset-3 hover:underline focus-visible:underline"
+          className={cn("font-medium", TEXT_LINK)}
         >
           Open the file
         </a>
