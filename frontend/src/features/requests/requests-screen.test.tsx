@@ -17,6 +17,7 @@ const hooks = vi.hoisted(() => ({
   useRequestTargets: vi.fn(),
   useRequestsRead: vi.fn(),
   useRequestLogging: vi.fn(),
+  useTraefikPresence: vi.fn(),
 }));
 const address = vi.hoisted(() => ({ search: "" }));
 const replace = vi.hoisted(() => vi.fn());
@@ -148,6 +149,7 @@ beforeEach(() => {
     isFetching: false,
   });
   hooks.useRequestLogging.mockReturnValue({ data: undefined });
+  hooks.useTraefikPresence.mockReturnValue({ data: undefined, error: null });
 });
 
 afterEach(() => {

@@ -4,6 +4,16 @@ import { Button } from "@/components/ui/button";
 import type { RequestsRead } from "@/lib/api/endpoints/monitoring";
 import { REQUEST_LOGGING_ANCHOR } from "@/lib/shell/tabs/server";
 
+import { PLATFORM_HOST } from "./requests-target";
+
+/**
+ * The platform host's Request logging card, as the view showing this message
+ * has it: above, with its switch; above, without one (it found no Traefik, or
+ * could not look, and says why); or not on this view at all, as on a
+ * Service's Requests tab, where it is on the Requests page instead.
+ */
+export type PlatformLoggingCard = "switch" | "no-switch" | "none";
+
 /**
  * What the Requests page says instead of "0 requests" when a read has nothing
  * to show: one centred message that names the Server — an icon, a
@@ -17,26 +27,43 @@ import { REQUEST_LOGGING_ANCHOR } from "@/lib/shell/tabs/server";
 export function UnreadMessage({
   read,
   organizationName,
+  platformCard = "none",
   onRetry,
   onLastFifteenMinutes,
 }: {
   read: RequestsRead;
   /** The Server's Organization, for "ask an owner or admin of …". */
   organizationName: string;
+  /**
+   * Where the platform host's Request logging card is, so the message never
+   * points at a switch that is not on the page.
+   */
+  platformCard?: PlatformLoggingCard;
   onRetry: () => void;
   onLastFifteenMinutes: () => void;
 }) {
   const name = read.target.name;
   const serverId = read.target.serverId;
-  const settings =
-    serverId !== null && read.canSwitchLogging ? (
-      <LinkButton
-        variant="pri"
-        href={`/servers/${serverId}/settings#${REQUEST_LOGGING_ANCHOR}`}
-      >
-        Open {name} settings
-      </LinkButton>
-    ) : null;
+  const settings = !read.canSwitchLogging ? null : serverId !== null ? (
+    <LinkButton
+      variant="pri"
+      href={`/servers/${serverId}/settings#${REQUEST_LOGGING_ANCHOR}`}
+    >
+      Open {name} settings
+    </LinkButton>
+  ) : platformCard === "none" ? (
+    <LinkButton variant="pri" href={`/requests?server=${PLATFORM_HOST}`}>
+      Open Requests
+    </LinkButton>
+  ) : null;
+  /** Where the switch is, for whoever may flip it. */
+  const where =
+    serverId !== null
+      ? "the Request logging card in its settings"
+      : platformCard === "switch"
+        ? "the Request logging card above"
+        : "the Request logging card on the Requests page";
+  const unswitchable = serverId === null && platformCard === "no-switch";
 
   switch (read.state) {
     case "unreachable":
@@ -66,12 +93,12 @@ export function UnreadMessage({
           title={`Request logging is off on ${name}`}
           action={settings}
         >
-          {serverId === null
-            ? read.canSwitchLogging
-              ? "Turn it on with the Request logging card above, and Traefik starts recording the requests your Services receive."
-              : "Only an owner or admin of the Instance organization can turn it on."
-            : read.canSwitchLogging
-              ? "Turn it on from the Request logging card in its settings, and Traefik starts recording the requests your Services receive."
+          {read.canSwitchLogging
+            ? unswitchable
+              ? "It can't be turned on from here. The card above says why."
+              : `Turn it on from ${where}, and Traefik starts recording the requests your Services receive.`
+            : serverId === null
+              ? "Only an owner or admin of the Instance organization can turn it on."
               : `Only an owner or admin of ${organizationName} can turn it on.`}
         </EmptyState>
       );
@@ -83,7 +110,9 @@ export function UnreadMessage({
           action={settings}
         >
           {read.canSwitchLogging
-            ? "Request logging is on, but Traefik has not restarted with it yet, so nothing is being recorded. Switch it from the Request logging card to restart Traefik."
+            ? unswitchable
+              ? "Request logging is on, but Traefik has not restarted with it yet, so nothing is being recorded. The card above says why it can't be restarted from here."
+              : `Request logging is on, but Traefik has not restarted with it yet, so nothing is being recorded. Switch it from ${where} to restart Traefik.`
             : serverId === null
               ? "Request logging is on, but Traefik has not restarted with it yet, so nothing is being recorded. Ask an owner or admin of the Instance organization to finish the change."
               : `Request logging is on, but Traefik has not restarted with it yet, so nothing is being recorded. Ask an owner or admin of ${organizationName} to finish the change.`}

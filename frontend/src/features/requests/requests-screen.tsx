@@ -20,8 +20,9 @@ import {
   useRequestLogging,
   useRequestTargets,
   useRequestsRead,
+  useTraefikPresence,
 } from "../monitoring/use-monitoring";
-import { LoggingCard } from "./logging-card";
+import { LoggingCard, traefikFound } from "./logging-card";
 import { RequestsBody } from "./requests-body";
 import { PAGE_SIZE } from "./requests-log-card";
 import {
@@ -30,7 +31,7 @@ import {
   chooseTarget,
   useLastViewedTarget,
 } from "./requests-target";
-import { NoServersMessage } from "./requests-unread";
+import { NoServersMessage, type PlatformLoggingCard } from "./requests-unread";
 import { useRequestsAddress } from "./use-requests-address";
 
 /**
@@ -101,6 +102,17 @@ export function RequestsScreen() {
   const organizationName =
     organizations.data?.find((each) => each.id === organizationId)?.name ??
     "this Organization";
+  const loggingCard =
+    target === PLATFORM_HOST && read.data?.canSwitchLogging === true;
+  // The card above offers the switch only on a host whose Traefik it found,
+  // so the message under it names that card only then.
+  const presence = useTraefikPresence(loggingCard);
+  const found = traefikFound(presence);
+  const platformCard: PlatformLoggingCard = !loggingCard
+    ? "none"
+    : found === "present" || found === "pending"
+      ? "switch"
+      : "no-switch";
   // `POST /servers` is `server: ['create']`: owners and admins.
   const canAddServer = usePermission({ server: ["create"] }).allowed;
 
@@ -141,10 +153,7 @@ export function RequestsScreen() {
           />
         ) : (
           <>
-            {target === PLATFORM_HOST &&
-            read.data?.canSwitchLogging === true ? (
-              <PlatformHostLogging />
-            ) : null}
+            {loggingCard ? <PlatformHostLogging /> : null}
 
             {/* The picker, in the header, stays live while the body's
                 filters are greyed for a read with nothing to show. */}
@@ -165,6 +174,7 @@ export function RequestsScreen() {
               }}
               serviceColumn
               organizationName={organizationName}
+              platformCard={platformCard}
             />
           </>
         )}
