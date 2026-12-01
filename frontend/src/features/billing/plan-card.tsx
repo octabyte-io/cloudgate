@@ -21,6 +21,7 @@ import {
 import { useKeepTrial, usePortal } from "@/lib/api/use-billing";
 import { OCTABYTE_CONTACT } from "@/lib/contact";
 
+import { StripeStatus } from "./stripe-status";
 import { CancelTrialConfirm } from "./trial-confirms";
 
 /**
@@ -144,10 +145,12 @@ export function PlanCard({ subscription }: { subscription: BillingState }) {
             label="Status"
             value={
               subscription.status ? (
-                // Stripe's own word, unmapped on purpose: the column is `text`
-                // because Stripe adds statuses, and translating an unknown one
-                // into a friendly word would mean inventing its meaning.
-                <span className="font-mono">{subscription.status}</span>
+                // Stripe's own word, never translated: the column is `text`
+                // because Stripe adds statuses, and a friendly word would
+                // invent its meaning. A status Stripe documents gets a tone so
+                // a failing payment reads at a glance; an unknown one stays
+                // plain mono.
+                <StripeStatus status={subscription.status} />
               ) : (
                 <Dash word="No subscription" />
               )

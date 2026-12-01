@@ -4,10 +4,7 @@ import { Card } from "@/components/console/card";
 import { Chip } from "@/components/console/chip";
 import { Picker } from "@/components/console/picker";
 import { Segmented } from "@/components/console/segmented";
-import {
-  STATIC_ROLES,
-  type RolePermissions,
-} from "@/lib/api/endpoints/roles";
+import { STATIC_ROLES, type RolePermissions } from "@/lib/api/endpoints/roles";
 import { useRoleVocabulary } from "@/lib/api/use-role-vocabulary";
 import { useArrival } from "@/components/console/use-arrival";
 
@@ -73,7 +70,7 @@ export function RolesCard() {
     <Card className={arrival}>
       <Card.Header
         title="What each role can do"
-        sub="Straight from the permission table the guards check."
+        sub="Read from the same permission table every request is checked against."
         headingLevel={2}
         actions={
           custom.length > 0 ? (
@@ -109,8 +106,8 @@ export function RolesCard() {
             </>
           ) : (
             <>
-              A custom role. Its grants are stored against this Organization, and
-              editing them needs an enterprise license.
+              A custom role. Its grants are stored against this Organization,
+              and editing them needs an enterprise license.
             </>
           )}
         </p>
@@ -123,9 +120,9 @@ export function RolesCard() {
         />
       </Card.Body>
       <Card.Footer>
-        The owner role cannot be given away or taken: no route transfers it, and{" "}
-        <code className="font-mono">PATCH /organizations/members/:id</code>{" "}
-        refuses it in both directions.
+        {/* No route transfers it, and `PATCH /organizations/members/:id`
+            refuses it in both directions. */}
+        The owner role cannot be given to someone else or taken away.
       </Card.Footer>
     </Card>
   );

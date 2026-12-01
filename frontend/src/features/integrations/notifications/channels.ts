@@ -382,7 +382,7 @@ export const CHANNELS: ChannelDescriptor[] = [
     }),
     summary: (connection) =>
       connection?.channel
-        ? `#${connection.channel}`
+        ? `#${connection.channel.replace(/^#+/, "")}`
         : "Wherever the webhook points",
   },
 
@@ -411,7 +411,9 @@ export const CHANNELS: ChannelDescriptor[] = [
       decoration: Boolean(values.decoration),
     }),
     summary: (connection) =>
-      connection?.decoration === false ? "Plain messages" : "Decorated messages",
+      connection?.decoration === false
+        ? "Plain messages"
+        : "Decorated messages",
   },
 
   {
@@ -458,7 +460,7 @@ export const CHANNELS: ChannelDescriptor[] = [
     }),
     summary: (connection) =>
       connection?.channel
-        ? `#${connection.channel}`
+        ? `#${connection.channel.replace(/^#+/, "")}`
         : "Wherever the webhook points",
   },
 
@@ -480,7 +482,9 @@ export const CHANNELS: ChannelDescriptor[] = [
     label: "Lark",
     icon: "hash",
     blurb: "A Lark (Feishu) group bot webhook.",
-    fields: [webhookField("https://open.larksuite.com/open-apis/bot/v2/hook/…")],
+    fields: [
+      webhookField("https://open.larksuite.com/open-apis/bot/v2/hook/…"),
+    ],
     ...webhookOnly,
     summary: () => "",
   },
@@ -751,7 +755,9 @@ export const CHANNELS: ChannelDescriptor[] = [
       priority: count(values.priority),
     }),
     summary: (connection) =>
-      connection?.topic ? `${hostOf(connection.serverUrl)}/${connection.topic}` : "",
+      connection?.topic
+        ? `${hostOf(connection.serverUrl)}/${connection.topic}`
+        : "",
   },
 
   {
@@ -823,7 +829,8 @@ export const CHANNELS: ChannelDescriptor[] = [
         ctx.addIssue({
           code: "custom",
           path: ["retry"],
-          message: "Emergency priority keeps retrying, so it needs an interval.",
+          message:
+            "Emergency priority keeps retrying, so it needs an interval.",
         });
       }
       if (count(values.expire) === undefined) {
@@ -869,18 +876,28 @@ export const CHANNELS: ChannelDescriptor[] = [
         label: "Endpoint",
         kind: "password",
         placeholder: "https://hooks.example.com/cloudgate",
-        hint:
-          "Cloudgate POSTs the event here as JSON. " + SECRET_HINT,
+        hint: "Cloudgate POSTs the event here as JSON. " + SECRET_HINT,
       },
       {
         name: "headers",
         label: "Headers",
         kind: "rows",
         addLabel: "Add a header",
-        emptyLabel: "No extra headers. Add one to carry an API key or a signature.",
+        emptyLabel:
+          "No extra headers. Add one to carry an API key or a signature.",
         columns: [
-          { name: "key", label: "Name", kind: "text", placeholder: example("Authorization") },
-          { name: "value", label: "Value", kind: "text", placeholder: "Bearer …" },
+          {
+            name: "key",
+            label: "Name",
+            kind: "text",
+            placeholder: example("Authorization"),
+          },
+          {
+            name: "value",
+            label: "Value",
+            kind: "text",
+            placeholder: "Bearer …",
+          },
         ],
         hint: "Sent with every request. Values are encrypted at rest and never sent back, so the boxes open empty — leave the table as it is to keep the headers already saved. Change anything in it and it replaces the whole set, so retype every value you mean to keep.",
       },

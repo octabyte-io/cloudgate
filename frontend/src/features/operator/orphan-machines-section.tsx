@@ -44,23 +44,27 @@ export function OrphanMachinesSection() {
     <Card className={arrival}>
       <Card.Header
         title={TITLE}
-        sub="Machines with Cloudgate labels and no live Bought Server behind them, as the hourly check last found them. Each is emailed to the Operators once. They go on being billed until deleted."
+        // Found by the hourly check; each is emailed to the Operators once.
+        sub="Machines with Cloudgate labels and no live Bought Server behind them. They are billed until deleted."
         headingLevel={2}
       />
       <Card.Body flush>
-        <DataTable
-          label={TITLE}
-          rows={list.data}
-          columns={[...COLUMNS, actionsColumn(setDeleting)]}
-          getRowId={(row) => String(row.providerServerId)}
-          rowName={(row) => row.name}
-          empty={
-            <EmptyState icon="server" title="No machines nothing owns">
-              Every machine with Cloudgate labels has a live Bought Server
-              behind it.
-            </EmptyState>
-          }
-        />
+        {list.data.length === 0 ? (
+          // Not an empty table: a header row over nothing reads as a list
+          // that failed to load.
+          <EmptyState icon="server" title="No machines nothing owns">
+            Every machine with Cloudgate labels has a live Bought Server behind
+            it.
+          </EmptyState>
+        ) : (
+          <DataTable
+            label={TITLE}
+            rows={list.data}
+            columns={[...COLUMNS, actionsColumn(setDeleting)]}
+            getRowId={(row) => String(row.providerServerId)}
+            rowName={(row) => row.name}
+          />
+        )}
       </Card.Body>
       {deleting ? (
         <DeleteOrphanMachineModal

@@ -6,6 +6,7 @@ import { Card } from "@/components/console/card";
 import { Chip } from "@/components/console/chip";
 import { DataTable } from "@/components/console/data-table";
 import { EmptyState } from "@/components/console/empty-state";
+import { Menu } from "@/components/console/menu";
 import { RowSub, RowTime } from "@/components/console/rows/cells";
 import { StatusPill } from "@/components/console/status-pill";
 import { Button } from "@/components/ui/button";
@@ -211,55 +212,60 @@ export function MembersCard() {
             {
               id: "actions",
               head: <span className="sr-only">Actions</span>,
-              className: "w-72 text-right",
+              className: "w-11",
               cell: (row) => {
-                const isSelf = row.userId === myUserId;
-                const isOwner = row.role === "owner";
-                if (isOwner) {
-                  return (
-                    <span className="text-meta text-tx-3">
-                      The owner cannot be changed
-                    </span>
-                  );
+                // The owner and you get no menu: the role chip and the "You"
+                // chip already say why, and nothing on the row could be done.
+                if (row.role === "owner" || row.userId === myUserId) {
+                  return null;
                 }
-                if (isSelf) {
-                  return (
-                    <span className="text-meta text-tx-3">
-                      You cannot change your own role
-                    </span>
-                  );
-                }
+                // One row menu rather than three buttons: at phone width the
+                // stacked row put the buttons beside the name and squeezed it
+                // to a few letters a line. The Environments and Projects lists
+                // use the same trigger. `disabled` on an item is aria-disabled,
+                // so it keeps its place and its `title`; the guarded onClick is
+                // what a forced press meets.
                 return (
-                  <span className="flex flex-wrap justify-end gap-1.5">
-                    <Button
-                      type="button"
-                      size="xs"
-                      disabled={!canChange.allowed}
-                      title={canChange.allowed ? undefined : CHANGE_REFUSAL}
-                      onClick={() => canChange.allowed && setChanging(row)}
-                    >
-                      Change role
-                    </Button>
-                    <Button
-                      type="button"
-                      size="xs"
-                      disabled={!canChange.allowed}
-                      title={canChange.allowed ? undefined : ACCESS_REFUSAL}
-                      onClick={() => canChange.allowed && setGranting(row)}
-                    >
-                      Manage access
-                    </Button>
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="dngr"
+                  <Menu
+                    align="end"
+                    trigger={
+                      <Button
+                        size="icon-xs"
+                        aria-label={`Actions for ${personName(row.user)}`}
+                      >
+                        <Icon name="sliders" size={15} />
+                      </Button>
+                    }
+                  >
+                    <Menu.Group label={personName(row.user)}>
+                      <Menu.Item
+                        icon="users"
+                        disabled={!canChange.allowed}
+                        title={canChange.allowed ? undefined : CHANGE_REFUSAL}
+                        onClick={() => canChange.allowed && setChanging(row)}
+                      >
+                        Change role
+                      </Menu.Item>
+                      <Menu.Item
+                        icon="shield"
+                        disabled={!canChange.allowed}
+                        title={canChange.allowed ? undefined : ACCESS_REFUSAL}
+                        onClick={() => canChange.allowed && setGranting(row)}
+                      >
+                        Manage access
+                      </Menu.Item>
+                    </Menu.Group>
+                    <Menu.Separator />
+                    <Menu.Item
+                      icon="trash"
+                      destructive
                       disabled={!canRemove.allowed}
                       title={canRemove.allowed ? undefined : REMOVE_REFUSAL}
                       onClick={() => canRemove.allowed && setRemoving(row)}
                     >
                       Remove
-                    </Button>
-                  </span>
+                    </Menu.Item>
+                  </Menu>
                 );
               },
             },

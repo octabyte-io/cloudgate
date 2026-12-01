@@ -171,7 +171,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     slug: "operator",
     label: "Operator",
     icon: "building",
-    lede: "Every Organization on this instance — its owner, members, plan and what it uses against its counts. Nothing from inside its Projects.",
+    lede: "Every Organization on this instance: its owner, plan and what it uses, never what is inside its Projects.",
     operatorOnly: true,
   },
   // F18 — the licensed surfaces.

@@ -5,6 +5,7 @@ import { Card } from "@/components/console/card";
 import { Chip } from "@/components/console/chip";
 import { DataTable, type Column } from "@/components/console/data-table";
 import { EmptyState } from "@/components/console/empty-state";
+import { RowSub } from "@/components/console/rows/cells";
 import { Field, FormError } from "@/components/console/field";
 import { Modal } from "@/components/console/modal";
 import { SubmitButton } from "@/components/console/submit-button";
@@ -63,7 +64,8 @@ export function AbuseReportsCard() {
     <Card className={arrival}>
       <Card.Header
         title="Abuse reports"
-        sub="Open until closed. Each was emailed to the Organization's owners and admins with 24 hours to answer; past it, decide whether to suspend."
+        // Each was emailed to the Organization's owners and admins.
+        sub="Open until closed. Each Organization has 24 hours to answer; past that, decide whether to suspend."
         headingLevel={2}
       />
       <Card.Body flush>
@@ -111,7 +113,14 @@ function columnsFor(
       id: "organization",
       head: "Organization",
       tone: "key",
-      cell: (row) => row.organization.name,
+      cell: (row) => (
+        <span className="block min-w-0">
+          {row.organization.name}
+          <RowSub>
+            {row.forwardedBy ? `Forwarded by ${row.forwardedBy}` : "Forwarded"}
+          </RowSub>
+        </span>
+      ),
     },
     {
       id: "deadline",
@@ -120,16 +129,16 @@ function columnsFor(
       compare: (a, b) => a.deadlineAt.localeCompare(b.deadlineAt),
     },
     {
+      // The report is what the Operator reads to decide, so it wraps to two
+      // lines rather than ending in an ellipsis after a few words.
       id: "report",
       head: "Report",
-      truncate: true,
-      cell: (row) => <span title={row.report}>{row.report}</span>,
-    },
-    {
-      id: "forwarded-by",
-      head: "Forwarded by",
-      truncate: true,
-      cell: (row) => row.forwardedBy ?? "—",
+      tone: "wrap",
+      cell: (row) => (
+        <span title={row.report} className="line-clamp-2">
+          {row.report}
+        </span>
+      ),
     },
     {
       id: "actions",

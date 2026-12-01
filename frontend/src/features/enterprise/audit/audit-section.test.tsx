@@ -282,7 +282,11 @@ describe("AuditSection — filters read from the address", () => {
   });
 
   it("starts a newly addressed question on its first page", () => {
-    state.page = { logs: [personRow], total: 60, deletedOrganizationEntries: 0 };
+    state.page = {
+      logs: [personRow],
+      total: 60,
+      deletedOrganizationEntries: 0,
+    };
     render(<AuditSection />);
     fireEvent.click(screen.getByRole("button", { name: /next/i }));
     expect(state.asked.at(-1)?.offset).toBe(25);
@@ -313,7 +317,10 @@ describe("AuditSection — who acted", () => {
 
   it("never renders an Agent's synthetic address, in the table or its details", () => {
     state.page = {
-      logs: [agentRow, entry({ ...agentRow, auditLogId: "nameless", userName: null })],
+      logs: [
+        agentRow,
+        entry({ ...agentRow, auditLogId: "nameless", userName: null }),
+      ],
       total: 2,
       deletedOrganizationEntries: 0,
     };
@@ -331,7 +338,11 @@ describe("AuditSection — who acted", () => {
   });
 
   it("names the platform as Cloudgate with a Platform marker, in the table and its details", () => {
-    state.page = { logs: [platformRow], total: 1, deletedOrganizationEntries: 0 };
+    state.page = {
+      logs: [platformRow],
+      total: 1,
+      deletedOrganizationEntries: 0,
+    };
     render(<AuditSection />);
 
     const row = rowOf("Cloudgate");
@@ -380,16 +391,20 @@ describe("AuditSection — the filters at phone width", () => {
     expect(button.className).toMatch(/\bhd:hidden\b/);
     expect(button.getAttribute("aria-expanded")).toBe("false");
 
-    const folded = document.getElementById(button.getAttribute("aria-controls")!)!;
-    // `display: contents` at hd and up, so the wide row is exactly as it was.
-    expect(folded.className).toMatch(/(^|\s)contents\b/);
+    const folded = document.getElementById(
+      button.getAttribute("aria-controls")!,
+    )!;
+    // A grid of its own at hd and up, under the two "contains" boxes.
+    expect(folded.className).toMatch(/(^|\s)grid\b/);
     expect(folded.className).toMatch(/\bmax-hd:hidden\b/);
     expect(folded.hasAttribute("data-open")).toBe(false);
     for (const label of ["Actor", "Action", "Kind", "Outcome", "From", "To"]) {
       expect(folded.contains(screen.getByLabelText(label))).toBe(true);
     }
     // The "contains" boxes stay out: they are what someone reaches for first.
-    expect(folded.contains(screen.getByLabelText("Filter by who did it"))).toBe(false);
+    expect(folded.contains(screen.getByLabelText("Filter by who did it"))).toBe(
+      false,
+    );
 
     fireEvent.click(button);
     expect(button.getAttribute("aria-expanded")).toBe("true");
