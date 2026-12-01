@@ -113,7 +113,9 @@ export function ComposeSourceCard({
           </p>
         )}
         {editing ? (
-          <>
+          // As the Application's Source card: the picker fades in where the
+          // read-out was, and picking another source fades its form in.
+          <div className="flex animate-fade flex-col gap-3.5">
             <PickGrid label="Where the compose file comes from">
               {COMPOSE_SOURCES.map((type) => (
                 <PickCard
@@ -127,7 +129,7 @@ export function ComposeSourceCard({
               ))}
             </PickGrid>
 
-            <div className="border-t border-line pt-3.5">
+            <div key={choice} className="animate-fade border-t border-line pt-3.5">
               {isGitProviderKind(choice) ? (
                 <GitSourceForm
                   row={compose}
@@ -150,7 +152,7 @@ export function ComposeSourceCard({
                 />
               )}
             </div>
-          </>
+          </div>
         ) : !set ? (
           <p className="text-body text-tx-2">
             No source yet. Choose where the compose file comes from with Change

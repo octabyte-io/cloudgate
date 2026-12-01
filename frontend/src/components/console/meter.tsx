@@ -85,13 +85,18 @@ export function Meter({
         <span className="num font-medium text-tx">{value}</span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-pill bg-raise-2">
+        {/* The fill is always the track's full width and is clipped to the
+            reading, so a new reading moves its end over 200ms without
+            animating `width` (a layout property) and the rounded cap stays
+            round at every length. Only a change moves: the first reading
+            is drawn where it is. */}
         <div
           aria-hidden="true"
           className={cn(
-            "h-full rounded-pill transition-[width] duration-300 ease-out",
+            "h-full rounded-pill transition-[clip-path] duration-200 ease-in-out-strong",
             FILL[tone],
           )}
-          style={{ width: `${filled}%` }}
+          style={{ clipPath: `inset(0 ${100 - filled}% 0 0 round 999px)` }}
         />
       </div>
       {word ? (

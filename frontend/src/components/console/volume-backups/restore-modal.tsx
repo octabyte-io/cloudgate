@@ -157,43 +157,48 @@ export function RestoreModal({
           currentId={step}
         />
 
-        {step === "choose" ? (
-          <ChooseTarballStep
-            destinations={destinations}
-            destinationsPending={destinationsPending}
-            destinationId={destinationId}
-            onDestinationChange={flow.chooseDestination}
-            objects={objects.data}
-            objectsPending={objects.isPending && destinationId !== ""}
-            objectsError={objects.error}
-            objectsFetching={objects.isFetching}
-            onRefreshObjects={() => void objects.refetch()}
-            prefix={prefix}
-            onPrefixChange={flow.setPrefix}
-            bucket={destination?.bucket}
-            backupFileName={backupFileName}
-            onChooseTarball={(object) => flow.setBackupFileName(object.key)}
-          />
-        ) : null}
+        {/* Keyed on the step, as the database restore is: each step's body
+            replaces the last in place and fades in, while the Stepper above
+            says where in the flow this is. */}
+        <div key={step} className="flex animate-fade flex-col gap-3.5">
+          {step === "choose" ? (
+            <ChooseTarballStep
+              destinations={destinations}
+              destinationsPending={destinationsPending}
+              destinationId={destinationId}
+              onDestinationChange={flow.chooseDestination}
+              objects={objects.data}
+              objectsPending={objects.isPending && destinationId !== ""}
+              objectsError={objects.error}
+              objectsFetching={objects.isFetching}
+              onRefreshObjects={() => void objects.refetch()}
+              prefix={prefix}
+              onPrefixChange={flow.setPrefix}
+              bucket={destination?.bucket}
+              backupFileName={backupFileName}
+              onChooseTarball={(object) => flow.setBackupFileName(object.key)}
+            />
+          ) : null}
 
-        {step === "target" ? (
-          <ConfirmVolumeStep
-            volumeName={volumeName}
-            onVolumeNameChange={flow.setVolumeName}
-            serviceName={serviceName}
-            tarball={tarball}
-          />
-        ) : null}
+          {step === "target" ? (
+            <ConfirmVolumeStep
+              volumeName={volumeName}
+              onVolumeNameChange={flow.setVolumeName}
+              serviceName={serviceName}
+              tarball={tarball}
+            />
+          ) : null}
 
-        {step === "confirm" ? (
-          <ReplaceContentsStep
-            volumeName={volumeName}
-            serviceName={serviceName}
-            tarball={tarball}
-            typed={typed}
-            onTypedChange={flow.setTyped}
-          />
-        ) : null}
+          {step === "confirm" ? (
+            <ReplaceContentsStep
+              volumeName={volumeName}
+              serviceName={serviceName}
+              tarball={tarball}
+              typed={typed}
+              onTypedChange={flow.setTyped}
+            />
+          ) : null}
+        </div>
 
         <RestoreRefusal message={refusal} />
       </Modal.Body>

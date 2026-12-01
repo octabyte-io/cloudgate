@@ -112,7 +112,10 @@ export function ExpandedEditor({
       <DialogContent
         showCloseButton={false}
         onKeyDown={containTab}
-        className="inset-0 top-0 left-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none bg-ground p-0 text-tx ring-0 sm:max-w-none"
+        // A sheet the size of the viewport fades rather than taking the
+        // dialog's zoom: scaled from 96% it would show the page behind at its
+        // edges, a box arriving rather than the editor filling the screen.
+        className="inset-0 top-0 left-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none bg-ground p-0 text-tx ring-0 data-open:zoom-in-100! data-closed:zoom-out-100! sm:max-w-none"
       >
         <div className="flex flex-wrap items-center gap-2.5 border-b border-line bg-panel px-3 py-2.5 sm:px-4">
           <Button

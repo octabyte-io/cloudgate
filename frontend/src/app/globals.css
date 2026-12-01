@@ -697,6 +697,14 @@
     border-radius: var(--radius-md);
   }
 
+  /* A disclosure's body fades in as it opens, the way a Banner's body and a
+     rail group's sub-list do, so the rows it reveals arrive rather than
+     appear. Closing is instant: it is the person putting it away. The rule
+     keys on `[open]`, so each opening replays it. */
+  details[open] > :not(summary) {
+    @apply animate-fade;
+  }
+
   /* Anything you can press shows the hand. Tailwind 4's preflight dropped
      `cursor: pointer` from buttons, so a `<button>` styled as a link ("Use my
      own machine") showed the arrow beside an `<a>` that showed the hand. One

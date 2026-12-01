@@ -142,7 +142,9 @@ export function VariablesCard({
       />
 
       {editing ? (
-        <Card.Body>
+        // The textarea replaces the table in place, so it fades in; going
+        // back to the table is instant, as a copied tick going back to idle is.
+        <Card.Body className="animate-fade">
           <VariablesForm
             env={env}
             save={save}
