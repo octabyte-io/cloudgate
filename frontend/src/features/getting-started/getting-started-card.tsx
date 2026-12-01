@@ -1,8 +1,11 @@
+import { useState } from "react";
+
 import { Card } from "@/components/console/card";
 import { Chip } from "@/components/console/chip";
 import { LinkButton } from "@/components/console/link-button";
 import { Meter } from "@/components/console/meter";
 import { toast } from "@/components/console/toast";
+import { useArrival } from "@/components/console/use-arrival";
 import { Button } from "@/components/ui/button";
 import {
   useDismissGettingStarted,
@@ -43,12 +46,16 @@ export function GettingStartedCard({
 }) {
   const read = useGettingStarted();
   const dismiss = useDismissGettingStarted();
+  // The card is drawn only once its read answers, so on a first visit it
+  // arrives above cards that are already on screen. It rises into that
+  // place rather than appearing in it; over cached data it is just there.
+  const arrival = useArrival(read.isPending);
   if (!read.data) return null;
   const { mode, steps, next, doneCount, total, shown } = checklistOf(read.data);
   if (!shown) return null;
 
   return (
-    <Card className={className}>
+    <Card className={cn(arrival, className)}>
       <Card.Header
         headingLevel={2}
         title="Getting started"
@@ -117,7 +124,9 @@ function StepMark({
   return (
     <span
       className={cn(
-        "grid size-6 flex-none place-items-center rounded-pill border text-chip font-semibold",
+        // Colours only, over 200ms: a step that the poll finds done, or that
+        // becomes next, changes in place rather than snapping.
+        "grid size-6 flex-none place-items-center rounded-pill border text-chip font-semibold transition-colors duration-200 ease-out-strong",
         done && "border-ok-line bg-ok-tint text-ok",
         !done && next && "border-brand bg-brand text-primary-foreground",
         !done && !next && "border-line bg-panel-2 text-tx-3",
@@ -154,6 +163,8 @@ function StepRow({
   children?: React.ReactNode;
 }) {
   const variant = next ? "pri" : "gh";
+  const [nextAtMount] = useState(next);
+  const openedHere = next && !nextAtMount;
   return (
     <li
       aria-current={next ? "step" : undefined}
@@ -167,36 +178,52 @@ function StepRow({
     >
       <div className="flex items-start gap-3 px-4 py-3.5">
         <StepMark index={index} done={done} next={next} />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={cn(
-                "text-body font-medium",
-                done ? "text-tx-3 line-through" : "text-tx",
-              )}
+        {/* The words and the button share a wrapping row. The words ask for
+            16rem before the button may sit beside them, so on a phone the
+            button drops under the sentence instead of squeezing a title like
+            "Set the console domain and HTTPS" into a three-word column. */}
+        <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 gap-y-2.5">
+          <div className="min-w-0 flex-1 basis-64">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={cn(
+                  "text-body font-medium",
+                  done ? "text-tx-3 line-through" : "text-tx",
+                )}
+              >
+                {step.title}
+              </span>
+              {step.optional ? <Chip>Optional</Chip> : null}
+            </div>
+            <p
+              className={cn("mt-0.5 text-ui", done ? "text-tx-3" : "text-tx-2")}
             >
-              {step.title}
-            </span>
-            {step.optional ? <Chip>Optional</Chip> : null}
+              {step.line}
+            </p>
+            <StepNote step={step} done={done} mode={mode} className="mt-2.5" />
           </div>
-          <p className={cn("mt-0.5 text-ui", done ? "text-tx-3" : "text-tx-2")}>
-            {step.line}
-          </p>
-          <StepNote step={step} done={done} mode={mode} className="mt-2.5" />
+          {done || children || !step.href ? null : (
+            <LinkButton
+              href={step.href}
+              size="sm"
+              variant={variant}
+              data-variant={variant}
+              className="flex-none"
+            >
+              {step.action}
+            </LinkButton>
+          )}
         </div>
-        {done || children || !step.href ? null : (
-          <LinkButton
-            href={step.href}
-            size="sm"
-            variant={variant}
-            data-variant={variant}
-            className="flex-none"
-          >
-            {step.action}
-          </LinkButton>
-        )}
       </div>
-      {children ? <div className="px-4 pb-4 sm:pl-13">{children}</div> : null}
+      {/* A body that opens while the card is on screen (the poll found the
+          step above it done) fades in where the row grew. One that was
+          already open when the home was drawn is just there: the home is
+          visited many times a day. */}
+      {children ? (
+        <div className={cn("px-4 pb-4 sm:pl-13", openedHere && "animate-fade")}>
+          {children}
+        </div>
+      ) : null}
     </li>
   );
 }
