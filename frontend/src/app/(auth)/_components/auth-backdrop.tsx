@@ -158,9 +158,12 @@ export function AuthBackdrop() {
       focusable="false"
       viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}`}
       // As tall as the viewport, as wide as that makes it, centred: the sides
-      // fall off a narrow screen and the gate never does.
+      // fall off a narrow screen and the gate never does. Below `hd` the
+      // column is as wide as the gate's opening, so the arch's blocks run
+      // through the heading and lede themselves; the whole drawing steps back
+      // to half strength there, where the mask alone left them crossing text.
       style={{ aspectRatio: `${VIEW.w} / ${VIEW.h}` }}
-      className="pointer-events-none fixed inset-y-0 left-1/2 -z-10 h-full w-auto max-w-none -translate-x-1/2 text-line-2"
+      className="pointer-events-none fixed inset-y-0 left-1/2 -z-10 h-full w-auto max-w-none -translate-x-1/2 text-line-2 max-hd:opacity-50"
     >
       <defs>
         <radialGradient id="auth-backdrop-glow" cx="50%" cy="50%" r="50%">

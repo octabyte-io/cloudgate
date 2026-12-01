@@ -35,7 +35,9 @@ vi.mock("@/lib/auth/use-permission", () => ({
 
 // The dialogs and the aside reach the session stack; this is about the list.
 vi.mock("./project-dialogs", () => ({ ProjectDialogs: () => null }));
-vi.mock("./hierarchy-card", () => ({ HierarchyCard: () => <p>The hierarchy</p> }));
+vi.mock("./hierarchy-card", () => ({
+  HierarchyCard: () => <p>The hierarchy</p>,
+}));
 
 const { ProjectsScreen } = await import("./projects-screen");
 
@@ -76,7 +78,7 @@ describe("ProjectsScreen's tag filter", () => {
       "Filter by tag, 0 selected",
     );
     expect(rowNames()).toEqual(["alpha", "bravo", "charlie"]);
-    expect(screen.getByText(/Projects here\./)).toBeTruthy();
+    expect(document.body.textContent).toContain("3 Projects");
   });
 });
 
@@ -88,7 +90,9 @@ describe("ProjectsScreen's hierarchy aside", () => {
   it("is shown while the Organization has no Project", () => {
     projects = [];
     render(<ProjectsScreen />);
-    expect(screen.getByRole("complementary", { name: "About Projects" })).toBeTruthy();
+    expect(
+      screen.getByRole("complementary", { name: "About Projects" }),
+    ).toBeTruthy();
     expect(screen.getByText("The hierarchy")).toBeTruthy();
   });
 

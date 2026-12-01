@@ -6,6 +6,7 @@ import {
   BuyTerms,
 } from "@/components/console/buy/buy-terms";
 import { Card } from "@/components/console/card";
+import { useSwapFade } from "@/components/console/use-swap-fade";
 import { Button } from "@/components/ui/button";
 import type {
   BuyChoice,
@@ -97,6 +98,11 @@ export function BuySummary({
   const shown = lines.length > 0 ? today.data : undefined;
   const allLines = [...lines, ...planLines(shown)];
   const total = allLines.reduce((sum, line) => sum + line.monthly, 0);
+  // A new size, Location or image fades the total's new figure in; the lines
+  // above change with it and stay still, since one moving thing is enough.
+  // Keyed on the Server's own line, not the total, so typing a storage size
+  // does not replay it per keystroke.
+  const totalRef = useSwapFade<HTMLElement>(lines[0]?.label);
   const why =
     missing ??
     (terms ? null : TICK_TERMS) ??
@@ -145,7 +151,9 @@ export function BuySummary({
             ))}
             <div className="mt-1 flex justify-between gap-2.5 border-t border-line pt-2 text-body font-semibold">
               <dt>Total per month</dt>
-              <dd className="num">{wholeUsd(total)}</dd>
+              <dd ref={totalRef} className="num">
+                {wholeUsd(total)}
+              </dd>
             </div>
           </dl>
         )}

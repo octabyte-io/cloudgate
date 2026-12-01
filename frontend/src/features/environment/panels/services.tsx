@@ -1,14 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { Card } from "@/components/console/card";
+import { useArrival } from "@/components/console/use-arrival";
 import { Cols } from "@/components/console/cols";
 import { DataTable } from "@/components/console/data-table";
 import { EmptyState } from "@/components/console/empty-state";
+import { Menu } from "@/components/console/menu";
 import { Page } from "@/components/console/page";
 import { PageHeader } from "@/components/console/page-header";
-import { LinkButton } from "@/components/console/link-button";
 import { Skeleton } from "@/components/console/skeleton";
 import { Button } from "@/components/ui/button";
 import { CreateAiModelModal } from "@/features/application/create/create-ai-model-modal";
@@ -109,6 +111,7 @@ import { useEnvironment, useEnvironmentTokenSpend } from "../use-environments";
  */
 export default function Panel({ id, label, icon }: PanelProps) {
   const environment = useEnvironment(id);
+  const arrival = useArrival(environment.isPending);
   const health = useEnvironmentHealth(id);
   const spend = useEnvironmentTokenSpend(id).data;
   const withSpend = spend !== undefined && spend.aiModels.length > 0;
@@ -161,42 +164,55 @@ export default function Panel({ id, label, icon }: PanelProps) {
               <Icon name="plus" size={15} />
               Add a Compose stack
             </Button>
-            {/* F15's one addition here, on F11's and F12's argument unchanged.
-                `POST /ai/deploy` creates a Compose stack from a suggestion and
-                returns it, so this ends on the new stack's own screen — the
-                same reason the two buttons above defeat the dead end rather
-                than reopening it. The modal renders its own "no provider is
-                configured" state, so the button is not hidden on a hunch about
-                what the Organization has set up. */}
-            <Button
-              aria-disabled={ready ? undefined : true}
-              title={refusal}
-              onClick={ready ? () => setAdding("ai") : undefined}
+            {/* The three ways to add a Service that are not "write it
+                yourself" share one menu, so the header is three buttons and
+                not six (four rows of them on a phone). Draft with AI is F15's:
+                `POST /ai/deploy` ends on the new stack's own screen, like the
+                buttons beside it. Set up a template opens the catalogue with
+                its setup starting on this Environment. Add an AI model stays
+                hidden, not off, for a role without `service: ['create']`. */}
+            <Menu
+              align="end"
+              trigger={
+                <Button aria-label="More ways to add a Service">
+                  More
+                  <Icon name="chevD" size={14} className="text-tx-3" />
+                </Button>
+              }
             >
-              <Icon name="spark" size={15} />
-              Draft one with AI
-            </Button>
-            {/* The catalogue, opened so its setup starts on this Environment. */}
-            {environment.data ? (
-              <LinkButton
-                href={templatesHref({
-                  projectId: environment.data.projectId,
-                  environmentId: id,
-                })}
+              <Menu.Item
+                icon="spark"
+                disabled={!ready}
+                title={refusal}
+                onClick={() => setAdding("ai")}
               >
-                <Icon name="book" size={15} />
-                Set up a template
-              </LinkButton>
-            ) : null}
-            {canCreate.allowed ? (
-              <Button
-                aria-disabled={ready ? undefined : true}
-                onClick={ready ? () => setAdding("aiModel") : undefined}
-              >
-                <Icon name="cpu" size={15} />
-                Add an AI model
-              </Button>
-            ) : null}
+                Draft one with AI
+              </Menu.Item>
+              {environment.data ? (
+                <Menu.Item
+                  icon="book"
+                  render={
+                    <Link
+                      href={templatesHref({
+                        projectId: environment.data.projectId,
+                        environmentId: id,
+                      })}
+                    />
+                  }
+                >
+                  Set up a template
+                </Menu.Item>
+              ) : null}
+              {canCreate.allowed ? (
+                <Menu.Item
+                  icon="cpu"
+                  disabled={!ready}
+                  onClick={() => setAdding("aiModel")}
+                >
+                  Add an AI model
+                </Menu.Item>
+              ) : null}
+            </Menu>
           </>
         }
       />
@@ -233,7 +249,7 @@ export default function Panel({ id, label, icon }: PanelProps) {
             ) : (
               // Mounts once, when the skeleton gives way; never replays on a
               // refetch, which keeps it mounted.
-              <div className="animate-rise">
+              <div className={arrival}>
                 <DataTable
                   label={`Services in ${environment.data?.name ?? "this Environment"}`}
                   columns={

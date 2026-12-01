@@ -140,7 +140,14 @@ export function TemplateSetup({
           <div className="grid animate-rise">
             <SetupPasteView result={pasted} templateName={name} />
           </div>
-        ) : projectId === null ? (
+        ) : projectId === null ||
+          form.isPending ||
+          (creating && targetsPending) ||
+          nowhereToDeploy ? (
+          // One card for "choose a Project" and "reading its form", so the
+          // picker stays mounted, and keeps focus, while the form loads under
+          // it. Swapping the whole card for a skeleton dropped focus to the
+          // page the moment a Project was picked.
           <Card>
             <Card.Header
               title={`Set up ${name}`}
@@ -149,16 +156,16 @@ export function TemplateSetup({
             />
             <Card.Body className="grid gap-4">
               {place}
-              <p className="text-meta text-tx-3">
-                Choose a Project to see where in it {name} can go, and the
-                values it asks for.
-              </p>
+              {projectId === null ? (
+                <p className="text-meta text-tx-3">
+                  Choose a Project to see where in it {name} can go, and the
+                  values it asks for.
+                </p>
+              ) : (
+                <Skeleton className="h-64" />
+              )}
             </Card.Body>
           </Card>
-        ) : form.isPending ||
-          (creating && targetsPending) ||
-          nowhereToDeploy ? (
-          <Skeleton className="h-96" />
         ) : form.error ? (
           <Card>
             <Card.Body className="grid gap-4">

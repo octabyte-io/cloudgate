@@ -63,6 +63,10 @@ export function ListCard({
   return (
     <Card>
       <Card.Header
+        // One line, always: "All" is a 24px link that fits beside any title,
+        // and the header's own wrap (made for a row of real actions) dropped
+        // it under the count in a quarter-width card.
+        className="flex-nowrap"
         title={title}
         sub={pending ? undefined : count}
         headingLevel={2}

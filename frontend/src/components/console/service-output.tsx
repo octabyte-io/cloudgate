@@ -200,7 +200,7 @@ export function ServiceOutput({
         <LogRefusal
           reason={refused}
           code={stream.closeCode}
-          hint={`A ${noun} that has never been deployed has no Swarm service to read, which is the usual reason — deploy it and the output appears here.`}
+          hint={`${/^[aeiou]/i.test(noun) ? "An" : "A"} ${noun} with no finished Deployment has no Swarm service to read yet. Deploy it and its output appears here.`}
         />
       ) : null}
 

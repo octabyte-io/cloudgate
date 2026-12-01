@@ -3,12 +3,13 @@ import { LinkButton } from "@/components/console/link-button";
 import { Skeleton } from "@/components/console/skeleton";
 import type { TemplateSummary } from "@/lib/api/endpoints/templates";
 import { Icon } from "@/lib/design/icons";
+import { cn } from "@/lib/utils";
 
 import { runsOnMark } from "./catalogue";
 import { TemplateHomeLogo, TemplateHomeName } from "./template-home";
 
 const TILE =
-  "grid size-16 flex-none place-items-center rounded-xl border border-line bg-panel shadow-panel max-hd:size-12";
+  "grid size-16 flex-none place-items-center rounded-xl border border-line shadow-panel max-hd:size-12";
 
 const LINKS = [
   ["website", "Website"],
@@ -63,7 +64,10 @@ export function TemplateIntro({
       </div>
       <div className="flex min-w-0 items-start gap-4">
         {template ? (
-          <TemplateHomeLogo template={template} className={TILE}>
+          <TemplateHomeLogo
+            template={template}
+            className={cn(TILE, "bg-logo-tile")}
+          >
             {/* The backend's own logo address, out of the catalogue file, so
                 no third party and no script, hence a plain `<img>` (see
                 `TemplateCard`). */}
@@ -75,7 +79,7 @@ export function TemplateIntro({
             />
           </TemplateHomeLogo>
         ) : (
-          <span className={TILE}>
+          <span className={cn(TILE, "bg-panel")}>
             <Icon name="book" size={24} className="text-tx-4" />
           </span>
         )}

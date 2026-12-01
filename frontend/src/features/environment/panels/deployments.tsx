@@ -1,6 +1,7 @@
 "use client";
 
 import { Card } from "@/components/console/card";
+import { useArrival } from "@/components/console/use-arrival";
 import { Cols } from "@/components/console/cols";
 import { EmptyState } from "@/components/console/empty-state";
 import { LinkButton } from "@/components/console/link-button";
@@ -54,6 +55,7 @@ import { useEnvironment, useEnvironmentDeployments } from "../use-environments";
 export default function Panel({ id, label, icon }: PanelProps) {
   const environment = useEnvironment(id);
   const deployments = useEnvironmentDeployments(id);
+  const arrival = useArrival(deployments.isPending);
   const rows = deployments.data ?? [];
 
   // `DeploymentTable`'s callbacks are typed against the plain `deployment` row,
@@ -75,21 +77,16 @@ export default function Panel({ id, label, icon }: PanelProps) {
         asideLabel="About this Environment"
       >
         <Card>
-          <Card.Header
-            title="Deployments"
-            sub={
-              rows.length > 0
-                ? `${rows.length} ${rows.length === 1 ? "attempt" : "attempts"} across ${countServices(rows)}.`
-                : undefined
-            }
-            headingLevel={2}
-          />
-          {/* One sentence (design-system.md rule 8). This gathers what the
-              Services here have done; there is no Deploy on an Environment. */}
-          <MetaStrip>
-            Deployments run <strong>on a Service</strong>, not an Environment:
-            open one to build it again or to read its output.
-          </MetaStrip>
+          {/* No card title: it repeated the page's. The count is the strip,
+              and only once there is something to count; the empty state
+              already says where a Deployment is started. */}
+          {rows.length > 0 ? (
+            <MetaStrip>
+              <strong>{rows.length}</strong>{" "}
+              {rows.length === 1 ? "Deployment" : "Deployments"} across{" "}
+              {countServices(rows)}. Open a Service to deploy it again.
+            </MetaStrip>
+          ) : null}
           {deployments.error ? (
             <Card.Body>
               {/* Nothing is listed until this Environment's Deployments can be
@@ -109,7 +106,7 @@ export default function Panel({ id, label, icon }: PanelProps) {
             </Card.Body>
           ) : (
             // Mounts once, when the skeleton gives way; a refetch keeps it.
-            <Card.Body flush className="animate-rise">
+            <Card.Body flush className={arrival}>
               <DeploymentTable
                 label={`Deployments in ${environment.data?.name ?? "this Environment"}`}
                 deployments={rows}

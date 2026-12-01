@@ -91,13 +91,22 @@ export default function Panel(props: PanelProps) {
               <Chip variant="mono">{row.appName}</Chip>
             </>
           }
-          lede={`${row.description || "A Compose stack"} — in ${row.environment.project.name} / ${row.environment.name}.`}
+          // The breadcrumb above already says where the stack lives.
+          lede={
+            row.description || "This stack's name, source and compose file."
+          }
           actions={
             <>
               {/* To the Shell tab, wherever there is one. */}
               <OpenAppButton composeId={row.composeId} />
               <OpenShellButton />
-              <ComposeActions compose={row} />
+              {/* Until a first Deploy there is nothing to start, stop or
+                  remove, so the header offers Deploy alone rather than three
+                  off buttons and the sentence explaining them. */}
+              <ComposeActions
+                compose={row}
+                deployOnly={row.composeStatus === "idle"}
+              />
             </>
           }
         />

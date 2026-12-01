@@ -13,7 +13,10 @@ import {
 } from "@/lib/api/endpoints/compose";
 import { timeExact } from "@/lib/format/time";
 
-import { composeFileLabel, composeSourceSummary } from "./source/compose-source";
+import {
+  composeFileLabel,
+  composeSourceSummary,
+} from "./source/compose-source";
 import { StackVmRunState } from "./stack-vm-status";
 
 /**
@@ -132,6 +135,7 @@ export function ComposeFactsCard({
            */}
           <KVRow
             label="Network"
+            wrap
             title={
               compose.isolatedDeployment
                 ? `Its own network, from the next Deployment on. Each service a domain routes into joins ${compose.appName}; the rest reach only each other.`

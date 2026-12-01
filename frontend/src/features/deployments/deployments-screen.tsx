@@ -17,7 +17,7 @@ import { DeploymentModal } from "@/features/application/deploy/deployment-modal"
 
 import { DeploymentsFilters, type FeedScope } from "./deployments-filters";
 import { DeploymentsTableCard } from "./deployments-table-card";
-import { ownedByOneOf, ownerNoun, projectsIn } from "./feed-rows";
+import { ownedByOneOf, projectsIn } from "./feed-rows";
 import { useDeploymentFeed, useRecentServiceIds } from "./use-feed";
 
 /**
@@ -162,7 +162,6 @@ export function DeploymentsScreen() {
           read on a reload. */}
       <DeploymentModal
         deployment={opened ?? null}
-        noun={opened ? ownerNoun(opened) : undefined}
         open={opened !== undefined}
         onOpenChange={(next) => {
           if (!next) setOpenedId(null);

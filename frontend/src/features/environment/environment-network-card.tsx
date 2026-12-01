@@ -82,7 +82,6 @@ export function EnvironmentNetworkCard({
         deployment={open}
         open={open !== null}
         onOpenChange={(next) => (next ? undefined : setOpen(null))}
-        noun="Environment network"
       />
     </Card>
   );

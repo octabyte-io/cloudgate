@@ -155,6 +155,7 @@ function RepositoryLocationCard({
     <Card>
       <Card.Header
         title="Project config"
+        headingLevel={2}
         sub={`Kept in ${location.repository} at ${location.path}. Change it there; each Environment below reads it from its own Config branch.`}
         actions={
           <>
@@ -262,7 +263,9 @@ function ConfigEditorCard({
         size={size}
         disabled={!edited || !canPlan.allowed || save.isPending}
         title={canPlan.allowed ? undefined : PLAN_REQUEST_REFUSAL}
-        onClick={() => edited && canPlan.allowed && save.mutate({ text: draft })}
+        onClick={() =>
+          edited && canPlan.allowed && save.mutate({ text: draft })
+        }
       >
         Save and plan
       </Button>
@@ -273,6 +276,7 @@ function ConfigEditorCard({
     <Card>
       <Card.Header
         title="Project config"
+        headingLevel={2}
         sub="Kept in Cloudgate. Edit it here and review each Environment's plan before you apply it, or copy it to commit it beside your code."
         actions={
           <>
