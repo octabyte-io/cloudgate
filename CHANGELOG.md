@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+## 0.3.17 (2026-12-04)
+
+### Buy says what the Starter plan is
+
+A Buy with no plan also starts the Starter plan, in its Free trial when one is available, and first-time buyers thought they were buying a Server only. The Buy summary (on Buy a Server and in the get-started wizard) and the Getting started Server step now name the Starter plan, and a popover on the words "Starter plan", opening on hover or press, explains it: that Buy starts it, when the trial ends and what it costs after, the one-trial-per-card rule, and that the Server is a separate, optional purchase, since a server from any provider connects and works the same. With the trial used, it says the Starter plan is paid from today. The Server step's button reads **Buy and start Free trial**, like the summary's, and its trial length comes from the trial dates instead of a fixed "30 days" (#227, #228).
+
+**What to do on upgrade**: nothing.
+
+### What deleting a Server takes sits beside Backups
+
+The red deletion box beside Buy read as an error, and its "backups" as Cloudgate's own volume and database backups. It becomes a quiet line under Buy, and what a Server's own backups lose when it is deleted moves into the Backups note, shown while backups are on, and into the turn-on-backups dialog on a Bought Server (#228).
+
+**What to do on upgrade**: nothing.
+
+### The support address where new customers get stuck
+
+"Need help? Email support@octabyte.io." now sits at the foot of the Getting started checklist, under the get-started wizard's steps, under the Bought Servers list and in a Bought Server's aside (#228).
+
+**What to do on upgrade**: nothing.
+
 ## 0.3.16 (2026-12-04)
 
 ### A design pass across the console
