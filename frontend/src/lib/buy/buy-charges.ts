@@ -76,20 +76,26 @@ export function todayText(today: TodayView): string {
  */
 export function starterPlanNote(
   today: TodayView,
-): { title: string; body: string } | null {
+): { title: string; server: string; body: string } | null {
   if (!today.plan) return null;
   const plan = today.plan.name;
   const price = wholeUsd(today.plan.monthlyCents / 100);
-  const what = `Every Server needs a plan, so Buy starts ${plan} for your Organization: room for 3 Servers and 3 Cloud Environments.`;
+  // The Server is its own purchase, and buying it here is optional: a
+  // machine from anywhere, added with Add a Server, works the same.
+  const server =
+    "The Server is a separate purchase: a machine you can deploy as many apps on as you like, and use for anything else. Buying it here is optional: a server from any provider connects to Cloudgate and works the same way.";
+  const what = `Every Server, bought here or not, needs a plan, so Buy starts ${plan} for your Organization: room for 3 Servers and 3 Cloud Environments.`;
   if (today.state === "start-trial" && today.to !== null) {
     const days = Math.round((today.to - today.from) / (24 * 60 * 60));
     return {
       title: `This also starts the ${plan} plan, free for ${days} days`,
+      server,
       body: `${what} ${plan} is free until ${day(today.to)}, then ${price} a month. One Free trial per person and per card: if this card has had one, ${plan} is charged today too.`,
     };
   }
   return {
     title: `This also starts the ${plan} plan`,
+    server,
     body: `${what} Your Organization has had its Free trial, so ${plan} is ${price} a month, from today.`,
   };
 }

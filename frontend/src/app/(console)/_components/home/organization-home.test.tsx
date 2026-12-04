@@ -675,7 +675,7 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
     );
     const note = title.parentElement as HTMLElement;
     expect(note.textContent).toContain(
-      "Every Server needs a plan, so Buy starts Starter for your Organization",
+      "Every Server, bought here or not, needs a plan, so Buy starts Starter for your Organization",
     );
     expect(note.textContent).toMatch(
       /Starter is free until (10 December|December 10), then \$15 a month\./,

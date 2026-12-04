@@ -506,13 +506,16 @@ describe("BuyScreen", () => {
         /This also starts the Starter plan, free for 30 days/,
       ).parentElement as HTMLElement;
       expect(note.textContent).toContain(
-        "Every Server needs a plan, so Buy starts Starter for your Organization: room for 3 Servers and 3 Cloud Environments.",
+        "Every Server, bought here or not, needs a plan, so Buy starts Starter for your Organization: room for 3 Servers and 3 Cloud Environments.",
       );
       expect(note.textContent).toMatch(
         /Starter is free until (10 December|December 10), then \$15 a month\./,
       );
       expect(note.textContent).toContain(
         "if this card has had one, Starter is charged today too.",
+      );
+      expect(note.textContent).toContain(
+        "The Server is a separate purchase: a machine you can deploy as many apps on as you like, and use for anything else. Buying it here is optional: a server from any provider connects to Cloudgate and works the same way.",
       );
 
       fireEvent.click(screen.getByRole("checkbox"));
