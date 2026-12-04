@@ -466,7 +466,9 @@ describe("BuyScreen", () => {
         "Then it joins your plan's monthly invoice at $62.00 a month.",
       );
       expect(
-        screen.getByText(/Like the plan, it costs nothing until the Free trial ends\./),
+        screen.getByText(
+          /Like the plan, it costs nothing until the Free trial ends\./,
+        ),
       ).toBeTruthy();
       expect(buyButton()).toBeTruthy();
     });
@@ -496,8 +498,24 @@ describe("BuyScreen", () => {
       expect(screen.getByText("$77")).toBeTruthy();
       const box = screen.getByLabelText("Today");
       expect(box.textContent).toContain("$62.00");
-      expect(box.textContent).toContain(
-        "The trial covers Starter, not the Server, so the Server is charged today",
+      expect(box.textContent).toMatch(
+        /The Server is charged today, to (10 December|December 10) when the Free trial ends: the trial covers Starter, not the Server\./,
+      );
+      // What Starter is, that the Buy starts it, and what it costs from when.
+      const note = screen.getByText(
+        /This also starts the Starter plan, free for 30 days/,
+      ).parentElement as HTMLElement;
+      expect(note.textContent).toContain(
+        "Every Server, bought here or not, needs a plan, so Buy starts Starter for your Organization: room for 3 Servers and 3 Cloud Environments.",
+      );
+      expect(note.textContent).toMatch(
+        /Starter is free until (10 December|December 10), then \$15 a month\./,
+      );
+      expect(note.textContent).toContain(
+        "if this card has had one, Starter is charged today too.",
+      );
+      expect(note.textContent).toContain(
+        "The Server is a separate purchase: a machine you can deploy as many apps on as you like, and use for anything else. Buying it here is optional: a server from any provider connects to Cloudgate and works the same way.",
       );
 
       fireEvent.click(screen.getByRole("checkbox"));
@@ -527,6 +545,12 @@ describe("BuyScreen", () => {
       expect(box.textContent).toContain("$77.00");
       expect(box.textContent).toContain(
         "Starter ($15.00) and the Server are both paid today",
+      );
+      expect(
+        screen.getByText(/This also starts the Starter plan\./).parentElement
+          ?.textContent,
+      ).toContain(
+        "Your Organization has had its Free trial, so Starter is $15 a month, from today.",
       );
       expect(screen.getByRole("button", { name: "Buy" })).toBeTruthy();
     });

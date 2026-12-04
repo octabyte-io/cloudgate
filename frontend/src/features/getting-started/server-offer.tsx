@@ -7,6 +7,7 @@ import {
 } from "@/components/console/buy/buy-terms";
 import { TEXT_LINK } from "@/components/console/text-link";
 import { stageMark } from "@/components/console/buy/stage-mark";
+import { StarterPlanNote } from "@/components/console/buy/starter-plan-note";
 import { SuggestionCards } from "@/components/console/buy/suggestion-cards";
 import { LinkButton } from "@/components/console/link-button";
 import { Skeleton } from "@/components/console/skeleton";
@@ -244,6 +245,7 @@ function Offer({
         }}
         onChoose={form.chooseSuggestion}
       />
+      {today.data ? <StarterPlanNote today={today.data} /> : null}
       {today.data ? (
         <p className="text-ui text-tx-2">{todayText(today.data)}</p>
       ) : null}
@@ -258,7 +260,9 @@ function Offer({
           aria-describedby={whyId}
           onClick={press}
         >
-          Buy this Server
+          {today.data?.state === "start-trial"
+            ? "Buy and start Free trial"
+            : "Buy this Server"}
         </Button>
         <p id={whyId} className="text-meta text-tx-3">
           {buy.error ? errorMessage(buy.error) : why}
