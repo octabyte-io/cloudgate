@@ -63,6 +63,15 @@ export function todayText(today: TodayView): string {
 }
 
 /**
+ * How many days the Free trial a Buy starts runs, from the dates the Today
+ * answer gives (Stripe's own count); null when the Buy starts none.
+ */
+export function trialDaysOf(today: TodayView): number | null {
+  if (today.state !== "start-trial" || today.to === null) return null;
+  return Math.round((today.to - today.from) / (24 * 60 * 60));
+}
+
+/**
  * Why a Buy with no plan also starts one, for the note above the Today box
  * (the Buy screen, the wizard and the Getting started Server step): a
  * first-time buyer thinks they are buying a Server only, and Checkout then
@@ -90,7 +99,7 @@ export function starterPlanNote(
   const server =
     "The Server is a separate purchase. You can deploy as many apps on it as you like. You don't have to buy it here: a server from any provider can be connected to Cloudgate and works the same way.";
   if (today.state === "start-trial" && today.to !== null) {
-    const days = Math.round((today.to - today.from) / (24 * 60 * 60));
+    const days = trialDaysOf(today);
     return {
       title,
       lines: [

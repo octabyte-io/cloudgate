@@ -22,7 +22,12 @@ import {
   useBoughtServerToday,
   useBuyServer,
 } from "@/lib/api/use-bought-servers";
-import { TICK_TERMS, addOnNote, todayText } from "@/lib/buy/buy-charges";
+import {
+  TICK_TERMS,
+  addOnNote,
+  todayText,
+  trialDaysOf,
+} from "@/lib/buy/buy-charges";
 import { SUGGESTED_MEMORY_GB } from "@/lib/buy/buy-model";
 import { closestAndCheapest } from "@/lib/buy/suggestions";
 import { useBuyForm } from "@/lib/buy/use-buy-form";
@@ -248,7 +253,9 @@ function Offer({
           <StarterPlanInfo today={today.data}>
             {today.data.plan.name} plan
           </StarterPlanInfo>
-          {today.data.state === "start-trial" ? ", free for 30 days." : "."}
+          {trialDaysOf(today.data) !== null
+            ? `, free for ${trialDaysOf(today.data)} days.`
+            : "."}
         </p>
       ) : null}
       {today.data ? (
