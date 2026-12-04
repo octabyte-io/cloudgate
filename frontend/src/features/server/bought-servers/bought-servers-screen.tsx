@@ -12,6 +12,7 @@ import { MetaStrip } from "@/components/console/meta-strip";
 import { Page } from "@/components/console/page";
 import { PageHeader } from "@/components/console/page-header";
 import { Skeleton } from "@/components/console/skeleton";
+import { SupportLine } from "@/components/console/support-line";
 import { Button } from "@/components/ui/button";
 import type { BoughtServerRow } from "@/lib/api/endpoints/bought-servers";
 import { errorMessage } from "@/lib/api/error-message";
@@ -144,6 +145,7 @@ export function BoughtServersScreen() {
             </>
           )}
         </Card>
+        <SupportLine />
       </Cols>
     </Page>
   );

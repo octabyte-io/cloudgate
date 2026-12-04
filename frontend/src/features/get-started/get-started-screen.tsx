@@ -8,6 +8,7 @@ import { Outcome } from "@/components/console/outcome";
 import { Page } from "@/components/console/page";
 import { Skeleton } from "@/components/console/skeleton";
 import { Stepper } from "@/components/console/stepper";
+import { SupportLine } from "@/components/console/support-line";
 import { Button } from "@/components/ui/button";
 import type { TemplateSummary } from "@/lib/api/endpoints/templates";
 import { errorMessage } from "@/lib/api/error-message";
@@ -129,6 +130,7 @@ export function GetStartedScreen() {
             <ServerStep template={template} state={state} />
           )}
         </div>
+        <SupportLine />
       </div>
     </Page>
   );

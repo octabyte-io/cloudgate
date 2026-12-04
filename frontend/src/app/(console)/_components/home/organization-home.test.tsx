@@ -657,6 +657,18 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
     ).toBeNull();
   });
 
+  it("names the support address at the foot of the checklist", async () => {
+    renderHome();
+    const step = await serverStep();
+    const list = step.closest("section") as HTMLElement;
+
+    expect(
+      within(list)
+        .getByRole("link", { name: "support@octabyte.io" })
+        .getAttribute("href"),
+    ).toBe("mailto:support@octabyte.io");
+  });
+
   it("says what Buy starts and charges, as the Buy screen does", async () => {
     renderHome();
     const step = await serverStep();

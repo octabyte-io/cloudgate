@@ -1,6 +1,7 @@
 import { Card } from "@/components/console/card";
 import { Dash } from "@/components/console/dash";
 import { KVList, KVRow } from "@/components/console/kv-list";
+import { SupportLine } from "@/components/console/support-line";
 import type {
   BoughtServerLineKind,
   BoughtServerView,
@@ -19,8 +20,9 @@ const LINE_LABEL: Record<BoughtServerLineKind, string> = {
 /**
  * The Bought Server tab's aside: **What you pay**, each line it is charged
  * for and their total, and **About this Server**, its Location, Server image
- * and size. Each is named by what it is, never by the provider's code; one
- * the catalogue could not name shows as a dash.
+ * and size, with the support address under it. Each is named by what it is,
+ * never by the provider's code; one the catalogue could not name shows as a
+ * dash.
  */
 export function BoughtServerFacts({ view }: { view: BoughtServerView }) {
   return (
@@ -73,6 +75,9 @@ export function BoughtServerFacts({ view }: { view: BoughtServerView }) {
             />
           </KVList>
         </Card.Body>
+        <Card.Footer>
+          <SupportLine />
+        </Card.Footer>
       </Card>
     </>
   );

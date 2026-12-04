@@ -4,6 +4,7 @@ import { Card } from "@/components/console/card";
 import { Chip } from "@/components/console/chip";
 import { LinkButton } from "@/components/console/link-button";
 import { Meter } from "@/components/console/meter";
+import { SupportLine } from "@/components/console/support-line";
 import { toast } from "@/components/console/toast";
 import { useArrival } from "@/components/console/use-arrival";
 import { Button } from "@/components/ui/button";
@@ -107,6 +108,9 @@ export function GettingStartedCard({
           </StepRow>
         ))}
       </ol>
+      <Card.Footer>
+        <SupportLine />
+      </Card.Footer>
     </Card>
   );
 }

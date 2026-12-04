@@ -149,6 +149,16 @@ describe("BoughtServersScreen", () => {
     ).toContain("Waiting for payment");
   });
 
+  it("names the support address under the list", async () => {
+    renderScreen();
+
+    expect(
+      (
+        await screen.findByRole("link", { name: "support@octabyte.io" })
+      ).getAttribute("href"),
+    ).toBe("mailto:support@octabyte.io");
+  });
+
   it("totals what is on the plan's invoice, leaving out a Server still waiting for payment", async () => {
     renderScreen();
 
