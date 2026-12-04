@@ -616,6 +616,9 @@ describe("OrganizationHome's Getting started checklist on a Self-hosted instance
   });
 });
 
+/** The Server step's Buy, named for the Free trial it starts once Today is in. */
+const BUY = /^Buy (this Server|and start Free trial)$/;
+
 /**
  * The Hosted Server step opened in place (#209): Closest and Cheapest with
  * Cheapest picked, Buy this Server, and the two other ways to a Server.
@@ -659,7 +662,26 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
     const step = await serverStep();
 
     expect(
-      await within(step).findByText(/^Starts the Starter Free trial/),
+      await within(step).findByText(/^The Server is charged today, to /),
+    ).toBeTruthy();
+  });
+
+  it("says Buy also starts the Starter plan, free for 30 days, and what it costs after", async () => {
+    renderHome();
+    const step = await serverStep();
+
+    const title = await within(step).findByText(
+      /This also starts the Starter plan, free for 30 days/,
+    );
+    const note = title.parentElement as HTMLElement;
+    expect(note.textContent).toContain(
+      "Every Server needs a plan, so Buy starts Starter for your Organization",
+    );
+    expect(note.textContent).toMatch(
+      /Starter is free until (10 December|December 10), then \$15 a month\./,
+    );
+    expect(
+      within(step).getByRole("button", { name: "Buy and start Free trial" }),
     ).toBeTruthy();
   });
 
@@ -679,7 +701,7 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
     renderHome();
     const step = await serverStep();
     const buy = await within(step).findByRole("button", {
-      name: "Buy this Server",
+      name: "Buy and start Free trial",
     });
     await waitFor(() => expect(bought.today).toHaveBeenCalled());
 
@@ -750,7 +772,7 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
     renderHome();
     const step = await serverStep();
 
-    await within(step).findByRole("button", { name: "Buy this Server" });
+    await within(step).findByRole("button", { name: BUY });
     expect(
       within(step).getByRole("button", { name: "Use my own machine" }).dataset
         .variant,
@@ -765,9 +787,7 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
 
     expect(await within(step).findByText("helsinki-1")).toBeTruthy();
     expect(within(step).getByText("Setting up")).toBeTruthy();
-    expect(
-      within(step).queryByRole("button", { name: "Buy this Server" }),
-    ).toBeNull();
+    expect(within(step).queryByRole("button", { name: BUY })).toBeNull();
 
     // It becomes Ready: the Organization now has a Server to deploy onto.
     bought.list.mockResolvedValue([boughtRow("ready")]);

@@ -5,6 +5,7 @@ import {
   BuyDeletionWarning,
   BuyTerms,
 } from "@/components/console/buy/buy-terms";
+import { StarterPlanNote } from "@/components/console/buy/starter-plan-note";
 import { Card } from "@/components/console/card";
 import { useSwapFade } from "@/components/console/use-swap-fade";
 import { Button } from "@/components/ui/button";
@@ -60,8 +61,9 @@ function planLines(today: TodayView | undefined): SummaryLine[] {
 /**
  * The summary that stays in view (layout A): a price line for the Server
  * and each extra, with the plan and an Add-on when the plan state brings
- * them, the monthly total, the Today box, the terms box, **Buy**, and the
- * deletion warning ADR-0071 puts beside it.
+ * them, the monthly total, the plan a Buy with no plan starts, the Today
+ * box, the terms box, **Buy**, and the deletion warning ADR-0071 puts
+ * beside it.
  *
  * Buying works whatever the plan state (#1392): with no plan, Buy goes on
  * to Checkout, which starts Starter (in its Free trial when that is
@@ -160,6 +162,7 @@ export function BuySummary({
         {shown?.addOn ? (
           <p className="text-meta text-tx-2">{addOnNote(shown)}</p>
         ) : null}
+        {shown ? <StarterPlanNote today={shown} /> : null}
         {shown ? <TodayBox today={shown} /> : null}
         <BuyTerms accepted={terms} onAcceptedChange={setTerms} />
         <div className="grid gap-1.5">

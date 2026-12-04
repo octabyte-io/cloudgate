@@ -55,8 +55,41 @@ export function todayText(today: TodayView): string {
     case "trial":
       return `The Free trial covers your plan, not the Server, so the Server is charged on its own invoice for ${day(today.from)} to ${day(to)}, when the trial ends. Then it joins your plan's monthly invoice at ${monthly} a month.`;
     case "start-trial":
-      return `Starts the ${plan} Free trial, free until ${day(to)}. The trial covers ${plan}, not the Server, so the Server is charged today to the trial's end. Then ${monthly} a month.`;
+      // What the plan is and costs is `starterPlanNote`'s, beside this.
+      return `The Server is charged today, to ${day(to)} when the Free trial ends: the trial covers ${plan}, not the Server. Then ${monthly} a month.`;
     case "start-plan":
       return `${plan} (${centsUsd(today.plan?.todayCents ?? 0)}) and the Server are both paid today, for the month ahead. Then ${monthly} a month more for the Server.`;
   }
+}
+
+/**
+ * Why a Buy with no plan also starts one, for the note above the Today box
+ * (the Buy screen, the wizard and the Getting started Server step): a
+ * first-time buyer thinks they are buying a Server only, and Checkout then
+ * shows a plan as well. ADR-0054 allows no Server without a plan, so Buy
+ * starts Starter, in its Free trial when the Organization and the person
+ * are eligible. Null once there is a plan.
+ *
+ * The cancel rule `TrialTerms` gives is left out on purpose: cancelling the
+ * plan is a lapse, and a lapse deletes Bought Servers (ADR-0071), so "pay
+ * nothing" would mislead here.
+ */
+export function starterPlanNote(
+  today: TodayView,
+): { title: string; body: string } | null {
+  if (!today.plan) return null;
+  const plan = today.plan.name;
+  const price = wholeUsd(today.plan.monthlyCents / 100);
+  const what = `Every Server needs a plan, so Buy starts ${plan} for your Organization: room for 3 Servers and 3 Cloud Environments.`;
+  if (today.state === "start-trial" && today.to !== null) {
+    const days = Math.round((today.to - today.from) / (24 * 60 * 60));
+    return {
+      title: `This also starts the ${plan} plan, free for ${days} days`,
+      body: `${what} ${plan} is free until ${day(today.to)}, then ${price} a month. One Free trial per person and per card: if this card has had one, ${plan} is charged today too.`,
+    };
+  }
+  return {
+    title: `This also starts the ${plan} plan`,
+    body: `${what} Your Organization has had its Free trial, so ${plan} is ${price} a month, from today.`,
+  };
 }
