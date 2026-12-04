@@ -1,13 +1,10 @@
 import Link from "next/link";
 import { useId, useMemo, useState } from "react";
 
-import {
-  BuyDeletionWarning,
-  BuyTerms,
-} from "@/components/console/buy/buy-terms";
+import { BuyDeletionLine, BuyTerms } from "@/components/console/buy/buy-terms";
 import { TEXT_LINK } from "@/components/console/text-link";
 import { stageMark } from "@/components/console/buy/stage-mark";
-import { StarterPlanNote } from "@/components/console/buy/starter-plan-note";
+import { StarterPlanInfo } from "@/components/console/buy/starter-plan-info";
 import { SuggestionCards } from "@/components/console/buy/suggestion-cards";
 import { LinkButton } from "@/components/console/link-button";
 import { Skeleton } from "@/components/console/skeleton";
@@ -245,7 +242,15 @@ function Offer({
         }}
         onChoose={form.chooseSuggestion}
       />
-      {today.data ? <StarterPlanNote today={today.data} /> : null}
+      {today.data?.plan ? (
+        <p className="text-ui text-tx-2">
+          Buying also starts the{" "}
+          <StarterPlanInfo today={today.data}>
+            {today.data.plan.name} plan
+          </StarterPlanInfo>
+          {today.data.state === "start-trial" ? ", free for 30 days." : "."}
+        </p>
+      ) : null}
       {today.data ? (
         <p className="text-ui text-tx-2">{todayText(today.data)}</p>
       ) : null}
@@ -268,7 +273,7 @@ function Offer({
           {buy.error ? errorMessage(buy.error) : why}
         </p>
       </div>
-      <BuyDeletionWarning />
+      <BuyDeletionLine />
       {others}
     </div>
   );

@@ -670,10 +670,17 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
     renderHome();
     const step = await serverStep();
 
-    const title = await within(step).findByText(
-      /This also starts the Starter plan, free for 30 days/,
+    expect(
+      await within(step).findByText(/^Buying also starts the/),
+    ).toHaveProperty(
+      "textContent",
+      "Buying also starts the Starter plan, free for 30 days.",
     );
-    const note = title.parentElement as HTMLElement;
+    fireEvent.click(within(step).getByRole("button", { name: "Starter plan" }));
+    const note = await screen.findByRole("dialog");
+    expect(note.textContent).toContain(
+      "This also starts the Starter plan, free for 30 days",
+    );
     expect(note.textContent).toContain(
       "Every Server, bought here or not, needs a plan, so Buy starts Starter for your Organization",
     );

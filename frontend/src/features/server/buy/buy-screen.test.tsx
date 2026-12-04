@@ -357,9 +357,7 @@ describe("BuyScreen", () => {
     expect(screen.getByText("Total per month").nextSibling?.textContent).toBe(
       "$85",
     );
-    expect(
-      screen.getByText(/Backups don.t include extra storage/),
-    ).toBeTruthy();
+    expect(screen.getByText(/They don.t include extra storage/)).toBeTruthy();
     expect(screen.getByText(/Extra storage isn.t in backups/)).toBeTruthy();
   });
 
@@ -494,17 +492,22 @@ describe("BuyScreen", () => {
       const button = await screen.findByRole("button", {
         name: "Buy and start Free trial",
       });
-      expect(screen.getByText("Starter plan")).toBeTruthy();
       expect(screen.getByText("$77")).toBeTruthy();
       const box = screen.getByLabelText("Today");
       expect(box.textContent).toContain("$62.00");
       expect(box.textContent).toMatch(
         /The Server is charged today, to (10 December|December 10) when the Free trial ends: the trial covers Starter, not the Server\./,
       );
-      // What Starter is, that the Buy starts it, and what it costs from when.
-      const note = screen.getByText(
-        /This also starts the Starter plan, free for 30 days/,
-      ).parentElement as HTMLElement;
+      // The plan's line opens what Starter is, that the Buy starts it, and
+      // what it costs from when; nothing of it is in the flow until then.
+      expect(
+        screen.queryByText(/This also starts the Starter plan/),
+      ).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Starter plan" }));
+      const note = (await screen.findByRole("dialog")) as HTMLElement;
+      expect(note.textContent).toContain(
+        "This also starts the Starter plan, free for 30 days",
+      );
       expect(note.textContent).toContain(
         "Every Server, bought here or not, needs a plan, so Buy starts Starter for your Organization: room for 3 Servers and 3 Cloud Environments.",
       );
@@ -546,10 +549,8 @@ describe("BuyScreen", () => {
       expect(box.textContent).toContain(
         "Starter ($15.00) and the Server are both paid today",
       );
-      expect(
-        screen.getByText(/This also starts the Starter plan\./).parentElement
-          ?.textContent,
-      ).toContain(
+      fireEvent.click(screen.getByRole("button", { name: "Starter plan" }));
+      expect((await screen.findByRole("dialog")).textContent).toContain(
         "Your Organization has had its Free trial, so Starter is $15 a month, from today.",
       );
       expect(screen.getByRole("button", { name: "Buy" })).toBeTruthy();
@@ -681,7 +682,7 @@ describe("BuyScreen", () => {
 
     expect(
       screen.getByText(
-        /Backups don.t include extra storage. Turning backups off later deletes every backup at once./,
+        /These backups are kept with the Server: deleting the Server deletes them too, and that can.t be undone\. They don.t include extra storage, and turning them off later deletes every backup at once\./,
       ),
     ).toBeTruthy();
     await waitFor(() =>

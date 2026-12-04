@@ -225,7 +225,7 @@ describe("the Bought Server tab", () => {
       ),
     ).toBeTruthy();
     expect(
-      screen.getByText(/Turning them off later deletes every backup at once/),
+      screen.getByText(/turning them off later deletes every backup at once/),
     ).toBeTruthy();
     expect(api.setBackups).not.toHaveBeenCalled();
 

@@ -1,11 +1,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import {
-  BuyDeletionWarning,
-  BuyTerms,
-} from "@/components/console/buy/buy-terms";
-import { StarterPlanNote } from "@/components/console/buy/starter-plan-note";
+import { BuyDeletionLine, BuyTerms } from "@/components/console/buy/buy-terms";
+import { StarterPlanInfo } from "@/components/console/buy/starter-plan-info";
 import { Card } from "@/components/console/card";
 import { useSwapFade } from "@/components/console/use-swap-fade";
 import { Button } from "@/components/ui/button";
@@ -35,6 +32,11 @@ export function addOnLabel(quantity: number): string {
     : `${quantity} Add-ons: room for ${quantity} more Servers`;
 }
 
+/** The plan's summary line, whose words open what the plan is (`StarterPlanInfo`). */
+function planLabel(name: string): string {
+  return `${name} plan`;
+}
+
 /**
  * The lines the plan state adds beside the Server's own (#1392): the plan
  * Checkout starts, with no plan, and the Add-on a full Server count needs.
@@ -45,7 +47,7 @@ function planLines(today: TodayView | undefined): SummaryLine[] {
   const lines: SummaryLine[] = [];
   if (today.plan) {
     lines.push({
-      label: `${today.plan.name} plan`,
+      label: planLabel(today.plan.name),
       monthly: today.plan.monthlyCents / 100,
     });
   }
@@ -61,9 +63,9 @@ function planLines(today: TodayView | undefined): SummaryLine[] {
 /**
  * The summary that stays in view (layout A): a price line for the Server
  * and each extra, with the plan and an Add-on when the plan state brings
- * them, the monthly total, the plan a Buy with no plan starts, the Today
- * box, the terms box, **Buy**, and the deletion warning ADR-0071 puts
- * beside it.
+ * them (the plan's words open what it is), the monthly total, the Today
+ * box, the terms box, **Buy**, and the line ADR-0071 puts beside it on what
+ * deleting a Bought Server takes with it.
  *
  * Buying works whatever the plan state (#1392): with no plan, Buy goes on
  * to Checkout, which starts Starter (in its Free trial when that is
@@ -147,7 +149,15 @@ export function BuySummary({
           <dl className="grid gap-1.5 text-ui">
             {allLines.map((line) => (
               <div key={line.label} className="flex justify-between gap-2.5">
-                <dt className="text-tx-2">{line.label}</dt>
+                <dt className="text-tx-2">
+                  {shown?.plan && line.label === planLabel(shown.plan.name) ? (
+                    <StarterPlanInfo today={shown}>
+                      {line.label}
+                    </StarterPlanInfo>
+                  ) : (
+                    line.label
+                  )}
+                </dt>
                 <dd className="num text-tx">{wholeUsd(line.monthly)}</dd>
               </div>
             ))}
@@ -162,7 +172,6 @@ export function BuySummary({
         {shown?.addOn ? (
           <p className="text-meta text-tx-2">{addOnNote(shown)}</p>
         ) : null}
-        {shown ? <StarterPlanNote today={shown} /> : null}
         {shown ? <TodayBox today={shown} /> : null}
         <BuyTerms accepted={terms} onAcceptedChange={setTerms} />
         <div className="grid gap-1.5">
@@ -178,7 +187,7 @@ export function BuySummary({
             {buy.error ? errorMessage(buy.error) : why}
           </p>
         </div>
-        <BuyDeletionWarning />
+        <BuyDeletionLine />
       </Card.Body>
     </Card>
   );
