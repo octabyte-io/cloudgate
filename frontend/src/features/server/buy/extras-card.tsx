@@ -52,8 +52,10 @@ export function ExtrasCard({
             </p>
             {backups ? (
               <BuyNote tone="warn" className="animate-rise">
-                Backups don&rsquo;t include extra storage. Turning backups off
-                later deletes every backup at once.
+                These backups are kept with the Server: deleting the Server
+                deletes them too, and that can&rsquo;t be undone. They
+                don&rsquo;t include extra storage, and turning them off later
+                deletes every backup at once.
               </BuyNote>
             ) : null}
           </div>

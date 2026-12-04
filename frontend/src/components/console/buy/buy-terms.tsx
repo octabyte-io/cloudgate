@@ -2,8 +2,6 @@ import { useId } from "react";
 
 import { Checkbox } from "@/components/ui/checkbox";
 
-import { BuyNote } from "./buy-note";
-
 /**
  * The terms box every Buy has beside it: Buy is held until it is ticked,
  * and sends `termsAccepted` then. Shared by the summary and the Getting
@@ -33,12 +31,19 @@ export function BuyTerms({
   );
 }
 
-/** The warning ADR-0071 puts beside every Buy: a deleted Bought Server takes its data with it. */
-export function BuyDeletionWarning() {
+/**
+ * What ADR-0071 has the purchase screen say plainly beside every Buy: a
+ * deleted Bought Server takes its data with it, for good, and an unpaid one
+ * is deleted. A quiet line under Buy rather than a red box: buyers read the
+ * red box as an error, and its "backups" as Cloudgate's own volume and
+ * database backups. What happens to the Server's own backups is said in the
+ * Backups section, while they are on (`ExtrasCard`).
+ */
+export function BuyDeletionLine() {
   return (
-    <BuyNote tone="bad">
-      Deleting a Bought Server deletes its data and backups, and can&rsquo;t be
-      undone. If a payment fails, your Bought Servers are deleted 7 days later.
-    </BuyNote>
+    <p className="text-meta text-tx-3">
+      Deleting a Bought Server deletes its data, and can&rsquo;t be undone. If a
+      payment fails, it&rsquo;s deleted 7 days later.
+    </p>
   );
 }

@@ -114,8 +114,10 @@ export function ServerBackupsCard({
         />
         <Modal.Body>
           <p className="text-body text-tx-2">
-            Backups don&rsquo;t include extra storage. Turning them off later
-            deletes every backup at once.
+            These backups are kept with the Server: deleting the Server deletes
+            them too, and that can&rsquo;t be undone. They don&rsquo;t include
+            extra storage, and turning them off later deletes every backup at
+            once.
           </p>
         </Modal.Body>
         <Modal.Footer>

@@ -326,6 +326,16 @@ describe("GetStartedScreen", () => {
     ).toBeTruthy();
   });
 
+  it("names the support address under the steps", () => {
+    show("template=ghost");
+
+    expect(
+      screen
+        .getByRole("link", { name: "support@octabyte.io" })
+        .getAttribute("href"),
+    ).toBe("mailto:support@octabyte.io");
+  });
+
   it("offers both ways to get a server, buying first, with its starting price", () => {
     show("template=ghost");
 

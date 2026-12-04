@@ -211,6 +211,19 @@ describe("the Bought Server tab", () => {
       ]);
       expect(document.body.textContent).not.toMatch(/hel1|cpx22/);
     });
+
+    it("names the support address under About this Server", async () => {
+      renderCard();
+
+      const card = (
+        await screen.findByRole("heading", { name: "About this Server" })
+      ).closest('[data-slot="card"]') as HTMLElement;
+      expect(
+        within(card)
+          .getByRole("link", { name: "support@octabyte.io" })
+          .getAttribute("href"),
+      ).toBe("mailto:support@octabyte.io");
+    });
   });
 
   it("asks before turning backups on, saying the cost and that today's part is charged now", async () => {
@@ -225,7 +238,7 @@ describe("the Bought Server tab", () => {
       ),
     ).toBeTruthy();
     expect(
-      screen.getByText(/Turning them off later deletes every backup at once/),
+      screen.getByText(/turning them off later deletes every backup at once/),
     ).toBeTruthy();
     expect(api.setBackups).not.toHaveBeenCalled();
 

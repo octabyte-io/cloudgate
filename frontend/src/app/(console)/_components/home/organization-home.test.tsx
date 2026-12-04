@@ -657,6 +657,18 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
     ).toBeNull();
   });
 
+  it("names the support address at the foot of the checklist", async () => {
+    renderHome();
+    const step = await serverStep();
+    const list = step.closest("section") as HTMLElement;
+
+    expect(
+      within(list)
+        .getByRole("link", { name: "support@octabyte.io" })
+        .getAttribute("href"),
+    ).toBe("mailto:support@octabyte.io");
+  });
+
   it("says what Buy starts and charges, as the Buy screen does", async () => {
     renderHome();
     const step = await serverStep();
@@ -670,15 +682,22 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
     renderHome();
     const step = await serverStep();
 
-    const title = await within(step).findByText(
-      /This also starts the Starter plan, free for 30 days/,
+    expect(
+      await within(step).findByText(/^Buying also starts the/),
+    ).toHaveProperty(
+      "textContent",
+      "Buying also starts the Starter plan, free for 30 days.",
     );
-    const note = title.parentElement as HTMLElement;
+    fireEvent.click(within(step).getByRole("button", { name: "Starter plan" }));
+    const note = await screen.findByRole("dialog");
     expect(note.textContent).toContain(
-      "Every Server, bought here or not, needs a plan, so Buy starts Starter for your Organization",
+      "Buying this Server also starts the Starter plan",
+    );
+    expect(note.textContent).toContain(
+      "You need a plan to use any Server on Cloudgate.",
     );
     expect(note.textContent).toMatch(
-      /Starter is free until (10 December|December 10), then \$15 a month\./,
+      /The Starter plan is free for 30 days, until (10 December|December 10)\. After that, it.s \$15 a month\./,
     );
     expect(
       within(step).getByRole("button", { name: "Buy and start Free trial" }),
