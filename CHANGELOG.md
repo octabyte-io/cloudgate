@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+## 0.3.16 (2026-12-04)
+
+### A design pass across the console
+
+Every page of the console was checked against the design system and tidied inside it (#218, #219, #220, #221, #222, #224):
+
+- **Organization home and Getting started**: the checklist card sits apart from the cards under it, its progress bar beside the count it pictures, and the next step is the page's one primary button. On a phone its rows wrap their button under the sentence, and the auth backdrop steps back to half strength so it no longer runs through the heading.
+- **Projects, Environments, Services and Deployments**: shorter ledes and banners, one status dot per Deployment row, `<1s` for a sub-second Deployment, three of the six Services header actions folded into a **More** menu, only **Deploy** on a never-deployed Compose stack, and an Application with no source offers **Choose a source** in its empty Deployments list. Unsaved Compose file edits are guarded, and Template logos get a light tile in dark mode.
+- **Servers, Bought Servers, Buy a Server and Agents**: prices with cents are written to the cent, each Server being bought has its own row and a named Cancel, the Reachable tile says out of how many, and the Agents actions no longer strand Delete on a phone.
+- **Settings and the Operator page**: Members and Organizations move row actions into the row menu; the audit log marks refused and failed entries with a pill; Notifications no longer doubles a channel's leading `#`. The Operator's Organizations become a searchable list, and its Bought Servers table fits its card.
+- **Accessibility**: inline links are underlined at rest, headings no longer skip a level, and every enabled button, menu row and checkable control shows the pointer.
+
+**What to do on upgrade**: nothing.
+
+### Motion where content changes
+
+Stepper bodies, a card's Edit view, an opened details body, a backup or purchase that arrives while a page is open, and Buy's monthly total now fade or rise in instead of snapping. Stepper marks change colour over 200ms, and a Meter's fill moves without resizing (#220, #223).
+
+**What to do on upgrade**: nothing.
+
+### The Request logging message points to the right place
+
+"Request logging is off" always said to turn it on with the Request logging card above, even where that card shows no switch or there is no card. It now says the card above explains why, or links an Owner or Admin to the Requests page (#225).
+
+**What to do on upgrade**: nothing.
+
 ## 0.3.15 (2026-11-30)
 
 ### A Getting started checklist takes a new Organization to its first live app
