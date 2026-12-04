@@ -679,13 +679,13 @@ describe("OrganizationHome's Getting started Server step on the Hosted instance"
     fireEvent.click(within(step).getByRole("button", { name: "Starter plan" }));
     const note = await screen.findByRole("dialog");
     expect(note.textContent).toContain(
-      "This also starts the Starter plan, free for 30 days",
+      "Buying this Server also starts the Starter plan",
     );
     expect(note.textContent).toContain(
-      "Every Server, bought here or not, needs a plan, so Buy starts Starter for your Organization",
+      "You need a plan to use any Server on Cloudgate.",
     );
     expect(note.textContent).toMatch(
-      /Starter is free until (10 December|December 10), then \$15 a month\./,
+      /The Starter plan is free for 30 days, until (10 December|December 10)\. After that, it.s \$15 a month\./,
     );
     expect(
       within(step).getByRole("button", { name: "Buy and start Free trial" }),

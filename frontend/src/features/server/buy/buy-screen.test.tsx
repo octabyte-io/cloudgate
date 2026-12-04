@@ -496,29 +496,27 @@ describe("BuyScreen", () => {
       const box = screen.getByLabelText("Today");
       expect(box.textContent).toContain("$62.00");
       expect(box.textContent).toMatch(
-        /The Server is charged today, to (10 December|December 10) when the Free trial ends: the trial covers Starter, not the Server\./,
+        /The Server is charged today, to (10 December|December 10) when the Free trial ends: the trial covers the Starter plan, not the Server\./,
       );
       // The plan's line opens what Starter is, that the Buy starts it, and
       // what it costs from when; nothing of it is in the flow until then.
-      expect(
-        screen.queryByText(/This also starts the Starter plan/),
-      ).toBeNull();
+      expect(screen.queryByText(/also starts the Starter plan/)).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Starter plan" }));
       const note = (await screen.findByRole("dialog")) as HTMLElement;
       expect(note.textContent).toContain(
-        "This also starts the Starter plan, free for 30 days",
+        "Buying this Server also starts the Starter plan",
       );
       expect(note.textContent).toContain(
-        "Every Server, bought here or not, needs a plan, so Buy starts Starter for your Organization: room for 3 Servers and 3 Cloud Environments.",
+        "You need a plan to use any Server on Cloudgate. The Starter plan covers up to 3 Servers and 3 Cloud Environments.",
       );
       expect(note.textContent).toMatch(
-        /Starter is free until (10 December|December 10), then \$15 a month\./,
+        /The Starter plan is free for 30 days, until (10 December|December 10)\. After that, it.s \$15 a month\./,
       );
       expect(note.textContent).toContain(
-        "if this card has had one, Starter is charged today too.",
+        "If your card has had one, the Starter plan is charged today.",
       );
       expect(note.textContent).toContain(
-        "The Server is a separate purchase: a machine you can deploy as many apps on as you like, and use for anything else. Buying it here is optional: a server from any provider connects to Cloudgate and works the same way.",
+        "The Server is a separate purchase. You can deploy as many apps on it as you like. You don't have to buy it here: a server from any provider can be connected to Cloudgate and works the same way.",
       );
 
       fireEvent.click(screen.getByRole("checkbox"));
@@ -547,11 +545,11 @@ describe("BuyScreen", () => {
       const box = await screen.findByLabelText("Today");
       expect(box.textContent).toContain("$77.00");
       expect(box.textContent).toContain(
-        "Starter ($15.00) and the Server are both paid today",
+        "The Starter plan ($15.00) and the Server are both paid today",
       );
       fireEvent.click(screen.getByRole("button", { name: "Starter plan" }));
       expect((await screen.findByRole("dialog")).textContent).toContain(
-        "Your Organization has had its Free trial, so Starter is $15 a month, from today.",
+        "Your Organization has already had its free trial, so the Starter plan is $15 a month, starting today.",
       );
       expect(screen.getByRole("button", { name: "Buy" })).toBeTruthy();
     });

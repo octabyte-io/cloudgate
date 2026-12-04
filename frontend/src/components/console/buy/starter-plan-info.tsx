@@ -52,8 +52,9 @@ export function StarterPlanInfo({
           {note.title}
         </PopoverTitle>
         <PopoverDescription className="grid gap-2 text-meta text-tx-2">
-          <span>{note.body}</span>
-          <span>{note.server}</span>
+          {note.lines.map((line) => (
+            <span key={line}>{line}</span>
+          ))}
         </PopoverDescription>
       </PopoverContent>
     </Popover>
