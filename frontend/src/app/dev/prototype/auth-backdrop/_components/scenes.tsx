@@ -93,9 +93,9 @@ export function AisleScene() {
 /* F. Islands: racks on clouds, floating, cabled together.            */
 /* ------------------------------------------------------------------ */
 
-type Island = { x: number; y: number; w: number; racks: { dx: number; w: number; h: number }[] };
+export type Island = { x: number; y: number; w: number; racks: { dx: number; w: number; h: number }[] };
 
-const ISLANDS: Island[] = [
+export const ISLANDS: Island[] = [
   { x: 40, y: 430, w: 300, racks: [{ dx: 50, w: 96, h: 170 }, { dx: 160, w: 76, h: 120 }] },
   { x: 250, y: 200, w: 170, racks: [{ dx: 46, w: 70, h: 96 }] },
   { x: 1090, y: 470, w: 320, racks: [{ dx: 60, w: 104, h: 190 }, { dx: 180, w: 84, h: 136 }] },
@@ -106,7 +106,7 @@ const ISLANDS: Island[] = [
   { x: 2100, y: 170, w: 150, racks: [{ dx: 40, w: 64, h: 86 }] },
 ];
 
-function IslandDrawing({ x, y, w, racks }: Island) {
+export function IslandDrawing({ x, y, w, racks }: Island) {
   return (
     <g>
       {/* The cloud it floats on, puffs hanging below a flat deck. */}
@@ -119,7 +119,7 @@ function IslandDrawing({ x, y, w, racks }: Island) {
   );
 }
 
-const SEA_ROWS = [
+export const SEA_ROWS = [
   { y: 760, s: 1.1, step: 230, off: 0 },
   { y: 830, s: 1.35, step: 280, off: 120 },
   { y: 910, s: 1.6, step: 330, off: 40 },
@@ -235,10 +235,10 @@ export function PortScene() {
 /* H. Orbit: a planet's rim, with servers on the rings around it.     */
 /* ------------------------------------------------------------------ */
 
-const PLANET = { cx: CX, cy: HORIZON + 1400, r: 1440 };
+export const PLANET = { cx: CX, cy: HORIZON + 1400, r: 1440 };
 const rn = (n: number) => Math.round(n * 100) / 100;
 
-function Satellite({ x, y, brand }: { x: number; y: number; brand?: boolean }) {
+export function Satellite({ x, y, brand }: { x: number; y: number; brand?: boolean }) {
   return (
     <g stroke={brand ? "var(--brand)" : undefined}>
       <rect x={x - 38} y={y - 7} width={22} height={14} rx={1} fill="var(--ground)" />
