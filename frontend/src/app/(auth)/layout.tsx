@@ -28,7 +28,8 @@ export async function generateMetadata(): Promise<Metadata> {
  *
  * The prototype has no sign-in screen, so this is derived from the system rather
  * than copied: the `--ground` page, the mark at its one size, one `Card` on
- * `--panel` at a narrow measure, centred in the opening of `AuthBackdrop`'s gate.
+ * `--panel` at a narrow measure, centred in the clear sky of `AuthBackdrop`,
+ * between its islands and above its planet.
  * The drawing gives the door some character, but it stays in the theme's line
  * colour and recedes behind the form — the signature of this product is the
  * console, not the door, and nothing here should compete with the fields.
@@ -62,7 +63,7 @@ export default async function AuthLayout({
       {/*
        * `isolate` makes this the stacking context, so the backdrop's `-z-10`
        * lands above this `bg-ground` and below everything else in it.
-       * `justify-center` puts a short screen in the gate's opening; a tall one
+       * `justify-center` puts a short screen in the backdrop's clear middle; a tall one
        * still starts at the top padding and scrolls.
        */}
       <div className="isolate flex flex-1 flex-col items-center justify-center bg-ground px-pad py-12">
