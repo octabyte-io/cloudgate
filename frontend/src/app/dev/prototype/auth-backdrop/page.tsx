@@ -8,6 +8,7 @@ import { AuthBackdrop } from "@/app/(auth)/_components/auth-backdrop";
 import { BrandMark } from "@/components/console/brand-mark";
 import { cn } from "@/lib/utils";
 
+import { AboveScene, LandingOrbitScene, RidingScene, UplinkScene } from "./_components/combos";
 import { ArchipelagoScene, ConstellationScene, FallsScene, LandingScene, RingedScene, StationScene } from "./_components/variations";
 import { AisleScene, IslandsScene, OrbitScene, PortScene } from "./_components/scenes";
 import { FleetBackdrop } from "./_components/fleet-backdrop";
@@ -24,7 +25,7 @@ import { TrailPane } from "./_components/trail-pane";
  * layout's own: `--ground`, the mark, a 400px column. Delete this folder once a
  * direction is chosen and built.
  */
-const VARIANTS = ["current", "leaves", "survey", "fleet", "trail", "aisle", "islands", "port", "orbit", "archipelago", "landing", "falls", "ringed", "constellation", "station"] as const;
+const VARIANTS = ["current", "leaves", "survey", "fleet", "trail", "aisle", "islands", "port", "orbit", "archipelago", "landing", "falls", "ringed", "constellation", "station", "above", "riding", "landorbit", "uplink"] as const;
 type Variant = (typeof VARIANTS)[number];
 
 function Prototype() {
@@ -59,6 +60,10 @@ function Prototype() {
       {v === "ringed" ? <RingedScene /> : null}
       {v === "constellation" ? <ConstellationScene /> : null}
       {v === "station" ? <StationScene /> : null}
+      {v === "above" ? <AboveScene /> : null}
+      {v === "riding" ? <RidingScene /> : null}
+      {v === "landorbit" ? <LandingOrbitScene /> : null}
+      {v === "uplink" ? <UplinkScene /> : null}
       <Link href="#" aria-label="Cloudgate" className="mb-7 flex items-center gap-2 rounded-sm">
         <BrandMark />
       </Link>

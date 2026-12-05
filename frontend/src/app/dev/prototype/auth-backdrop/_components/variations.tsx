@@ -63,7 +63,7 @@ export function ArchipelagoScene() {
  * bridges run out to the islands either side. One bridge carries packets in
  * the brand colour.
  */
-function Bridge({ x1, y1, x2, y2, live }: { x1: number; y1: number; x2: number; y2: number; live?: boolean }) {
+export function Bridge({ x1, y1, x2, y2, live }: { x1: number; y1: number; x2: number; y2: number; live?: boolean }) {
   const sag = 34;
   const mx = (x1 + x2) / 2;
   const my = (y1 + y2) / 2 + sag;
@@ -92,8 +92,8 @@ function Bridge({ x1, y1, x2, y2, live }: { x1: number; y1: number; x2: number; 
   );
 }
 
-const LANDING = { x: CX - 330, y: 690, w: 660 };
-const SIDE: Island[] = [
+export const LANDING = { x: CX - 330, y: 690, w: 660 };
+export const SIDE: Island[] = [
   { x: -40, y: 640, w: 280, racks: [{ dx: 50, w: 96, h: 170 }, { dx: 160, w: 76, h: 120 }] },
   { x: 1210, y: 650, w: 290, racks: [{ dx: 60, w: 104, h: 190 }, { dx: 180, w: 84, h: 136 }] },
   { x: 230, y: 250, w: 170, racks: [{ dx: 46, w: 70, h: 96 }] },
@@ -171,7 +171,7 @@ export function FallsScene() {
 /* Orbit                                                               */
 /* ================================================================== */
 
-function Globe({ cx, cy, r, id, lats = [0.12, 0.3, 0.52], meridians = [0.15, 0.38, 0.62, 0.85, 1] }: {
+export function Globe({ cx, cy, r, id, lats = [0.12, 0.3, 0.52], meridians = [0.15, 0.38, 0.62, 0.85, 1] }: {
   cx: number; cy: number; r: number; id: string; lats?: number[]; meridians?: number[];
 }) {
   return (
@@ -280,7 +280,7 @@ export function ConstellationScene() {
  * H4. Ground station: the same planet rim, with dishes and racks standing on
  * its curve, beaming (dashed) up to satellites in the sky.
  */
-function Dish() {
+export function Dish() {
   return (
     <g>
       <line x1={0} y1={0} x2={0} y2={-34} />
