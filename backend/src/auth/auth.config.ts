@@ -57,6 +57,7 @@ import {
   signUpState,
 } from './sign-up-state';
 import { pinInstanceOrganization } from '../rbac/instance-organization-pin';
+import { savedConsoleOrigin } from '../settings/console-origin';
 import { socketPeerFallback } from './socket-peer';
 import { refuseForeignConfirmationCallback } from './confirmation-callback';
 import { ConfirmationEmailLimit } from './confirmation-email-limit';
@@ -833,9 +834,15 @@ async function trustedOriginOwnersFor(
 
 /**
  * Every origin a browser may call `/api/auth` from on this request: `baseURL`'s
- * own, then {@link resolveTrustedOrigins}. The `before` hook below installs
- * exactly this list and {@link isOriginTrustedNow} reads it, so the console's
- * warning about its own domain and the gate that refuses it read one list.
+ * own, the saved console domain's, then {@link resolveTrustedOrigins}. The
+ * `before` hook below installs exactly this list and {@link isOriginTrustedNow}
+ * reads it, so the Console routing card and the gate read one list.
+ *
+ * The console domain's origin is trusted in every mode and on any plan,
+ * because saving the domain is the operator saying the console is served
+ * there (spec #232). It is read from the settings row on every request rather
+ * than written to anybody's Trusted origins list, so changing or clearing the
+ * domain stops trusting the old origin at once; a failed read leaves it out.
  */
 async function trustedOriginsNow(
   db: DrizzleDB,
@@ -843,9 +850,14 @@ async function trustedOriginsNow(
   configured: string[],
   owners: TrustedOriginOwners,
 ): Promise<string[]> {
+  const [consoleOrigin, resolved] = await Promise.all([
+    savedConsoleOrigin(db),
+    resolveTrustedOrigins(db, configured, owners),
+  ]);
   return [
     ...(baseURL ? [new URL(baseURL).origin] : []),
-    ...(await resolveTrustedOrigins(db, configured, owners)),
+    ...(consoleOrigin ? [consoleOrigin] : []),
+    ...resolved,
   ].filter(Boolean);
 }
 
@@ -861,16 +873,15 @@ const originOwnersOf = new WeakMap<
 
 /**
  * Whether a browser on `origin` gets past better-auth's origin check right now
- * — asked by Settings about the console's own domain, because an HTTPS
- * console that nobody can sign in to is otherwise indistinguishable from a
- * working one until somebody tries.
+ * — asked by Settings about the console's own domain, so the settings row
+ * reports the gate's answer rather than one computed beside it.
  *
  * The match is better-auth's `isTrustedOrigin`, not a comparison spelled here:
  * an owner's list may hold a wildcard, which the plugin matches and `===` would
  * not. It is run over {@link trustedOriginsNow} rather than the context's own
  * list, which is resolved once at boot (see the hook) and so would miss an
- * origin allowlisted since — `settings/console-origin.e2e-spec.ts` pins the
- * two agreeing, a runtime-allowlisted origin included.
+ * origin trusted since — `settings/console-origin.e2e-spec.ts` pins the
+ * two agreeing as the console domain is saved, changed and cleared.
  */
 export async function isOriginTrustedNow(
   auth: Auth,
@@ -997,11 +1008,13 @@ const createAuthWith = (
     ],
     secret: options.secret,
     baseURL: options.baseURL,
-    // Resolved from the database, so allowlisting an origin takes effect
-    // without a restart.
+    // Resolved from the database, so adding a Trusted origin or saving a
+    // console domain takes effect without a restart. The origin-check
+    // middleware reads this list, before the hook below runs.
     trustedOrigins: async () =>
-      resolveTrustedOrigins(
+      trustedOriginsNow(
         db,
+        options.baseURL,
         options.trustedOrigins ?? [],
         await trustedOriginOwnersFor(db, options),
       ),

@@ -113,8 +113,9 @@ const singleton = (): WebServerSettingsRow =>
 
 /**
  * The singleton's read and write, in the four calls `updateWebServerSettings`
- * makes of them. Not a Postgres — this spec is in the unit lane and the row is
- * an input to the Traefik write rather than the subject of any assertion.
+ * makes of them, and the `select … limit 1` the boot reconcile reads it with.
+ * Not a Postgres — this spec is in the unit lane and the row is an input to the
+ * Traefik write rather than the subject of any assertion.
  */
 function fakeDb(row: WebServerSettingsRow) {
   let stored = row;
@@ -122,6 +123,11 @@ function fakeDb(row: WebServerSettingsRow) {
     query: {
       webServerSettings: { findFirst: () => Promise.resolve(stored) },
     },
+    select: () => ({
+      from: () => ({
+        orderBy: () => ({ limit: () => Promise.resolve([stored]) }),
+      }),
+    }),
     update: () => ({
       set: (patch: Partial<WebServerSettingsRow>) => ({
         where: () => ({
@@ -144,16 +150,14 @@ describe('SettingsService.assignDomain, and the console router check', () => {
   let status: TraefikConfigStatusService;
   let settings: SettingsService;
   let writeConfig: jest.Mock;
+  let onDisk: Map<string, FileConfig>;
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-    traefikLog();
-
+  /** A `SettingsService` over this singleton, the files and the exec seam. */
+  const build = (row: WebServerSettingsRow) => {
     // The watched files, as the file provider would find them: what the save
     // writes is what the check then reads back, so the router names and the
     // middleware chain under test come from `createWebServerConfig` rather than
     // from literals here.
-    const onDisk = new Map<string, FileConfig>();
     const writer = {
       loadOrCreateConfig: jest.fn((name: string) =>
         Promise.resolve(onDisk.get(name) ?? emptyConfig()),
@@ -174,7 +178,7 @@ describe('SettingsService.assignDomain, and the console router check', () => {
     );
 
     settings = new SettingsService(
-      fakeDb(singleton()),
+      fakeDb(row),
       {
         checkInstanceAuthority: jest.fn(() => Promise.resolve()),
       } as unknown as PermissionService,
@@ -188,6 +192,7 @@ describe('SettingsService.assignDomain, and the console router check', () => {
       new ConfigService<Env, true>({
         CLOUDGATE_PUBLIC_HOST: '198.51.100.7',
         CONSOLE_PORT: 3000,
+        PORT: 4000,
       }),
       {} as unknown as LicenseService,
       // Whether the new domain's origin is trusted is another check's, and
@@ -197,6 +202,13 @@ describe('SettingsService.assignDomain, and the console router check', () => {
       } as unknown as ConsoleOriginService,
       { isHosted: false } as unknown as InstanceMode,
     );
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    traefikLog();
+    onDisk = new Map<string, FileConfig>();
+    build(singleton());
   });
 
   const save = () =>
@@ -285,5 +297,85 @@ describe('SettingsService.assignDomain, and the console router check', () => {
       { platformOwned: true },
     );
     expect(status.consoleStatus()?.state).toBe('unavailable');
+  });
+
+  /**
+   * The live screens' sockets on the console domain (#233). The console
+   * proxies REST but not WebSockets, so without these routers every live
+   * screen on the domain stays blank.
+   */
+  describe('the socket routers', () => {
+    const SOCKET_RULE =
+      'Host(`console.testgc.octabyte.app`) && (Path(`/listen-deployment`) || Path(`/listen-server-setup`) || Path(`/listen-docker-stats-monitoring`) || Path(`/docker-container-logs`) || Path(`/docker-container-terminal`) || Path(`/terminal`))';
+    const BACKEND = 'http://198.51.100.7:4000';
+
+    it("writes the socket routers beside the Gateway's, with the domain's certificate settings", async () => {
+      await save();
+
+      const routers = onDisk.get('cloudgate')?.http?.routers ?? {};
+      expect(routers['cloudgate-router-gateway']).toBeDefined();
+      expect(routers['cloudgate-router-realtime']).toEqual({
+        rule: SOCKET_RULE,
+        service: 'cloudgate-service-realtime',
+        entryPoints: ['web'],
+        middlewares: ['redirect-to-https'],
+      });
+      expect(routers['cloudgate-router-realtime-secure']).toEqual({
+        rule: SOCKET_RULE,
+        service: 'cloudgate-service-realtime',
+        entryPoints: ['websecure'],
+        tls: { certResolver: 'letsencrypt' },
+      });
+      expect(
+        onDisk.get('cloudgate')?.http?.services?.['cloudgate-service-realtime'],
+      ).toEqual({ loadBalancer: { servers: [{ url: BACKEND }] } });
+    });
+
+    it('removes them when the domain is cleared', async () => {
+      await save();
+
+      await settings.assignDomain(ctx, { host: '', certificateType: 'none' });
+
+      expect(onDisk.has('cloudgate')).toBe(false);
+    });
+
+    it('writes them at boot for a domain saved before them, without a new save', async () => {
+      // `dynamic/cloudgate.yml` as an instance that saved its domain after the
+      // Gateway's routers and before the sockets' left it.
+      onDisk.set('cloudgate', {
+        http: {
+          routers: {
+            'cloudgate-router-app': {
+              rule: 'Host(`console.testgc.octabyte.app`)',
+              service: 'cloudgate-service-app',
+              entryPoints: ['web'],
+              middlewares: ['redirect-to-https'],
+            },
+            'cloudgate-router-gateway': {
+              rule: 'Host(`console.testgc.octabyte.app`) && PathPrefix(`/ai/`)',
+              service: 'cloudgate-service-gateway',
+              entryPoints: ['web'],
+              middlewares: ['redirect-to-https'],
+            },
+          },
+          services: {},
+        },
+      });
+      build({
+        ...singleton(),
+        host: 'console.testgc.octabyte.app',
+        https: true,
+        certificateType: 'letsencrypt',
+      });
+
+      await settings.onApplicationBootstrap();
+
+      const routers = onDisk.get('cloudgate')?.http?.routers ?? {};
+      expect(routers['cloudgate-router-realtime']?.rule).toBe(SOCKET_RULE);
+      expect(routers['cloudgate-router-realtime-secure']).toMatchObject({
+        rule: SOCKET_RULE,
+        tls: { certResolver: 'letsencrypt' },
+      });
+    });
   });
 });

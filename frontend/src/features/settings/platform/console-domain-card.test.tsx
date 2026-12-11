@@ -9,7 +9,6 @@ import {
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { licenseApi } from "@/lib/api/endpoints/license";
 import { settingsApi } from "@/lib/api/endpoints/settings";
 
 const useActiveOrganizationId = vi.hoisted(() => vi.fn());
@@ -31,29 +30,12 @@ afterEach(() => {
   useActiveOrganizationId.mockReset();
 });
 
-/**
- * The card as the Platform section mounts it, plus the write it makes.
- *
- * `licensed` is the third boundary, `GET /license/status`: the origin notice
- * names a different route with and without a licence. Left `undefined`
- * the read never answers, which is the in-flight state the notice has to be
- * honest about too.
- */
-function mount(licensed?: boolean) {
+/** The card as the Platform section mounts it, plus the write it makes. */
+function mount() {
   useActiveOrganizationId.mockReturnValue({
     organizationId: "org-1",
     pending: false,
   });
-  vi.spyOn(licenseApi, "status").mockImplementation(() =>
-    licensed === undefined
-      ? new Promise(() => {})
-      : Promise.resolve({
-          licensed,
-          status: licensed ? "active" : "inactive",
-          validUntil: null,
-          features: [],
-        } as never),
-  );
   const assignDomain = vi
     .spyOn(settingsApi, "assignDomain")
     .mockResolvedValue({} as never);
@@ -137,77 +119,48 @@ describe("AssignDomainCard", () => {
 });
 
 /**
- * The constraint a save walks an operator into, said before the save.
+ * What a save leaves to do: nothing but DNS (spec #232).
  *
- * Saving a console domain produced an HTTPS console on which every sign-in was
- * refused `403 INVALID_ORIGIN`, and this card said nothing about origins, the
- * API or sign-in. The notice has two halves because there are two constraints
- * and only one of them is an allowlist: the backend must trust the origin, and
- * the live screens need `CLOUDGATE_API_URL` changed to match, which is a
- * restart of the console and not a rebuild (ADR-0082).
+ * The backend trusts the saved domain's origin for sign-in on any plan, so the
+ * card no longer warns that nobody can sign in there or names a license, an
+ * env file or a restart.
  */
-describe("AssignDomainCard's origin notice", () => {
+describe("AssignDomainCard's host hint", () => {
   const text = () => document.body.textContent ?? "";
 
-  it("says before the save that signing in there needs the origin trusted, and that saving does not add it", () => {
-    mount();
-
-    expect(text()).toContain(
-      "Nobody can sign in on this domain until the backend trusts its origin",
-    );
-    expect(text()).toContain("saving does not add it");
-  });
-
-  it("says the live screens need CLOUDGATE_API_URL changed and the console restarted, which no allowlist cures", () => {
-    mount();
-
-    expect(text()).toContain("CLOUDGATE_API_URL");
-    expect(text()).toContain("then restart the console");
-    expect(text()).not.toContain("rebuild");
-  });
-
-  it("names the Trusted origins card, and no restart, on a licensed Organization", async () => {
-    mount(true);
-
-    await waitFor(() =>
-      expect(text()).toContain("which takes effect at once with no restart"),
-    );
-    expect(
-      screen.getByRole("link", { name: "Settings → Single sign-on" }).getAttribute("href"),
-    ).toBe("/settings/sso");
-    expect(text()).not.toContain("restart the backend");
-  });
-
-  it("says plainly that the card needs a license, and names the env file and restart, on an unlicensed one", async () => {
-    mount(false);
-
-    await waitFor(() =>
-      expect(text()).toContain(
-        "needs an enterprise license and this Organization has none",
-      ),
-    );
-    expect(text()).toContain("TRUSTED_ORIGINS");
-    expect(text()).toContain("restart the backend");
-  });
-
-  it("names both routes while the license is not known", () => {
-    mount();
-
-    expect(text()).toContain(
-      "which takes effect at once and needs an enterprise license. Without a license,",
-    );
-  });
-
-  it("names the origin a browser will send for the host as it is typed", () => {
+  it("says the domain is ready once DNS resolves", () => {
     mount();
 
     fireEvent.change(screen.getByLabelText(/Host/), {
-      target: { value: "Panel.Example.com" },
+      target: { value: "panel.example.com" },
     });
 
-    // Lower-cased, as the browser sends it and better-auth compares it.
     expect(text()).toContain(
-      "Browsers signing in there send the origin http://panel.example.com.",
+      "Point a DNS record at this machine first. Once it resolves, the console is ready there, sign-in included.",
     );
+  });
+
+  it("says nothing about sign-in being refused, a license, TRUSTED_ORIGINS or a restart", () => {
+    mount();
+
+    expect(text()).not.toContain("Nobody can sign in");
+    expect(text()).not.toContain("Trusted origins");
+    expect(text()).not.toContain("TRUSTED_ORIGINS");
+    expect(text()).not.toContain("license");
+    expect(text()).not.toContain("restart");
+  });
+
+  it("says nothing about CLOUDGATE_API_URL, since a page on the domain dials its own origin", () => {
+    mount();
+
+    expect(text()).not.toContain("CLOUDGATE_API_URL");
+  });
+
+  it("says an empty host removes the router", () => {
+    mount();
+
+    fireEvent.change(screen.getByLabelText(/Host/), { target: { value: "" } });
+
+    expect(text()).toContain("Leaving it empty removes the router.");
   });
 });

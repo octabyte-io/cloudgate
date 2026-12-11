@@ -756,6 +756,7 @@ describe('Cloudgate CLI (e2e)', () => {
         product: 'cloudgate',
         version,
         apiUrl: apiOrigin,
+        consoleOrigin: null,
         mode: 'self-hosted',
       });
 

@@ -43,6 +43,9 @@ const API_SERVICE = `${HOSTED_CONFIG_NAME}-api`;
  * string carries its parameters, and Traefik's `Path` ignores the query), and
  * a prefix such as `/terminal` would also take any console page starting with
  * those letters.
+ *
+ * `createWebServerConfig` routes a saved console domain's sockets on this same
+ * rule, imported rather than copied.
  */
 export const REALTIME_RULE = REALTIME_GATEWAY_PATHS.map(
   (path) => `Path(\`${path}\`)`,

@@ -4,6 +4,7 @@ import { parse } from 'yaml';
 import { runHostedTraefikConfig } from '../../src/commands/hosted-traefik-config';
 import { REALTIME_GATEWAY_PATHS } from '../../src/realtime/gateway-paths';
 import type { FileConfig } from '../../src/traefik/config/file-types';
+import { upstream } from './traefik-route';
 
 /**
  * The Hosted instance's Traefik routing, as `deploy/install.sh` writes
@@ -34,56 +35,6 @@ function written(): FileConfig {
   ]);
   expect(result.code).toBe(0);
   return parse(result.out) as FileConfig;
-}
-
-/**
- * Where Traefik sends a request: the matching routers on the entry point, the
- * longest rule first (Traefik's default priority), to its service's server.
- * The rules here use only Host, Path, PathPrefix, `&&`, `||` and parentheses.
- */
-function upstream(
-  config: FileConfig,
-  entryPoint: 'web' | 'websecure',
-  host: string,
-  pathname: string,
-): { url: string; router: string } | null {
-  const routers = Object.entries(config.http?.routers ?? {})
-    .filter(([, router]) => router.entryPoints?.includes(entryPoint))
-    .sort(([, a], [, b]) => b.rule.length - a.rule.length);
-  for (const [name, router] of routers) {
-    const expression = router.rule
-      .replace(/Host\(`([^`]*)`\)/g, (_, h: string) => String(h === host))
-      .replace(/PathPrefix\(`([^`]*)`\)/g, (_, p: string) =>
-        String(pathname.startsWith(p)),
-      )
-      .replace(/Path\(`([^`]*)`\)/g, (_, p: string) => String(pathname === p));
-    if (evaluate(expression)) {
-      const service = config.http?.services?.[router.service];
-      return { url: service!.loadBalancer!.servers[0].url, router: name };
-    }
-  }
-  return null;
-}
-
-/** A rule reduced to `true`/`false`, `&&`, `||` and parentheses, evaluated. */
-function evaluate(expression: string): boolean {
-  let e = expression.replace(/\s+/g, '');
-  expect(e).toMatch(/^[truefals&|()]+$/);
-  for (;;) {
-    const next = e
-      .replace(/\((true|false)\)/g, '$1')
-      .replace(/(true|false)&&(true|false)/g, (_, a: string, b: string) =>
-        String(a === 'true' && b === 'true'),
-      )
-      .replace(
-        /(?<!&&)(true|false)\|\|(true|false)(?!&&)/g,
-        (_, a: string, b: string) => String(a === 'true' || b === 'true'),
-      );
-    if (next === e) break;
-    e = next;
-  }
-  if (e !== 'true' && e !== 'false') throw new Error(`cannot reduce ${e}`);
-  return e === 'true';
 }
 
 describe('runHostedTraefikConfig', () => {
@@ -170,9 +121,10 @@ describe('runHostedTraefikConfig', () => {
 
 /**
  * The census that keeps the list honest: every `@WebSocketGateway` in the
- * backend is one of the paths the Hosted instance routes to the API, and every
- * listed path is a gateway. A seventh gateway left off the list would be sent
- * to the console on the Hosted instance and never connect.
+ * backend is one of the paths the Hosted instance and a saved console domain
+ * route to the API (`web-server.spec.ts` asks the latter), and every listed
+ * path is a gateway. A seventh gateway left off the list would be sent to the
+ * console on either and never connect.
  */
 describe('REALTIME_GATEWAY_PATHS', () => {
   it('is exactly the paths the backend’s WebSocket gateways answer on', () => {

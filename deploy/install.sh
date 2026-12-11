@@ -869,9 +869,12 @@ BETTER_AUTH_URL=${CONSOLE_ORIGIN}
 # Cloudgate CLI can reach the WebSockets the console does not proxy.
 CLOUDGATE_API_URL=${API_ORIGIN}
 # Both origin lists stay empty on purpose. BETTER_AUTH_URL's own origin is
-# trusted for free; adding a second one would let sign-in succeed at an address
-# whose console CLOUDGATE_API_URL points elsewhere, producing a console that
-# signs you in and then shows no logs.
+# trusted for free, and so is a console domain saved under Settings -> Instance,
+# on any plan and with no edit here or restart: Traefik routes its live-screen
+# sockets to this service, and a page opened there dials its own origin. Name an
+# origin here only for another address, such as a reverse proxy of your own,
+# whose console must dial an API on that same hostname, or it signs you in and
+# then shows no logs.
 TRUSTED_ORIGINS=
 CORS_ALLOWED_ORIGINS=
 CLOUDGATE_DIRECTORY=${CLOUDGATE_DIR}

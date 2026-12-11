@@ -177,7 +177,10 @@ export interface InstanceEndpoints {
  *
  * **WebSockets go to the API's own origin**, which that answer advertises as
  * `apiUrl`: the console proxies none (`frontend/server.mjs`), and the
- * browser dials them at the same origin (`CLOUDGATE_API_URL`). A streaming
+ * browser dials them at the same origin. The backend names it for the host
+ * the CLI asked on: a saved console domain's own origin there, where Traefik
+ * sends the socket paths to the API, and `CLOUDGATE_API_URL` anywhere else,
+ * so either address streams. A streaming
  * command passes the answer `checkInstance` returned; no caller assembles a
  * URL of its own.
  *

@@ -20,6 +20,10 @@ Every install and upgrade cloned the repository into `/opt/cloudgate` and built 
 
 `E2E (release)` no longer runs the e2e suite and `test:db` itself. They run, split eight ways, on every push to `main` (`e2e-shards.yml`), and a release tag points at a commit on `main` (`deploy/version-gate.sh`). Its `shards` job waits for that commit's `E2E` run and passes only when it passed; when the run was cancelled by a newer push, or there is none, it starts one on the tag and waits for that. The rule above is unchanged: a version is published only when the e2e suite passed on its exact commit. Only where it ran changed. What this gives up is the one-runner record of the whole suite's memory the release run kept; each shard still sees its own eighth. The release run had taken 34 to 43 minutes to repeat the answer the push already had.
 
+## Amended 2026-12-11: a page on the saved console domain dials that domain
+
+[ADR-0098](0098-a-saved-console-domain-carries-the-live-screens-and-is-trusted-for-sign-in-on-any-plan.md) reverses the rejected option "the browser derives the API address from its own location" below, for the saved console domain only. The console server, not the browser, chooses per request: a page served on the saved console domain is handed that domain's origin as the API's, and a page served anywhere else is handed `CLOUDGATE_API_URL` as above. `GET /settings/about` answers the CLI's `apiUrl` by the same rule. `CLOUDGATE_API_URL` is still read at start and still required.
+
 ## Considered Options
 
 - **Docker images on ghcr.io for the backend and console.** Rejected: the backend drives the host's Docker, Traefik, OpenTofu and SSH, so containerising it changes how the whole platform host works, not just how it is delivered.

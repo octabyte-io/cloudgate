@@ -245,9 +245,10 @@ Cloudgate has six WebSocket gateways — deployment logs, container logs, contai
 So:
 
 - `http://<host>:3000` (console) and `http://<host>:4000` (API) — **one host, two ports.** The cookie set by the API is sent on the WebSocket dialled at `ws://<host>:4000`. All six gateways carry frames. Verified: all six, in a real browser, cross-origin, cookie-only.
-- `console.example.com` and `api.example.com` — **two hosts.** Once the backend trusts the console's origin (a stock install does not — see [below](#a-console-domain-is-a-second-hostname-and-a-stock-install-refuses-sign-in-on-it)), sign-in works and REST works. Every live feed opens and closes silently, and nothing on screen tells you why.
+- `console.example.com` and `api.example.com` — **two hosts.** Once the backend trusts the console's origin, sign-in works and REST works. Every live feed opens and closes silently, and nothing on screen tells you why.
+- A saved **console domain** — **one host again.** Traefik sends the six gateway paths on that host to the API, and a page opened there dials its own origin, so the cookie is carried. See [below](#a-console-domain-works-on-its-own-with-no-env-edit-or-restart).
 
-`CLOUDGATE_API_URL` in `/etc/default/cloudgate-console` is what sets this. The console reads it **when it starts**, not when it is built, and hands it to every page (ADR-0082): one build serves any address, and changing it is a restart:
+`CLOUDGATE_API_URL` in `/etc/default/cloudgate-console` is what sets this for every address but a saved console domain. The console reads it **when it starts**, not when it is built, and hands it to every page opened anywhere else (ADR-0082): one build serves any address, and changing it is a restart:
 
 ```bash
 systemctl restart cloudgate-console
@@ -255,7 +256,7 @@ systemctl restart cloudgate-console
 
 A console with no `CLOUDGATE_API_URL`, or one that does not start with `http://` or `https://`, does not start at all: `journalctl -u cloudgate-console` shows a sentence naming the variable. It used to fall back to `http://localhost:4000`, which made every operator's browser dial its own machine.
 
-The Cloudgate CLI needs the same origin for its log streams, so the backend advertises it too: `CLOUDGATE_API_URL` in `/etc/default/cloudgate-backend`, which the install script writes with the same value, is what the public `GET /settings/about` answers as `apiUrl`. Move the API and you change both files and restart both units.
+The Cloudgate CLI needs the same origin for its log streams, so the backend advertises it too: the public `GET /settings/about` answers it as `apiUrl`. Asked on the saved console domain, that is the domain's own origin; asked anywhere else, it is `CLOUDGATE_API_URL` in `/etc/default/cloudgate-backend`, which the install script writes with the same value as the console's. So the CLI streams on whichever address it logged in to. Move the API and you change both files and restart both units.
 
 ### A hostname under an HSTS-preloaded domain needs HTTPS
 
@@ -263,16 +264,14 @@ Chrome, and every browser that uses the HSTS preload list, forces HTTPS for whol
 
 The install serves the console and the API over plain HTTP, so a public host under such a domain gives a console no browser can open. Either name the host by its IP address or by a name under a domain that is not preloaded, or put HTTPS in front of both ports (a reverse proxy with a certificate, keeping one hostname for the reason above) and point `CLOUDGATE_API_URL` at the `https://` address. The Hosted instance is unaffected: Traefik serves it over HTTPS.
 
-### A console domain is a second hostname, and a stock install refuses sign-in on it
+### A console domain works on its own, with no env edit or restart
 
-Settings → Instance → **Console domain** writes the console's routers into `dynamic/cloudgate.yml`, and with Let's Encrypt Traefik has a real certificate within seconds — so `https://console.example.com` answers. **Every sign-in there is then refused `403 INVALID_ORIGIN`**. better-auth lets a browser in only from an origin it trusts: `BETTER_AUTH_URL`'s own, the ones `TRUSTED_ORIGINS` names, and the ones an owner has added under **Trusted origins** — and the installer leaves `TRUSTED_ORIGINS` empty on purpose. The Console domain card says this before the save, and the **Console routing** card under it says whether the saved domain's origin is trusted yet; the backend works that out from the same three lists the refusal uses.
+Settings → Instance → **Console domain** is the whole job, on any plan. Saving it writes the console's routers into `dynamic/cloudgate.yml`, and beside them a router on the same host for the six gateway paths, sent to the API. Once DNS resolves and, with Let's Encrypt, Traefik has its certificate, `https://console.example.com` answers and:
 
-Two separate things stand between that hostname and a working console:
+- **Sign-in works there.** The backend trusts the saved console domain's origin (scheme and host, as the browser sends it) for as long as it is saved, on top of `BETTER_AUTH_URL`'s own origin, `TRUSTED_ORIGINS` and an owner's **Trusted origins**. It needs no licence and is never written into any of those lists. Changing or clearing the domain stops trusting the old one.
+- **The live screens stream there.** A page opened on the console domain is handed its own origin to dial, not `CLOUDGATE_API_URL`, and Traefik routes the gateway paths on that host to the API, so the session cookie is carried. The console asks the backend for the saved domain over loopback, a few seconds at a time, so a page opened just after a save already dials it; if that read fails, pages dial `CLOUDGATE_API_URL` as before.
 
-1. **Trust its origin** — scheme and host, as the browser sends it (`https://console.example.com`). Either under Settings → Single sign-on → **Trusted origins**, from the address the console already works on, which takes effect at once and needs an enterprise licence; or, without one, in `TRUSTED_ORIGINS` in `/etc/default/cloudgate-backend`, followed by `systemctl restart cloudgate-backend`. Sign-in and every ordinary screen then work there.
-2. **The live screens need the API on the same hostname**, for the cookie reason above: set `CLOUDGATE_API_URL` in `/etc/default/cloudgate-console` to an API address on it and `systemctl restart cloudgate-console`; no rebuild is needed. The routers the Console domain card writes send the hostname to the console only; nothing routes the API there, so on a stock install the live screens stay blank on the console domain even once sign-in works.
-
-Cloudgate does not trust the console domain on save, and that is the installer's reasoning rather than an omission: doing the first without the second is exactly "a console that signs you in and then shows no logs", and the backend cannot see whether you have done the second.
+The install address (`http://<host>:3000`) keeps working as it did, live screens included, so a DNS mistake on the domain never locks you out. `TRUSTED_ORIGINS` is still the way to trust an origin other than the console domain, such as a reverse proxy of your own.
 
 **The console is a proxy in front of the API, whether or not you think of it as one.** `/api/auth/*` and `/backend/*` are Next *rewrites*, and a rewrite to an external destination is a server-side proxy: the browser never opens a socket to the API for those paths, this process does. That is why the install ships `TRUST_PROXY=loopback` and why the console forwards the browser's address in `x-forwarded-for` — without both, every console user's session records the host's own address and they all share one sign-in rate-limit budget. The console reaches the API over loopback (`BACKEND_INTERNAL_ORIGIN`), so that traffic never touches the public interface. If you put a reverse proxy in front of the console, route `/api/auth/*` and `/backend/*` at the API directly rather than through the console: the console **replaces** whatever chain it receives with its own peer, which on the topology above is the correct rule and behind another proxy would overwrite that proxy's chain with its address. The Hosted instance is the one exception the install sets up itself: Traefik is in front there, so `HOSTED_MODE=true` writes `CONSOLE_TRUSTED_PROXY` (the docker_gwbridge subnet Traefik reaches the console from) into `/etc/default/cloudgate-console`, and a request from inside that range keeps the single address Traefik appended; anything else is still replaced.
 

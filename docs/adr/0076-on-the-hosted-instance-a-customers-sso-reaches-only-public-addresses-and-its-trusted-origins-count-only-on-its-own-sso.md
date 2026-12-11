@@ -14,6 +14,10 @@ In every mode, "Trust this issuer" now cures only `discovery_untrusted_origin`. 
 
 A Self-hosted instance is otherwise unchanged: one operator owns every Organization there (ADR-0051's reasoning), its lists stay merged, and pointing SSO at an internal IdP is what the allowlist is for.
 
+## Amended 2026-12-11: the saved console domain's origin is trusted everywhere, in every mode
+
+[ADR-0098](0098-a-saved-console-domain-carries-the-live-screens-and-is-trusted-for-sign-in-on-any-plan.md) adds a source to the list above: the origin of the console domain saved under Settings → Instance, read from the settings row on every request, on the Hosted instance as on a Self-hosted one. Being on the one list, it is also an origin the SSO plugin may fetch an identity provider from. It is set only with instance authority and is not anybody's Trusted origins list; a customer's issuer and endpoints are still held to public addresses as above.
+
 ## Considered Options
 
 - **Route the plugin's fetches through `OutboundAddressGuard.fetchFor`.** Preferred, and not possible: the plugin takes no fetch, hook or dispatcher. It calls `betterFetch`, better-auth's `fetchRefusingRedirects` and jose's `createRemoteJWKSet` directly. Every one of those refuses redirects, so a public endpoint cannot bounce the box inward; what remains is the moment between this check's DNS lookup and the plugin's own, which a name with a very short TTL could use. That moment is closed by a scoped fetch instead: `AuthController` runs a Hosted customer's SSO routes inside `OutboundAddressGuard.runWithGuardedFetch` (`auth/sso-dial-scope.ts`), which, for that request's async scope only, gives `globalThis.fetch` the guard's own dispatcher. `betterFetch` and jose read `globalThis.fetch` at every call, so the plugin's discovery, token, userinfo and JWKS connections dial the address the guard checked, and every other fetch in the process keeps the default dispatcher. The Instance organization's SSO is not scoped, as it is exempt everywhere else.

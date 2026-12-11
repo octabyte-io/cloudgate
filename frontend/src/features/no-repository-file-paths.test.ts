@@ -140,7 +140,7 @@ describe("no-repository-file-paths", () => {
       const walked = files.map((file) => relative(SRC, file));
       expect(walked.length).toBeGreaterThanOrEqual(500);
       expect(walked).toContain(
-        join("features", "settings", "platform", "console-origin-remedy.tsx"),
+        join("features", "settings", "platform", "console-domain-card.tsx"),
       );
       expect(walked.some((file) => file.startsWith(join("app", "dev")))).toBe(
         false,

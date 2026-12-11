@@ -4,7 +4,6 @@ import { SettingsCard } from "@/components/console/settings-card";
 
 import { hostnameField } from "@/lib/forms/hostname";
 
-import { ConsoleOriginRemedy, LiveScreensCaveat } from "./console-origin-remedy";
 import { useInstanceGate, usePlatformMutations } from "./use-platform";
 
 /**
@@ -17,17 +16,9 @@ import { useInstanceGate, usePlatformMutations } from "./use-platform";
  * leaving somebody to find out by pressing Save on a form they were only
  * looking at.
  *
- * **The notice above the fields is the other thing a save does not do**
- * Saving writes
- * the routers and Traefik issues a real certificate, so the console is served
- * on the new name over HTTPS — and every sign-in there is refused
- * `403 INVALID_ORIGIN` until the backend trusts that origin, which a stock
- * install deliberately does not. Trusting it on save was rejected for the
- * installer's reason: a trusted origin whose `CLOUDGATE_API_URL` was never
- * changed signs the operator in to a console whose live screens are dead, and
- * this form cannot see whether that change and its restart happened. So the
- * card says both halves before the save, and the Console routing card below
- * reports whether the saved domain's origin is trusted yet.
+ * **Saving is the whole job, once DNS resolves.** The backend trusts the saved
+ * domain's origin for sign-in on any plan, read from this row on every request
+ * (spec #232), so the hint says what is left to do and nothing more.
  */
 export function AssignDomainCard({
   host,
@@ -88,8 +79,8 @@ export function AssignDomainCard({
           optional: true,
           mono: true,
           placeholder: "console.example.com",
-          hint: signInOrigin(values)
-            ? `Point a DNS record at this machine first. Browsers signing in there send the origin ${signInOrigin(values)}.`
+          hint: values.host.trim()
+            ? "Point a DNS record at this machine first. Once it resolves, the console is ready there, sign-in included."
             : "Point a DNS record at this machine first. Leaving it empty removes the router.",
         },
         { kind: "switch", name: "https", label: "Serve it over HTTPS" },
@@ -132,40 +123,6 @@ export function AssignDomainCard({
       }
       savedMessage="The console's domain is saved."
       footer="Saving rewrites dynamic/cloudgate.yml, which Traefik picks up within seconds. Saving with the host empty deletes that file, and the console stops being served on a name."
-    >
-      <div className="rounded-lg border border-warn-line bg-warn-tint px-3.5 py-2.5 text-meta text-tx">
-        <p>
-          <strong className="font-semibold">
-            Nobody can sign in on this domain until the backend trusts its
-            origin
-          </strong>{" "}
-          — and saving does not add it. The console is served there, over HTTPS
-          if you ask for it, and every sign-in is refused.{" "}
-          <ConsoleOriginRemedy origin="the domain's origin" />
-        </p>
-        <p className="mt-1.5 text-tx-2">
-          <LiveScreensCaveat />
-        </p>
-      </div>
-    </SettingsCard>
+    />
   );
-}
-
-/**
- * The origin a browser on the typed host sends — scheme and host, no port,
- * because the routers sit on Traefik's 80 and 443. `undefined` while the box
- * holds nothing a URL can be made of, so the hint never shows a half-typed
- * origin as fact.
- */
-function signInOrigin(values: {
-  host: string;
-  https: boolean;
-}): string | undefined {
-  const host = values.host.trim();
-  if (!host) return undefined;
-  try {
-    return new URL(`${values.https ? "https" : "http"}://${host}`).origin;
-  } catch {
-    return undefined;
-  }
 }
