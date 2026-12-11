@@ -160,7 +160,7 @@ or any machine it can reach over SSH. `CONTEXT.md` is the full glossary.
 
 ## Install
 
-On a bare Ubuntu 24.04 or 26.04 amd64 machine:
+On a bare Ubuntu 24.04 or 26.04 amd64 machine (a newer Ubuntu installs too, with a warning):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/octabyte-io/cloudgate/main/install.sh | sudo sh

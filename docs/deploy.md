@@ -10,7 +10,7 @@ What broke on a real install is written down here as well as what worked: see [K
 
 | | |
 |---|---|
-| Host | Ubuntu 24.04 or 26.04 on amd64 (one version tarball serves both; anything else is refused by name). arm64 is accepted for the Hosted instance only, with `HOSTED_MODE=true` ([§11](#on-an-arm-box), ADR-0088); a Self-hosted install on Arm is refused, naming the CPU, before anything changes. **2 vCPU / 4 GB / 40 GB** is enough and was what this was proved on |
+| Host | Ubuntu 24.04 or 26.04 on amd64, the LTS releases Cloudgate is tested on (one version tarball serves both). Any newer Ubuntu, such as 24.10, 25.04 or 26.10, installs with a warning that it is not tested; use an LTS release for a production host. An older Ubuntu or another distribution is refused by name, unless `CLOUDGATE_SKIP_OS_CHECK=1` is set, which installs anyway, untested and at your own risk (ADR-0097). arm64 is accepted for the Hosted instance only, with `HOSTED_MODE=true` ([§11](#on-an-arm-box), ADR-0088); a Self-hosted install on Arm is refused, naming the CPU, before anything changes. **2 vCPU / 4 GB / 40 GB** is enough and was what this was proved on |
 | Access | root over SSH |
 | Ports open inbound | 22, 80, 443, 3000, 4000 |
 | DNS | none required — `sslip.io` resolves `<name>.<ip>.sslip.io` to `<ip>`, which is how deployed apps were reached |
@@ -34,9 +34,10 @@ That is the repository's root `install.sh`. It installs a **Cloudgate version** 
 tested version of Cloudgate, `vX.Y.Z`, published as a prebuilt tarball on the GitHub Release for
 its tag once its E2E run was green. Nothing is cloned and nothing is built on the host. The script:
 
-1. checks the platform host is Ubuntu 24.04 or 26.04 on amd64 (ADR-0085), and stops, naming both, on any
-   other release, and naming the CPU on any other CPU; arm64 passes only with `HOSTED_MODE=true`
-   (ADR-0088);
+1. checks the platform host is Ubuntu 24.04 or 26.04 on amd64 (ADR-0085); warns and carries on on
+   any newer Ubuntu, and stops, naming both, on an older Ubuntu or another distribution unless
+   `CLOUDGATE_SKIP_OS_CHECK=1` is set (ADR-0097); and stops naming the CPU on any other CPU, where
+   arm64 passes only with `HOSTED_MODE=true` (ADR-0088);
 2. finds the version: the one `CLOUDGATE_VERSION` names, or else the latest one published (the
    highest `vX.Y.Z` among the repository's releases that carries the platform host's own CPU's tarball, its
    `.sha256` and its `.sha256.sig`; the CLI's `cli-v*` releases are never one);

@@ -374,8 +374,9 @@ describe('install.sh (the one-command install)', () => {
 
   /**
    * One tarball, built on 24.04, installs on Ubuntu 24.04 and 26.04 amd64
-   * (ADR-0085); every other Ubuntu version or distribution is refused by name,
-   * before anything is downloaded.
+   * (ADR-0085). Any other Ubuntu from 24.04 up installs with a warning
+   * (ADR-0097); an older Ubuntu or another distribution is refused by name,
+   * before anything is downloaded, unless CLOUDGATE_SKIP_OS_CHECK=1.
    */
   describe('the Ubuntu versions it installs on', () => {
     function hostOs(content: string) {
@@ -396,11 +397,32 @@ describe('install.sh (the one-command install)', () => {
       );
     });
 
+    it.each(['24.10', '25.04', '26.10', '28.04'])(
+      'installs on Ubuntu %s, warning that it is not a tested Ubuntu version',
+      (version) => {
+        hostOs(`ID=ubuntu\nVERSION_ID="${version}"\n`);
+        releases('v0.10.0');
+        publish('0.10.0');
+
+        const fresh = install();
+
+        expect(fresh.status).toBe(0);
+        expect(fresh.stderr).toContain(
+          `Warning: this platform host is Ubuntu ${version}, which is not one of the Ubuntu versions Cloudgate is tested on`,
+        );
+        expect(called()).toContain(
+          `deploy/install.sh 0.10.0 from ${root}/opt/cloudgate.next`,
+        );
+      },
+    );
+
     it.each([
       ['Ubuntu 22.04', 'ID=ubuntu\nVERSION_ID="22.04"\n', 'ubuntu 22.04'],
+      ['Ubuntu 23.10', 'ID=ubuntu\nVERSION_ID="23.10"\n', 'ubuntu 23.10'],
       ['Debian 12', 'ID=debian\nVERSION_ID="12"\n', 'debian 12'],
+      ['no os-release', '', 'unknown unknown'],
     ])(
-      'refuses %s, naming 24.04 and 26.04, before downloading anything',
+      'refuses %s, naming 24.04 and 26.04 and the override, before downloading anything',
       (_, content, found) => {
         hostOs(content);
         releases('v0.10.0');
@@ -412,8 +434,31 @@ describe('install.sh (the one-command install)', () => {
         expect(refused.stderr).toContain(
           `Cloudgate installs on Ubuntu 24.04 or 26.04; this platform host is ${found}.`,
         );
+        expect(refused.stderr).toContain('CLOUDGATE_SKIP_OS_CHECK=1');
         expect(called()).toBe('');
         expect(opt()).toEqual([]);
+      },
+    );
+
+    it.each([
+      ['Ubuntu 22.04', 'ID=ubuntu\nVERSION_ID="22.04"\n', 'ubuntu 22.04'],
+      ['Debian 12', 'ID=debian\nVERSION_ID="12"\n', 'debian 12'],
+    ])(
+      'installs on %s with CLOUDGATE_SKIP_OS_CHECK=1, warning',
+      (_, content, found) => {
+        hostOs(content);
+        releases('v0.10.0');
+        publish('0.10.0');
+
+        const forced = install({ CLOUDGATE_SKIP_OS_CHECK: '1' });
+
+        expect(forced.status).toBe(0);
+        expect(forced.stderr).toContain(
+          `Warning: this platform host is ${found}.`,
+        );
+        expect(called()).toContain(
+          `deploy/install.sh 0.10.0 from ${root}/opt/cloudgate.next`,
+        );
       },
     );
   });
