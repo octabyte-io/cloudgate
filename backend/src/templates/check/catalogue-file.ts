@@ -12,10 +12,9 @@ import {
   eitherSpelling,
   fileCap,
   folderFile,
-  isLeftOutOfCatalogue,
   twoSpellings,
 } from './catalogue-layout';
-import { readZip, writeZip } from './catalogue-zip';
+import { readZip } from './catalogue-zip';
 import type { ZipFile } from './catalogue-zip';
 import { configPathProblem } from './template-files';
 
@@ -47,7 +46,10 @@ import { configPathProblem } from './template-files';
  * would vanish before anything could refuse it.
  */
 
-/** The one format this Cloudgate reads. */
+/**
+ * The one format this Cloudgate reads. `cloudgate template pack` publishes
+ * format 3 (`catalogue-build.ts`, ADR-0099), its logos beside the zip.
+ */
 export const CATALOGUE_FORMAT = 2;
 
 export { CATALOGUE_MAX_BYTES };
@@ -176,46 +178,6 @@ export function readCatalogueFile(bytes: Uint8Array): CatalogueRead {
       files: folders.get(id) ?? {},
     })),
   };
-}
-
-/** One template folder to publish: its id (the folder name) and its files. */
-export interface CatalogueFolder {
-  readonly id: string;
-  readonly revision: string;
-  /** By path inside the folder, `/`-separated. */
-  readonly files: Readonly<Record<string, Uint8Array>>;
-}
-
-/**
- * The `catalogue.zip` holding `folders`: what `cg-templates` CI publishes
- * and what `cloudgate template check` makes of a folder before checking it.
- * The website's `index.md` and `screenshots/`, and the `test-values.yaml`
- * (or `.yml`) `template try` reads, are left out, so a folder that holds them is
- * published, and checked, as Cloudgate reads it. Every
- * other file is kept, so the check names a stray one rather than the build
- * dropping it unseen.
- */
-export function encodeCatalogue(
-  folders: readonly CatalogueFolder[],
-): Uint8Array {
-  const files: ZipFile[] = [
-    {
-      path: CATALOGUE_INDEX,
-      bytes: Buffer.from(
-        JSON.stringify({
-          format: CATALOGUE_FORMAT,
-          templates: folders.map(({ id, revision }) => ({ id, revision })),
-        }),
-      ),
-    },
-  ];
-  for (const folder of folders) {
-    for (const [path, bytes] of Object.entries(folder.files)) {
-      if (isLeftOutOfCatalogue(path)) continue;
-      files.push({ path: `${TEMPLATES_FOLDER}${folder.id}/${path}`, bytes });
-    }
-  }
-  return writeZip(files);
 }
 
 function readIndex(

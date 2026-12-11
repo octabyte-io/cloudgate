@@ -1,4 +1,4 @@
-import { checkCatalogue, encodeCatalogue } from '../../../src/templates/check';
+import { checkCatalogue } from '../../../src/templates/check';
 import { readCatalogueFile } from '../../../src/templates/check/catalogue-file';
 import { catalogueZip, zipOf } from '../zip.fixture';
 import type { ZipEntryFixture } from '../zip.fixture';
@@ -8,8 +8,7 @@ import type { Folder } from './catalogue.fixture';
 
 /**
  * The catalogue zip's package check (ADR-0072): everything that refuses the
- * whole zip before any one template is checked, and what `encodeCatalogue`
- * writes for the check to read.
+ * whole zip before any one template is checked.
  */
 
 const KB = 1024;
@@ -659,120 +658,5 @@ describe('readCatalogueFile', () => {
     expect(result.ok && result.hidden.map((template) => template.id)).toEqual([
       'pinned',
     ]);
-  });
-});
-
-describe('encodeCatalogue', () => {
-  const bytesOf = (folder: Folder) =>
-    Object.fromEntries(
-      Object.entries(folder.files).map(([path, content]) => [
-        path,
-        typeof content === 'string'
-          ? Buffer.from(content, 'utf8')
-          : Buffer.from(content.base64, 'base64'),
-      ]),
-    );
-
-  it('writes a zip read back to the same templates', () => {
-    const folders = [
-      { ...ghost({ id: 'ghost' }), revision: 'aaa' },
-      {
-        ...ghost({
-          id: 'blog',
-          files: { 'logo.svg': null, 'logo.png': png(8, 8) },
-        }),
-        revision: 'bbb',
-      },
-    ];
-    const read = readCatalogueFile(
-      encodeCatalogue(
-        folders.map(({ id, revision, files }) => ({
-          id,
-          revision,
-          files: bytesOf({ id, files }),
-        })),
-      ),
-    );
-
-    expect(read).toEqual({
-      ok: true,
-      entries: folders.map(({ id, revision, files }) => ({
-        id,
-        revision,
-        files,
-      })),
-    });
-  });
-
-  it("leaves the website's index.md and screenshots/ out", () => {
-    const folder = ghost();
-    const read = readCatalogueFile(
-      encodeCatalogue([
-        {
-          id: 'ghost',
-          revision: 'r',
-          files: {
-            ...bytesOf(folder),
-            'index.md': Buffer.from('# Ghost'),
-            'screenshots/home.png': Buffer.from(png(4, 4).base64, 'base64'),
-          },
-        },
-      ]),
-    );
-
-    expect(read.ok && read.entries[0].files).toEqual(folder.files);
-  });
-
-  it('leaves the test-values.yaml that template try reads out', () => {
-    const folder = ghost();
-    const read = readCatalogueFile(
-      encodeCatalogue([
-        {
-          id: 'ghost',
-          revision: 'r',
-          files: {
-            ...bytesOf(folder),
-            'test-values.yaml': Buffer.from('LICENCE: ABCD-1234\n'),
-          },
-        },
-      ]),
-    );
-
-    expect(read.ok && read.entries[0].files).toEqual(folder.files);
-  });
-
-  it('keeps any other stray file, so the check names it', () => {
-    const encoded = encodeCatalogue([
-      {
-        id: 'ghost',
-        revision: 'r',
-        files: {
-          ...bytesOf(ghost()),
-          'compose.yaml': Buffer.from('services: {}\n'),
-        },
-      },
-    ]);
-
-    expect(refusal(encoded)).toBe(
-      'The catalogue holds templates/ghost/compose.yaml, a second compose file; a template has at most one, docker-compose.yaml or docker-compose.yml',
-    );
-  });
-
-  it('leaves a test-values.yml out too (ADR-0090)', () => {
-    const folder = ghost();
-    const read = readCatalogueFile(
-      encodeCatalogue([
-        {
-          id: 'ghost',
-          revision: 'r',
-          files: {
-            ...bytesOf(folder),
-            'test-values.yml': Buffer.from('LICENCE: ABCD-1234\n'),
-          },
-        },
-      ]),
-    );
-
-    expect(read.ok && read.entries[0].files).toEqual(folder.files);
   });
 });

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
-import { checkCatalogue, encodeCatalogue } from 'cloudgate-template-check';
+import { checkFolders } from 'cloudgate-template-check';
 import type { Template } from 'cloudgate-template-check';
 
 import type { Command, CommandContext } from '../command.js';
@@ -166,10 +166,9 @@ function checkedTemplate(folder: string): Template {
       'Give the folder of one template.',
     );
   }
-  const result = checkCatalogue(
-    encodeCatalogue(templateFoldersAt(folder, 'unpublished')),
-    { cloudgateVersion: __CLOUDGATE_CHECK_VERSION__ },
-  );
+  const result = checkFolders(templateFoldersAt(folder, 'unpublished'), {
+    cloudgateVersion: __CLOUDGATE_CHECK_VERSION__,
+  });
   if (!result.ok) throw new CliError(result.reason, EXIT.failed);
   const [hidden] = result.hidden;
   if (hidden) {

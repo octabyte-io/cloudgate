@@ -9,8 +9,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { crc32, inflateRawSync } from 'node:zlib';
 
-import { checkCatalogue, encodeCatalogue } from 'cloudgate-template-check';
 import { describe, expect, it } from 'vitest';
 
 import { run } from '../src/run.js';
@@ -230,6 +230,67 @@ signIn:
     });
   });
 
+  describe('logos', () => {
+    /** uptime-kuma's folder with `logo.svg` replaced by `files`. */
+    function withLogo(files: Record<string, string | Uint8Array>): string {
+      const parent = mkdtempSync(join(tmpdir(), 'cloudgate-templates-'));
+      const folder = templateFolder(parent, 'uptime-kuma');
+      rmSync(join(folder, 'logo.svg'));
+      for (const [name, content] of Object.entries(files)) {
+        writeFileSync(join(folder, name), content);
+      }
+      return folder;
+    }
+
+    it.each([
+      [
+        'not square',
+        {
+          'logo.svg':
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 4"></svg>',
+        },
+        'logo.svg is 8×4; a logo must be square',
+      ],
+      [
+        'not a PNG though named one',
+        { 'logo.png': 'not a png' },
+        'logo.png is not a PNG image',
+      ],
+      [
+        'both SVG and PNG',
+        { 'logo.svg': SVG_16, 'logo.png': PNG_8 },
+        'has both logo.svg and logo.png; logo.png is only for a template with no SVG',
+      ],
+    ])('hides a template whose logo is %s', async (_, files, reason) => {
+      const result = await check(withLogo(files));
+
+      expect(result.code).toBe(1);
+      expect(result.stdout).toBe(`✗ uptime-kuma: ${reason}\n`);
+    });
+
+    it('refuses the whole folder over a logo over 100 KB', async () => {
+      const result = await check(
+        withLogo({
+          'logo.svg': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><!--${'x'.repeat(101 * 1024)}--></svg>`,
+        }),
+      );
+
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain(
+        'The catalogue holds templates/uptime-kuma/logo.svg, which is larger than 100 KB',
+      );
+    });
+
+    it('refuses the whole folder over a logo that is neither SVG nor PNG', async () => {
+      const result = await check(withLogo({ 'logo.jpg': 'jpeg' }));
+
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain(
+        'The catalogue holds templates/uptime-kuma/logo.jpg, which is not a file a template holds',
+      );
+    });
+  });
+
   it("refuses the whole folder over a stray file at a template's root", async () => {
     const parent = mkdtempSync(join(tmpdir(), 'cloudgate-templates-'));
     templateFolder(parent, 'uptime-kuma');
@@ -279,10 +340,9 @@ signIn:
     const file = join(parent, 'catalogue.zip');
     writeFileSync(
       file,
-      encodeCatalogue(
+      formatTwoZip(
         ['uptime-kuma', 'future'].map((id) => ({
           id,
-          revision: 'abc123',
           files: filesOf(
             templateFolder(parent, id, id === 'future' ? '999.0.0' : '0.1.0'),
           ),
@@ -302,7 +362,109 @@ signIn:
 });
 
 describe('template pack', () => {
-  it('writes a catalogue.zip that template check accepts', async () => {
+  describe('format 3 (ADR-0099)', () => {
+    it("writes each template's logo into catalogue.json by its sha256, size and type, and no logo into the zip", async () => {
+      const parent = mkdtempSync(join(tmpdir(), 'cloudgate-templates-'));
+      const templates = join(parent, 'templates');
+      templateFolder(templates, 'uptime-kuma');
+      writeFileSync(
+        join(templateFolder(templates, 'ghost'), 'logo.svg'),
+        SVG_16,
+      );
+      const blog = templateFolder(templates, 'blog');
+      rmSync(join(blog, 'logo.svg'));
+      writeFileSync(join(blog, 'logo.png'), PNG_8);
+      const zip = join(parent, 'catalogue.zip');
+
+      const packed = await cloudgate(
+        'template',
+        'pack',
+        templates,
+        zip,
+        '--revision',
+        'abc123',
+      );
+
+      expect(packed.code).toBe(0);
+      const entries = zipEntries(readFileSync(zip));
+      expect(JSON.parse(entries['catalogue.json'].toString('utf8'))).toEqual({
+        format: 3,
+        templates: [
+          {
+            id: 'blog',
+            revision: 'abc123',
+            logo: { sha256: PNG_8_SHA256, size: 33, type: 'png' },
+          },
+          {
+            id: 'ghost',
+            revision: 'abc123',
+            logo: { sha256: SVG_16_SHA256, size: 66, type: 'svg' },
+          },
+          {
+            id: 'uptime-kuma',
+            revision: 'abc123',
+            logo: { sha256: SVG_8_SHA256, size: 64, type: 'svg' },
+          },
+        ],
+      });
+      expect(
+        Object.keys(entries).filter((path) => /\/logo\.(svg|png)$/.test(path)),
+      ).toEqual([]);
+      expect(Object.keys(entries)).toContain(
+        'templates/uptime-kuma/template.yaml',
+      );
+    });
+
+    it('writes each distinct logo once beside the zip, as logos/<sha256>.<svg|png>', async () => {
+      const parent = mkdtempSync(join(tmpdir(), 'cloudgate-templates-'));
+      const templates = join(parent, 'templates');
+      // uptime-kuma and kuma-mirror share one logo.
+      templateFolder(templates, 'uptime-kuma');
+      templateFolder(templates, 'kuma-mirror');
+      writeFileSync(
+        join(templateFolder(templates, 'ghost'), 'logo.svg'),
+        SVG_16,
+      );
+      const blog = templateFolder(templates, 'blog');
+      rmSync(join(blog, 'logo.svg'));
+      writeFileSync(join(blog, 'logo.png'), PNG_8);
+      const out = join(parent, 'site');
+      mkdirSync(out);
+      const zip = join(out, 'catalogue.zip');
+
+      const packed = await cloudgate('template', 'pack', templates, zip);
+
+      expect(packed.code).toBe(0);
+      const logos = join(out, 'logos');
+      expect(readdirSync(logos).sort()).toEqual([
+        `${PNG_8_SHA256}.png`,
+        `${SVG_8_SHA256}.svg`,
+        `${SVG_16_SHA256}.svg`,
+      ]);
+      expect(readFileSync(join(logos, `${PNG_8_SHA256}.png`))).toEqual(
+        Buffer.from(PNG_8),
+      );
+      expect(readFileSync(join(logos, `${SVG_16_SHA256}.svg`), 'utf8')).toBe(
+        SVG_16,
+      );
+    });
+
+    it('writes no logos folder when a template is hidden', async () => {
+      const parent = mkdtempSync(join(tmpdir(), 'cloudgate-templates-'));
+      const templates = join(parent, 'templates');
+      templateFolder(templates, 'uptime-kuma');
+      templateFolder(templates, 'future', '999.0.0');
+      const zip = join(parent, 'catalogue.zip');
+
+      const result = await cloudgate('template', 'pack', templates, zip);
+
+      expect(result.code).toBe(1);
+      expect(existsSync(zip)).toBe(false);
+      expect(existsSync(join(parent, 'logos'))).toBe(false);
+    });
+  });
+
+  it('writes a catalogue.zip of the templates template check offers', async () => {
     const parent = mkdtempSync(join(tmpdir(), 'cloudgate-templates-'));
     const templates = join(parent, 'templates');
     templateFolder(templates, 'uptime-kuma');
@@ -318,7 +480,7 @@ describe('template pack', () => {
       '--revision',
       'abc123',
     );
-    const checked = await check(zip);
+    const checked = await check(templates);
 
     expect(packed.code).toBe(0);
     expect(packed.stdout).toBe('✓ ghost\n✓ uptime-kuma\n');
@@ -327,15 +489,13 @@ describe('template pack', () => {
       code: 0,
       stdout: '✓ ghost\n✓ uptime-kuma\n',
     });
-    // The website's file stayed in the repository, out of the zip: a zip's
-    // names are never compressed.
-    expect(readFileSync(zip).includes('index.md')).toBe(false);
-    const read = checkCatalogue(readFileSync(zip), {
-      cloudgateVersion: '999.0.0',
-    });
-    expect(read.ok && read.offered).toMatchObject([
-      { id: 'ghost', revision: 'abc123' },
-      { id: 'uptime-kuma', revision: 'abc123' },
+    // The website's file stayed in the repository, out of the zip.
+    expect(Object.keys(zipEntries(readFileSync(zip)))).toEqual([
+      'catalogue.json',
+      'templates/ghost/cloudgate.yaml',
+      'templates/ghost/template.yaml',
+      'templates/uptime-kuma/cloudgate.yaml',
+      'templates/uptime-kuma/template.yaml',
     ]);
   });
 
@@ -414,6 +574,112 @@ describe('template pack', () => {
     expect(existsSync(zip)).toBe(false);
   });
 });
+
+/** A square SVG logo other than {@link templateFolder}'s 8×8 one. */
+const SVG_16 =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"></svg>';
+
+/** An 8×8 PNG's signature and IHDR chunk, all the check reads of one. */
+const PNG_8 = Uint8Array.from([
+  137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 8, 0,
+  0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]);
+
+/** The logos' sha256, worked out once with `sha256sum`, not by the code under test. */
+const SVG_8_SHA256 =
+  '62570159d876ad3c4559a8bb58739c227ef0169cc53cecd9a10bb065413710d9';
+const SVG_16_SHA256 =
+  '7f98e14382f2fa116681cc55ac38a63c467ccfc99c7b67c7a1d78ec2b89b3ea9';
+const PNG_8_SHA256 =
+  '3d56ef6ee7ad4d4d23126b9d5661b15cd85b5c64de914e1b228be4af739ccddb';
+
+/**
+ * A zip's files by path, read from its central directory with `node:zlib`:
+ * the test's own reader, so the packed zip is not read back by the code
+ * that wrote it.
+ */
+function zipEntries(zip: Buffer): Record<string, Buffer> {
+  const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  const count = zip.readUInt16LE(end + 10);
+  let at = zip.readUInt32LE(end + 16);
+  const files: Record<string, Buffer> = {};
+  for (let index = 0; index < count; index++) {
+    const method = zip.readUInt16LE(at + 10);
+    const packedSize = zip.readUInt32LE(at + 20);
+    const nameLength = zip.readUInt16LE(at + 28);
+    const extraLength = zip.readUInt16LE(at + 30);
+    const commentLength = zip.readUInt16LE(at + 32);
+    const local = zip.readUInt32LE(at + 42);
+    const name = zip.toString('utf8', at + 46, at + 46 + nameLength);
+    const start =
+      local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+    const packed = zip.subarray(start, start + packedSize);
+    files[name] = method === 0 ? Buffer.from(packed) : inflateRawSync(packed);
+    at += 46 + nameLength + extraLength + commentLength;
+  }
+  return files;
+}
+
+/**
+ * A format-2 `catalogue.zip` (ADR-0072) of `folders`, logos inside, every
+ * entry stored: the test's own writer, since `template pack` publishes
+ * format 3 and this Cloudgate reads format 2.
+ */
+function formatTwoZip(
+  folders: readonly { id: string; files: Record<string, Uint8Array> }[],
+): Buffer {
+  const entries: [string, Buffer][] = [
+    [
+      'catalogue.json',
+      Buffer.from(
+        JSON.stringify({
+          format: 2,
+          templates: folders.map(({ id }) => ({ id, revision: 'abc123' })),
+        }),
+      ),
+    ],
+    ...folders.flatMap(({ id, files }) =>
+      Object.entries(files).map(([path, bytes]): [string, Buffer] => [
+        `templates/${id}/${path}`,
+        Buffer.from(bytes),
+      ]),
+    ),
+  ];
+  const locals: Buffer[] = [];
+  const centrals: Buffer[] = [];
+  let offset = 0;
+  for (const [path, bytes] of entries) {
+    const name = Buffer.from(path, 'utf8');
+    const crc = crc32(bytes);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(bytes.byteLength, 18);
+    local.writeUInt32LE(bytes.byteLength, 22);
+    local.writeUInt16LE(name.byteLength, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(bytes.byteLength, 20);
+    central.writeUInt32LE(bytes.byteLength, 24);
+    central.writeUInt16LE(name.byteLength, 28);
+    central.writeUInt32LE(offset, 42);
+    locals.push(local, name, bytes);
+    centrals.push(central, name);
+    offset += 30 + name.byteLength + bytes.byteLength;
+  }
+  const directory = Buffer.concat(centrals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(directory.byteLength, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, directory, end]);
+}
 
 /** The first bytes of every PNG; enough for a screenshot nobody reads. */
 const PNG_SIGNATURE = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]);

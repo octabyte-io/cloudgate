@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { checkCatalogue, encodeCatalogue } from 'cloudgate-template-check';
+import { checkCatalogue, checkFolders } from 'cloudgate-template-check';
 
 import type { Command } from '../command.js';
 import { CliError, usageError } from '../errors.js';
@@ -17,11 +17,12 @@ import { isFolder, templateFoldersAt } from '../template-folders.js';
  * Instance's own check.
  *
  * A path is a `catalogue.zip`, one template folder (it holds a
- * `template.yaml`), or a folder of template folders. A folder is made into a
- * catalogue.zip first, exactly as `template pack` publishes it, so a folder
- * and the zip built from it get the same answer: the website's `index.md`
- * and `screenshots/`, and the `test-values.yaml` that `template try` reads,
- * are left out, and any other file the zip may not hold refuses it whole.
+ * `template.yaml`), or a folder of template folders. A folder is checked
+ * exactly as `template pack` checks it before publishing, logos and all
+ * (`checkFolders`): the website's `index.md` and `screenshots/`, and the
+ * `test-values.yaml` that `template try` reads, are left out, and any other
+ * file a catalogue may not hold refuses it whole. A `catalogue.zip` is read
+ * as this Instance reads one.
  */
 export const templateCheck: Command = {
   name: 'template check',
@@ -53,9 +54,11 @@ USAGE
       );
     }
     const path = resolve(cwd, given);
-    const result = checkCatalogue(catalogueAt(path), {
-      cloudgateVersion: __CLOUDGATE_CHECK_VERSION__,
-    });
+    const instance = { cloudgateVersion: __CLOUDGATE_CHECK_VERSION__ };
+    const result = isFolder(path)
+      ? // A folder on disk is not yet a catalogue commit.
+        checkFolders(templateFoldersAt(path, 'unpublished'), instance)
+      : checkCatalogue(readFileSync(path), instance);
     if (!result.ok) throw new CliError(result.reason, EXIT.failed);
 
     for (const template of result.offered) out.data(`✓ ${template.id}\n`);
@@ -65,10 +68,3 @@ USAGE
     return Promise.resolve(result.hidden.length === 0 ? EXIT.ok : EXIT.failed);
   },
 };
-
-/** The catalogue.zip a path holds, or the one its folders would be packed as. */
-function catalogueAt(path: string): Uint8Array {
-  if (!isFolder(path)) return readFileSync(path);
-  // A folder on disk is not yet a catalogue commit.
-  return encodeCatalogue(templateFoldersAt(path, 'unpublished'));
-}

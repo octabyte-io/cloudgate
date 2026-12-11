@@ -4,6 +4,10 @@ The Cloudgate CLI's own changes, published to npm as `@octabyte-io/cloudgate`. A
 
 ## Unreleased
 
+### `template pack` publishes format 3, with logos by hash beside the zip
+
+`cloudgate template pack <folder> <out>` writes the format-3 catalogue (ADR-0099, #241): `catalogue.json` gives each template `logo: { sha256, size, type }` and the zip holds no `logo.svg` or `logo.png`. Beside `<out>` it writes `logos/`, each distinct logo once as `<sha256>.svg` or `<sha256>.png`, for `cg-templates` to publish on GitHub Pages. It still writes nothing unless every template passes. `template check` keeps every logo rule: square, at most 100 KB, SVG or PNG, not both. `template check <zip>` reads a zip as this Cloudgate does, which is format 2 until an install reads format 3.
+
 ## 0.1.3
 
 ### `deploy --new-project <name>` makes a Project and deploys, asking nothing

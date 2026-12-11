@@ -11,12 +11,17 @@ export type {
   HiddenTemplate,
   Template,
 } from './template-check';
+export { CATALOGUE_FORMAT, CATALOGUE_MAX_BYTES } from './catalogue-file';
 export {
-  CATALOGUE_FORMAT,
-  CATALOGUE_MAX_BYTES,
+  checkFolders,
   encodeCatalogue,
-} from './catalogue-file';
-export type { CatalogueFolder } from './catalogue-file';
+  PUBLISHED_FORMAT,
+} from './catalogue-build';
+export type {
+  CatalogueFolder,
+  PublishedCatalogue,
+  PublishedLogo,
+} from './catalogue-build';
 export {
   folderFile,
   isLeftOutOfCatalogue,
