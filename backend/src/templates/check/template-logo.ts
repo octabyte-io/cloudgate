@@ -1,9 +1,28 @@
 import type { CatalogueFileContent } from './catalogue-file';
 
-/** A template's logo, as the backend serves it (logos travel inside the catalogue). */
+/**
+ * A template's logo, as the backend serves it: read from inside a format-2
+ * catalogue, or fetched from the Logo address for a format-3 one.
+ */
 export interface TemplateLogo {
   readonly mediaType: 'image/svg+xml' | 'image/png';
   readonly bytes: Uint8Array;
+}
+
+/**
+ * A template's logo as a format-3 catalogue names it, by its content
+ * (ADR-0099): the zip holds none, and the backend fetches
+ * `<Logo address><sha256>.<type>` and keeps it only if its sha256 and size
+ * are these. The rules a logo's bytes must meet (square, SVG or PNG) are
+ * `cloudgate template check`'s, run on the template's folder before it is
+ * packed; an install cannot run them on a logo it does not hold.
+ */
+export interface NamedLogo {
+  /** Lowercase hex. */
+  readonly sha256: string;
+  /** Bytes, at most {@link LOGO_MAX_BYTES}. */
+  readonly size: number;
+  readonly type: 'svg' | 'png';
 }
 
 /** The largest logo a template may carry. */

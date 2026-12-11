@@ -174,6 +174,11 @@ const CENSUS: Record<string, Verdict> = {
     reason:
       'CLOUDGATE_TEMPLATES_URL, the Template catalogue set by whoever runs the instance',
   },
+  'src/templates/template-logos.service.ts': {
+    verdict: 'exempt',
+    reason:
+      'the Logo address, CLOUDGATE_TEMPLATES_LOGOS_URL or the official one, never a request field; redirects off its host are refused',
+  },
 };
 
 const SOURCE_CLONE = 'src/git-providers/source-clone.service.ts';

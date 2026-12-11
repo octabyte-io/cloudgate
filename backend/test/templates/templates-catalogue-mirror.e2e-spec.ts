@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -10,6 +11,9 @@ import {
   catalogueFile,
   legacyCatalogueJson,
   MIRROR,
+  namedLogoCatalogueFile,
+  SQUARE_SVG,
+  SQUARE_SVG_SHA256,
   webTemplate,
 } from './catalogue-host.fixture';
 
@@ -27,8 +31,10 @@ jest.setTimeout(120_000);
  */
 const urlBefore = process.env.CLOUDGATE_TEMPLATES_URL;
 const oldUrlBefore = process.env.CLOUDGATE_TEMPLATES_BASE_URL;
+const logosUrlBefore = process.env.CLOUDGATE_TEMPLATES_LOGOS_URL;
 process.env.CLOUDGATE_TEMPLATES_URL = MIRROR;
 delete process.env.CLOUDGATE_TEMPLATES_BASE_URL;
+delete process.env.CLOUDGATE_TEMPLATES_LOGOS_URL;
 
 /** The refusal, written out rather than imported (§1.7). */
 const LEGACY_REFUSAL =
@@ -72,6 +78,12 @@ describe('The Template catalogue read from a mirror (e2e)', () => {
     else process.env.CLOUDGATE_TEMPLATES_URL = urlBefore;
     if (oldUrlBefore !== undefined)
       process.env.CLOUDGATE_TEMPLATES_BASE_URL = oldUrlBefore;
+    if (logosUrlBefore !== undefined)
+      process.env.CLOUDGATE_TEMPLATES_LOGOS_URL = logosUrlBefore;
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   beforeEach(async () => {
@@ -154,6 +166,65 @@ describe('The Template catalogue read from a mirror (e2e)', () => {
       expect(res.status).toBe(502);
       expect((res.body as { message: string }).message).toBe(LEGACY_REFUSAL);
       expect(await ctx.db.select().from(templateCatalogue)).toEqual([]);
+    });
+  });
+
+  /**
+   * ADR-0099: a catalogue other than the official one has no Logo address
+   * unless its operator sets `CLOUDGATE_TEMPLATES_LOGOS_URL`.
+   */
+  describe("a format-3 catalogue's logos", () => {
+    const named = { sha256: SQUARE_SVG_SHA256, size: 98, type: 'svg' } as const;
+    const logo = () =>
+      request(server)
+        .get('/templates/uptime-kuma/logo')
+        .set('Cookie', cookie)
+        .buffer(true);
+
+    it('are the generic icon with no Logo address, and nothing is fetched', async () => {
+      host.served = {
+        body: namedLogoCatalogueFile(
+          { 'uptime-kuma': named },
+          webTemplate('uptime-kuma'),
+        ),
+      };
+
+      const res = await logo();
+
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toBe('image/svg+xml');
+      expect(res.headers['cache-control']).toBe('max-age=600');
+      expect(Buffer.from(res.body as Buffer).toString('utf8')).not.toBe(
+        SQUARE_SVG,
+      );
+      expect(host.asked).toEqual([MIRROR]);
+    });
+
+    it('are fetched from the Logo address CLOUDGATE_TEMPLATES_LOGOS_URL names', async () => {
+      const logos = 'https://mirror.example.internal/logos/';
+      const config = ctx.app.get(ConfigService);
+      const original = config.get.bind(config) as (key: string) => unknown;
+      jest
+        .spyOn(config, 'get')
+        .mockImplementation((key: string) =>
+          key === 'CLOUDGATE_TEMPLATES_LOGOS_URL' ? logos : original(key),
+        );
+      host.served = {
+        body: namedLogoCatalogueFile(
+          { 'uptime-kuma': named },
+          webTemplate('uptime-kuma'),
+        ),
+      };
+      host.logos.set(`${logos}${SQUARE_SVG_SHA256}.svg`, {
+        body: SQUARE_SVG,
+        contentType: 'image/svg+xml',
+      });
+
+      const res = await logo();
+
+      expect(res.status).toBe(200);
+      expect(Buffer.from(res.body as Buffer).toString('utf8')).toBe(SQUARE_SVG);
+      expect(host.logosAsked()).toEqual([`${logos}${SQUARE_SVG_SHA256}.svg`]);
     });
   });
 });

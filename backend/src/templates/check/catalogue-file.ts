@@ -17,6 +17,8 @@ import {
 import { readZip } from './catalogue-zip';
 import type { ZipFile } from './catalogue-zip';
 import { configPathProblem } from './template-files';
+import { LOGO_MAX_BYTES } from './template-logo';
+import type { NamedLogo } from './template-logo';
 
 /**
  * `catalogue.zip`, the one file each `cg-templates` release publishes
@@ -35,6 +37,10 @@ import { configPathProblem } from './template-files';
  * the check reads exactly what an author wrote. The index names which
  * folders are templates and carries what a folder cannot: the revision.
  *
+ * Format 3 (ADR-0099) moves the logo out: the index names each template's
+ * logo by its sha256, size and type, the folder holds no `logo.svg` or
+ * `logo.png`, and the install fetches it from its Logo address.
+ *
  * The one JSON file holding every file's text was replaced because it does
  * not scale: at a few hundred templates, logos written as base64 push it
  * past its 10 MB cap, and a catalogue over the cap is refused, so new
@@ -47,10 +53,17 @@ import { configPathProblem } from './template-files';
  */
 
 /**
- * The one format this Cloudgate reads. `cloudgate template pack` publishes
- * format 3 (`catalogue-build.ts`, ADR-0099), its logos beside the zip.
+ * The format whose folders hold their logos (ADR-0072): still read, so an
+ * install upgraded past it serves its saved copy until its next check, and
+ * the format a folder is checked as, logos and all (`checkFolders`).
  */
-export const CATALOGUE_FORMAT = 2;
+export const LOGOS_INSIDE_FORMAT = 2;
+
+/**
+ * The format whose index names each logo by its content and whose zip holds
+ * none (ADR-0099): what `cloudgate template pack` publishes.
+ */
+export const LOGOS_NAMED_FORMAT = 3;
 
 export { CATALOGUE_MAX_BYTES };
 
@@ -62,19 +75,45 @@ export interface CatalogueEntry {
   readonly id: string;
   /** The last catalogue commit that changed the folder. */
   readonly revision: string;
+  /** Its logo as a format-3 index names it; absent in format 2, whose folder holds it. */
+  readonly logo?: NamedLogo;
   /** By path inside the folder, `/`-separated. */
   readonly files: Readonly<Record<string, CatalogueFileContent>>;
 }
 
-const index = z.strictObject({
-  format: z.number(),
-  templates: z.array(
-    z.strictObject({
-      id: z.string(),
-      revision: z.string().min(1, 'must not be empty'),
-    }),
-  ),
+const listed = {
+  id: z.string(),
+  revision: z.string().min(1, 'must not be empty'),
+};
+
+/**
+ * A logo as the index names it. The sha256 and type are the only parts of
+ * the address the backend fetches a logo from that come from the
+ * catalogue, so they are held to exactly 64 lowercase hex digits and one of
+ * two words: nothing a template author writes can reach the address.
+ */
+const namedLogo = z.strictObject({
+  sha256: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/, 'must be a sha256 in lowercase hex'),
+  size: z.int().min(1).max(LOGO_MAX_BYTES),
+  type: z.enum(['svg', 'png']),
 });
+
+const indexes = {
+  [LOGOS_INSIDE_FORMAT]: z.strictObject({
+    format: z.literal(LOGOS_INSIDE_FORMAT),
+    templates: z.array(z.strictObject(listed)),
+  }),
+  [LOGOS_NAMED_FORMAT]: z.strictObject({
+    format: z.literal(LOGOS_NAMED_FORMAT),
+    templates: z.array(z.strictObject({ ...listed, logo: namedLogo })),
+  }),
+};
+
+type Index =
+  | z.infer<(typeof indexes)[typeof LOGOS_INSIDE_FORMAT]>
+  | z.infer<(typeof indexes)[typeof LOGOS_NAMED_FORMAT]>;
 
 export type CatalogueRead =
   | { readonly ok: true; readonly entries: readonly CatalogueEntry[] }
@@ -134,6 +173,11 @@ export function readCatalogueFile(bytes: Uint8Array): CatalogueRead {
     const rest = file.path.slice(TEMPLATES_FOLDER.length);
     const id = rest.slice(0, rest.indexOf('/'));
     const inFolder = rest.slice(id.length + 1);
+    if (read.index.format === LOGOS_NAMED_FORMAT && isLogo(inFolder)) {
+      return refuse(
+        `holds ${file.path}, which a format-${LOGOS_NAMED_FORMAT} catalogue does not hold; its ${CATALOGUE_INDEX} names each logo`,
+      );
+    }
     const content = contentOf(file, inFolder);
     if (typeof content === 'object' && 'refused' in content) {
       return refuse(content.refused);
@@ -143,16 +187,16 @@ export function readCatalogueFile(bytes: Uint8Array): CatalogueRead {
     folders.set(id, folder);
   }
 
-  const listed = new Set<string>();
-  for (const { id } of read.templates) {
-    if (listed.has(id)) return refuse(`names the template ${id} twice`);
-    listed.add(id);
+  const named = new Set<string>();
+  for (const { id } of read.index.templates) {
+    if (named.has(id)) return refuse(`names the template ${id} twice`);
+    named.add(id);
     if (!folders.has(id)) {
       return refuse(`names the template ${id}, which has no folder`);
     }
   }
   for (const id of folderIds) {
-    if (!listed.has(id)) {
+    if (!named.has(id)) {
       return refuse(
         `holds ${TEMPLATES_FOLDER}${id}/, which ${CATALOGUE_INDEX} does not name`,
       );
@@ -170,21 +214,25 @@ export function readCatalogueFile(bytes: Uint8Array): CatalogueRead {
     if (problem) return refuse(`holds ${TEMPLATES_FOLDER}${id}/${problem}`);
   }
 
+  const templates: readonly Omit<CatalogueEntry, 'files'>[] =
+    read.index.templates;
   return {
     ok: true,
-    entries: read.templates.map(({ id, revision }) => ({
-      id,
-      revision,
-      files: folders.get(id) ?? {},
+    entries: templates.map((template) => ({
+      ...template,
+      files: folders.get(template.id) ?? {},
     })),
   };
 }
 
+/** A logo at a template folder's root, which only format 2 holds. */
+function isLogo(inFolder: string): boolean {
+  return inFolder === 'logo.svg' || inFolder === 'logo.png';
+}
+
 function readIndex(
   bytes: Uint8Array,
-):
-  | { ok: true; templates: readonly { id: string; revision: string }[] }
-  | { ok: false; reason: string } {
+): { ok: true; index: Index } | { ok: false; reason: string } {
   let document: unknown;
   try {
     document = JSON.parse(
@@ -193,18 +241,21 @@ function readIndex(
   } catch {
     return { ok: false, reason: `has a ${CATALOGUE_INDEX} that is not JSON` };
   }
-  if (
-    document !== null &&
-    typeof document === 'object' &&
-    'format' in document &&
-    document.format !== CATALOGUE_FORMAT
-  ) {
+  const format =
+    document !== null && typeof document === 'object' && 'format' in document
+      ? document.format
+      : undefined;
+  const schema =
+    format === LOGOS_INSIDE_FORMAT || format === LOGOS_NAMED_FORMAT
+      ? indexes[format]
+      : undefined;
+  if (format !== undefined && !schema) {
     return {
       ok: false,
-      reason: `is format ${JSON.stringify(document.format)}; this Cloudgate reads format ${CATALOGUE_FORMAT}`,
+      reason: `is format ${JSON.stringify(format)}; this Cloudgate reads formats ${LOGOS_INSIDE_FORMAT} and ${LOGOS_NAMED_FORMAT}`,
     };
   }
-  const result = index.safeParse(document);
+  const result = (schema ?? indexes[LOGOS_INSIDE_FORMAT]).safeParse(document);
   if (!result.success) {
     const issue = result.error.issues[0];
     const at = issue.path.map(String).join('.');
@@ -213,7 +264,7 @@ function readIndex(
       reason: `has a ${CATALOGUE_INDEX} that is not a valid index${at ? ` at ${at}` : ''}: ${issue.message}`,
     };
   }
-  return { ok: true, templates: result.data.templates };
+  return { ok: true, index: result.data };
 }
 
 /**

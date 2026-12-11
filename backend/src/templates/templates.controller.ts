@@ -37,6 +37,13 @@ type Session = NonNullable<ValidatedRequest['session']>;
 const SVG_LOGO_POLICY =
   "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 
+/**
+ * How long a browser keeps the generic icon served for a logo that could not
+ * be had: the ten minutes before the backend asks for that logo again
+ * (ADR-0099), so the real logo shows once it can be fetched.
+ */
+const GENERIC_LOGO_CACHE = 'max-age=600';
+
 /** The caller's permission ctx in the session's active organization. */
 function toCtx(user: AuthSession['user'], session: Session): PermissionCtx {
   if (!session.activeOrganizationId) {
@@ -92,6 +99,9 @@ export class TemplatesController {
    *
    * - **Cached for good.** The address names the Template's revision, so a
    *   catalogue that changes the logo changes the address.
+   * - **Never a broken image** (ADR-0099). A format-3 logo the backend
+   *   cannot fetch from the Logo address, or that is not the one the
+   *   catalogue names, is the generic icon, cached for ten minutes only.
    * - **`nosniff`**, so the type said is the type drawn.
    * - **An SVG runs no script, even opened directly.** An `<img>` never runs
    *   one; a tab opened on the address would, on our origin, without
@@ -105,8 +115,12 @@ export class TemplatesController {
     @Param('templateId') templateId: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
-    const logo = await this.templatesService.templateLogo(templateId);
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    const { logo, generic } =
+      await this.templatesService.templateLogo(templateId);
+    res.setHeader(
+      'Cache-Control',
+      generic ? GENERIC_LOGO_CACHE : 'public, max-age=31536000, immutable',
+    );
     res.setHeader('X-Content-Type-Options', 'nosniff');
     if (logo.mediaType === 'image/svg+xml') {
       res.setHeader('Content-Security-Policy', SVG_LOGO_POLICY);

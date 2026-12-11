@@ -343,7 +343,7 @@ describe('The Template catalogue reader (e2e)', () => {
         body: zipOf([
           {
             path: 'catalogue.json',
-            bytes: JSON.stringify({ format: 3, templates: [] }),
+            bytes: JSON.stringify({ format: 4, templates: [] }),
           },
         ]),
       };
@@ -354,7 +354,7 @@ describe('The Template catalogue reader (e2e)', () => {
       const body = res.body as Listed;
       expect(body.templates.map((t) => t.id)).toEqual(['uptime-kuma']);
       expect(body.copy.problem).toMatch(
-        /^The newest template catalogue was refused: The catalogue is format 3/,
+        /^The newest template catalogue was refused: The catalogue is format 4/,
       );
     });
 

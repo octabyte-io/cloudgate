@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { CATALOGUE_FORMAT } from './catalogue-file';
+import { LOGOS_INSIDE_FORMAT, LOGOS_NAMED_FORMAT } from './catalogue-file';
 import {
   CATALOGUE_INDEX,
   TEMPLATES_FOLDER,
@@ -24,12 +24,12 @@ import type { CatalogueCheck, CheckingInstance } from './template-check';
  * is refused, so new templates would quietly stop reaching installs.
  *
  * A folder is still checked as the format-2 zip it makes, logos inside,
- * because format 2 is what this Cloudgate's check reads, and every logo
- * rule (square, at most 100 KB, SVG or PNG, not both) is the check's.
+ * because every logo rule (square, at most 100 KB, SVG or PNG, not both) is
+ * the check's, and only a zip holding the logo lets the check read it.
  */
 
 /** The format `encodeCatalogue` publishes. */
-export const PUBLISHED_FORMAT = 3;
+export const PUBLISHED_FORMAT = LOGOS_NAMED_FORMAT;
 
 /** One template folder to publish: its id (the folder name) and its files. */
 export interface CatalogueFolder {
@@ -111,7 +111,7 @@ export function checkFolders(
   instance: CheckingInstance,
 ): CatalogueCheck {
   const index = {
-    format: CATALOGUE_FORMAT,
+    format: LOGOS_INSIDE_FORMAT,
     templates: folders.map(({ id, revision }) => ({ id, revision })),
   };
   return checkCatalogue(

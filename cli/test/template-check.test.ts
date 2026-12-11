@@ -623,7 +623,7 @@ function zipEntries(zip: Buffer): Record<string, Buffer> {
 /**
  * A format-2 `catalogue.zip` (ADR-0072) of `folders`, logos inside, every
  * entry stored: the test's own writer, since `template pack` publishes
- * format 3 and this Cloudgate reads format 2.
+ * format 3, logos beside the zip, and a format-2 zip holds them inside.
  */
 function formatTwoZip(
   folders: readonly { id: string; files: Record<string, Uint8Array> }[],

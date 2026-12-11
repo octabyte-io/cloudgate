@@ -9,7 +9,7 @@ import { CONFIG_FILES, eitherSpelling, folderFile } from './catalogue-layout';
 import type { FolderYaml } from './catalogue-layout';
 import { composeVariables } from './compose-variables';
 import { readLogo } from './template-logo';
-import type { TemplateLogo } from './template-logo';
+import type { NamedLogo, TemplateLogo } from './template-logo';
 import { TEMPLATE_RULES } from './template-rules';
 import type { ComposeFile, TemplateReading } from './template-rules';
 import { readTemplateYaml } from './template-yaml';
@@ -38,7 +38,8 @@ export interface Template extends TemplateYaml {
   readonly composeFile: string | null;
   /** The files under `files/`, by their path below it. */
   readonly configFiles: Readonly<Record<string, string>>;
-  readonly logo: TemplateLogo;
+  /** Held in a format-2 catalogue; named by its content in format 3 (ADR-0099). */
+  readonly logo: TemplateLogo | NamedLogo;
 }
 
 /** A template this Cloudgate does not offer, and the one reason why. */
@@ -148,7 +149,11 @@ function checkTemplate(
     compose = read.file;
   }
 
-  const logo = readLogo(files);
+  // A format-3 logo is named, not held: its rules were `template check`'s,
+  // and its bytes are checked against the name when they are fetched.
+  const logo = entry.logo
+    ? { ok: true as const, logo: entry.logo }
+    : readLogo(files);
   if (!logo.ok) return { ok: false, reason: logo.reason };
 
   const template: Template = {
