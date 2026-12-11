@@ -158,7 +158,7 @@ export function sanitizeWebServerSettings(
  * The settings row as `GET /settings/web-server` and `POST /settings/assign-domain`
  * answer with it: the sanitized row, plus whether a browser on the console
  * domain will be let in. Derived on every read rather than stored — the
- * allowlist it reads changes without this row being written.
+ * gate's list it is asked of changes without this row being written.
  */
 export type WebServerSettingsView = SanitizedWebServerSettings & {
   consoleOrigin: ConsoleOriginTrust | null;
@@ -669,10 +669,9 @@ export class SettingsService implements OnApplicationBootstrap {
    * carries the metrics agent token (the instance SSH key once rode
    * this answer, before it was dropped).
    *
-   * The answer carries `consoleOrigin`: a save that produces a console
-   * nobody can sign in to is still saved — the routers and the certificate are
-   * right, and whether to trust the origin is the operator's call (see
-   * `ConsoleOriginService`) — but it says so in the same response.
+   * The answer carries `consoleOrigin`: the saved domain's origin, which the
+   * sign-in gate trusts from this save on (`trustedOriginsNow`), and whether it
+   * does.
    */
   async assignDomain(
     ctx: PermissionCtx,
