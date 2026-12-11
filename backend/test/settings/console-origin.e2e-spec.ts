@@ -16,8 +16,8 @@ jest.setTimeout(120_000);
  * The Console domain form wrote the routers, Traefik obtained a real
  * certificate, the toast said "saved" — and every request from the new origin
  * was refused `403 INVALID_ORIGIN`, because better-auth trusted only
- * `BETTER_AUTH_URL`'s origin, `TRUSTED_ORIGINS` and the owners' runtime
- * allowlist, the last behind an enterprise license. Now the saved domain's
+ * `BETTER_AUTH_URL`'s origin, `TRUSTED_ORIGINS` and the owners' Trusted
+ * origins, the last behind an enterprise license. Now the saved domain's
  * origin is on the list the gate reads, on every request, for as long as it is
  * the saved one: no license, no `TRUSTED_ORIGINS`, no owner's list written.
  *
@@ -124,7 +124,7 @@ describe('Console origin (e2e)', () => {
     else process.env.NODE_ENV = nodeEnvBefore;
   });
 
-  /** The runtime allowlist of every owner, which no save may write to. */
+  /** Every owner's Trusted origins, which no save may write to. */
   const ownersLists = async () =>
     (
       await ctx.db

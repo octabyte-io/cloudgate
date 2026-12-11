@@ -1008,7 +1008,7 @@ const createAuthWith = (
     ],
     secret: options.secret,
     baseURL: options.baseURL,
-    // Resolved from the database, so allowlisting an origin or saving a
+    // Resolved from the database, so adding a Trusted origin or saving a
     // console domain takes effect without a restart. The origin-check
     // middleware reads this list, before the hook below runs.
     trustedOrigins: async () =>
