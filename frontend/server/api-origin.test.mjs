@@ -93,6 +93,12 @@ describe("pageApiOrigin", () => {
     ).toBe("https://console.example.com");
   });
 
+  it("matches a Host carrying the scheme's default port, as a URL reads it", () => {
+    expect(
+      pageApiOrigin(started, "console.example.com:443", "https://console.example.com"),
+    ).toBe("https://console.example.com");
+  });
+
   it("answers CLOUDGATE_API_URL for a request on the install address", () => {
     expect(
       pageApiOrigin(started, "203.0.113.10:3000", "https://console.example.com"),

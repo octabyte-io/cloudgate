@@ -62,9 +62,31 @@ export function apiOriginFrom(value) {
  */
 export function pageApiOrigin(started, requestHost, consoleOrigin) {
   if (!consoleOrigin || !requestHost) return started;
-  return new URL(consoleOrigin).host === requestHost.trim().toLowerCase()
-    ? consoleOrigin
-    : started;
+  return isConsoleHost(consoleOrigin, requestHost) ? consoleOrigin : started;
+}
+
+/**
+ * Whether `requestHost` names the console domain's host, both read as a URL
+ * reads them: lower case, and the scheme's default port dropped, so
+ * `Console.Example.com:443` is `https://console.example.com`'s host. The
+ * backend's `isConsoleHost` (`backend/src/settings/console-origin.ts`) is the
+ * same rule for `GET /settings/about`, so the page and the CLI are handed the
+ * same address for the same host. A host no URL can hold matches nothing.
+ *
+ * @param {string} consoleOrigin
+ * @param {string} requestHost
+ * @returns {boolean}
+ */
+function isConsoleHost(consoleOrigin, requestHost) {
+  try {
+    const consoleUrl = new URL(consoleOrigin);
+    return (
+      new URL(`${consoleUrl.protocol}//${requestHost.trim()}`).host ===
+      consoleUrl.host
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** How long one read of the console domain serves every page rendered after it. */

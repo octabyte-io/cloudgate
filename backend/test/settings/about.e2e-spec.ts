@@ -90,6 +90,34 @@ describe('About (e2e)', () => {
     });
   });
 
+  it("matches the console host with its scheme's default port on it, as a URL reads it", async () => {
+    await saveConsoleDomain(CONSOLE_HOST, true);
+
+    // The same host a browser names without a port: the console's
+    // `pageApiOrigin` compares the two the same way.
+    const res = await request(server)
+      .get('/settings/about')
+      .set('Host', 'Console.Example.com:443');
+
+    expect(res.body).toMatchObject({
+      apiUrl: 'https://console.example.com',
+      consoleOrigin: 'https://console.example.com',
+    });
+  });
+
+  it('answers no console origin, not a 500, for a saved host no URL can hold', async () => {
+    // Settings refuses such a host on save; a row written before that rule,
+    // or by hand, still must not take the public answer down with it.
+    await saveConsoleDomain('not a host', true);
+
+    const res = await request(server)
+      .get('/settings/about')
+      .set('Host', 'not a host');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ apiUrl: API_URL, consoleOrigin: null });
+  });
+
   it('answers CLOUDGATE_API_URL, with the console origin beside it, for a request on any other host', async () => {
     await saveConsoleDomain(CONSOLE_HOST, true);
 
