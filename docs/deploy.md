@@ -640,7 +640,7 @@ backend fetches it: from `github.com`, which redirects to GitHub's release-downl
   this Cloudgate reads a catalogue.zip", and the last good copy kept until it serves the zip.
 - **Off.** `CLOUDGATE_TEMPLATES_URL=off` turns templates off, and the Templates screen says so.
 
-The backend checks for a newer release at most once an hour, and only when someone opens the
+The backend checks for a newer release at most once a day, and only when someone opens the
 Templates screen; it keeps the last good copy in the database and serves it, with its age, while
 the catalogue cannot be reached. A file over 10 MB, or one that is not a catalogue zip, is refused
 whole and the last good copy kept. Restart `cloudgate-backend` after changing the setting.
