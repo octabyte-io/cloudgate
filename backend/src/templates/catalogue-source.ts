@@ -35,6 +35,32 @@ export function directoryPage(
 }
 
 /**
+ * The official catalogue's **Logo address** (ADR-0099): `cg-templates`
+ * publishes every logo there as `<sha256>.<svg|png>` and never deletes or
+ * overwrites one, so every catalogue version finds its own.
+ */
+export const DEFAULT_LOGOS_URL = 'https://cgt.octabyte.io/logos/';
+
+/**
+ * The Logo address, from the catalogue address and
+ * `CLOUDGATE_TEMPLATES_LOGOS_URL` as validated by `env.schema.ts`: the
+ * setting when it is set; else the official logos for the official
+ * catalogue (the test {@link directoryPage} uses), and none for any other
+ * address, since a mirror's or a private catalogue's logos need not be the
+ * official ones. With none, a format-3 catalogue's logos are the generic
+ * icon.
+ */
+export function logoAddress(settings: {
+  readonly catalogueUrl: string;
+  readonly logosUrl: string | undefined;
+}): string | null {
+  if (settings.logosUrl) return settings.logosUrl;
+  return settings.catalogueUrl === DEFAULT_TEMPLATES_URL
+    ? DEFAULT_LOGOS_URL
+    : null;
+}
+
+/**
  * ADR-0066's sentence, word for word: what the startup log and the templates
  * screen say while only the old setting is set.
  */

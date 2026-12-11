@@ -174,6 +174,20 @@ export const envSchema = z.object({
       error: 'must be off or an http or https address of a catalogue.zip',
     })
     .optional(),
+  // Where this instance fetches Template logos from, its **Logo address**
+  // (ADR-0099): a format-3 catalogue names each logo by its sha256, and the
+  // backend fetches `<this><sha256>.<svg|png>`: give it its trailing `/`. Unset
+  // means `https://cgt.octabyte.io/logos/` for the official catalogue and
+  // none for any other, whose logos are then the generic icon; the default
+  // is applied in `templates/catalogue-source.ts` (`logoAddress`), since it
+  // depends on the catalogue address. An instance setting for the reason
+  // CLOUDGATE_TEMPLATES_URL is one, and http/https only for the same reason.
+  CLOUDGATE_TEMPLATES_LOGOS_URL: z
+    .url({
+      protocol: /^https?$/,
+      error: 'must be an http or https address of a logos folder',
+    })
+    .optional(),
   // The `template.toml` reader's old setting, the base of a `meta.json` tree.
   // It is no longer read as an address (ADR-0066), only detected: while it is
   // set and CLOUDGATE_TEMPLATES_URL is not, templates are off and the startup
