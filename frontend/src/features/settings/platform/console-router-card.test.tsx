@@ -4,27 +4,14 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/api-error";
-import { licenseApi } from "@/lib/api/endpoints/license";
-import type { ConsoleOriginTrust } from "@/lib/api/endpoints/settings";
 import { traefikApi } from "@/lib/api/endpoints/traefik";
 import type { TraefikConsoleStatus } from "@/lib/api/endpoints/traefik";
-
-const useActiveOrganizationId = vi.hoisted(() => vi.fn());
-
-// better-auth's session store, which the licence read behind the sign-in
-// warning keys itself by. Replaced, not driven, as on the Console
-// domain card's own spec.
-vi.mock("@/lib/auth/client", async (original) => ({
-  ...(await original<typeof import("@/lib/auth/client")>()),
-  useActiveOrganizationId,
-}));
 
 const { ConsoleRouterCard } = await import("./console-router-card");
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  useActiveOrganizationId.mockReset();
 });
 
 /**
@@ -47,21 +34,7 @@ const status = (over: Partial<TraefikConsoleStatus>): TraefikConsoleStatus => ({
   ...over,
 });
 
-async function mount(
-  answer: TraefikConsoleStatus | Error,
-  consoleOrigin: ConsoleOriginTrust | null = null,
-  licensed = false,
-) {
-  useActiveOrganizationId.mockReturnValue({
-    organizationId: "org-1",
-    pending: false,
-  });
-  vi.spyOn(licenseApi, "status").mockResolvedValue({
-    licensed,
-    status: licensed ? "active" : "inactive",
-    validUntil: null,
-    features: [],
-  } as never);
+async function mount(answer: TraefikConsoleStatus | Error) {
   const spy = vi.spyOn(traefikApi, "consoleConfigStatus");
   if (answer instanceof Error) spy.mockRejectedValue(answer);
   else spy.mockResolvedValue(answer);
@@ -72,7 +45,7 @@ async function mount(
   const wrap = (children: ReactNode) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  render(wrap(<ConsoleRouterCard consoleOrigin={consoleOrigin} />));
+  render(wrap(<ConsoleRouterCard />));
   await waitFor(() => expect(spy).toHaveBeenCalled());
 }
 
@@ -163,61 +136,18 @@ describe("ConsoleRouterCard", () => {
 });
 
 /**
- * Served is not usable. Traefik accepted the routers and Let's Encrypt
- * issued the certificate, and every sign-in on the domain was still refused
- * `403 INVALID_ORIGIN` — while this card, the one an operator reads after the
- * save, reported a clean routing log and nothing else.
+ * Served is usable now: the backend trusts the saved domain's origin for
+ * sign-in on any plan (spec #232), so the card reports routing and nothing
+ * about sign-in being refused.
  */
-describe("ConsoleRouterCard's sign-in warning", () => {
-  const untrusted = {
-    origin: "https://console.testgc.octabyte.app",
-    trusted: false,
-  };
-  const text = () => document.body.textContent ?? "";
-
-  it("says sign-in on the domain will be refused when its origin is not trusted, beside a clean routing log", async () => {
-    await mount(status({}), untrusted);
-
-    await shown("Sign-in on this console\u2019s domain will be refused.");
-    await shown("https://console.testgc.octabyte.app");
-    await shown("403 INVALID_ORIGIN");
-    // The trap was that these two read as one verdict: the log is still said.
-    await shown("logged nothing");
-  });
-
-  it("names the license and the env route on an unlicensed Organization", async () => {
-    await mount(status({}), untrusted, false);
-
-    await shown("needs an enterprise license and this Organization has none");
-    await shown("TRUSTED_ORIGINS");
-  });
-
-  it("names the Trusted origins card and no restart on a licensed one", async () => {
-    await mount(status({}), untrusted, true);
-
-    await shown("which takes effect at once with no restart");
-    expect(text()).not.toContain("restart the backend");
-  });
-
-  it("says the live screens still need CLOUDGATE_API_URL changed and a restart, not a rebuild", async () => {
-    await mount(status({}), untrusted);
-
-    await shown("CLOUDGATE_API_URL");
-    await shown("then restart the console");
-    expect(text()).not.toContain("rebuild");
-  });
-
-  it("says nothing about sign-in when the origin is trusted", async () => {
-    await mount(status({}), { ...untrusted, trusted: true });
+describe("ConsoleRouterCard and sign-in", () => {
+  it("says nothing about sign-in being refused, beside a clean routing log", async () => {
+    await mount(status({}));
 
     await shown("logged nothing");
-    expect(text()).not.toContain("will be refused");
-  });
-
-  it("says nothing about sign-in when no console domain is set", async () => {
-    await mount(status({}), null);
-
-    await shown("logged nothing");
-    expect(text()).not.toContain("will be refused");
+    const text = document.body.textContent ?? "";
+    expect(text).not.toContain("will be refused");
+    expect(text).not.toContain("INVALID_ORIGIN");
+    expect(text).not.toContain("TRUSTED_ORIGINS");
   });
 });

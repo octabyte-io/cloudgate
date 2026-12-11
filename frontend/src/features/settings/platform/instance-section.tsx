@@ -92,7 +92,7 @@ export function InstanceSection() {
           what Traefik made of that file is the answer to the question the form
           raises — the card itself explains why the report can live inside the
           console it is about. */}
-      <ConsoleRouterCard consoleOrigin={row.consoleOrigin} />
+      <ConsoleRouterCard />
 
       <GpuCard />
       <InstanceDangerZone checked={checkedUpdates} />
