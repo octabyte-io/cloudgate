@@ -38,7 +38,7 @@
  * cookie for free.
  */
 
-import { apiOriginFrom } from "../../server/api-origin.mjs";
+import { apiOriginFrom, pageApiOrigin } from "../../server/api-origin.mjs";
 
 /**
  * Where the root layout leaves the API's origin for the page's own scripts.
@@ -74,16 +74,34 @@ function startedApiOrigin(env: {
 
 /**
  * The script the root layout puts ahead of every other one on a page: it hands
- * the browser the address the server was started with. Read per request, so a
- * restart with a new `CLOUDGATE_API_URL` is all that changing it takes; nothing
- * about it is in the client bundle.
+ * the browser the API's address for the host the page was opened on. That is
+ * the page's own origin on the saved console domain, where Traefik sends the
+ * socket paths to the API, and the address the server was started with
+ * anywhere else (`pageApiOrigin`). Chosen per request, so saving a console
+ * domain takes effect with no restart, and a restart with a new
+ * `CLOUDGATE_API_URL` is all that changing that takes; nothing about either is
+ * in the client bundle.
+ *
+ * With no `request`, the started address, as on a host nothing is known about.
  */
-export function apiOriginScript(env: {
-  CLOUDGATE_API_URL?: string;
-  NODE_ENV?: string;
-}): string {
-  const origin = JSON.stringify(startedApiOrigin(env)).replace(/</g, "\\u003c");
-  return `window.${PAGE_GLOBAL}=${origin};`;
+export function apiOriginScript(
+  env: {
+    CLOUDGATE_API_URL?: string;
+    NODE_ENV?: string;
+  },
+  request?: {
+    /** The request's `Host`. */
+    host: string | null;
+    /** The saved console domain's origin; null when none or unreadable. */
+    consoleOrigin: string | null;
+  },
+): string {
+  const origin = pageApiOrigin(
+    startedApiOrigin(env),
+    request?.host,
+    request?.consoleOrigin ?? null,
+  );
+  return `window.${PAGE_GLOBAL}=${JSON.stringify(origin).replace(/</g, "\\u003c")};`;
 }
 
 /**

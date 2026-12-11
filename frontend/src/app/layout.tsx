@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { headers } from "next/headers";
 import { connection } from "next/server";
 
 import { DOCK_INIT_SCRIPT } from "@/components/shell/dock-state";
 import { RAIL_INIT_SCRIPT } from "@/components/shell/rail-state";
-import { apiOriginScript } from "@/lib/config";
+import { apiOriginScript, BACKEND_INTERNAL_ORIGIN } from "@/lib/config";
+
+import { consoleOriginReader } from "../../server/api-origin.mjs";
 
 import { Providers } from "./providers";
 import "./globals.css";
@@ -40,6 +43,15 @@ export const metadata: Metadata = {
   icons: { icon: "/favicon.ico" },
 };
 
+/**
+ * The saved console domain's origin, read off the backend over loopback and
+ * cached for a few seconds across renders: every page asks, and the answer
+ * changes only when an owner saves the domain.
+ */
+const savedConsoleOrigin = consoleOriginReader({
+  url: `${BACKEND_INTERNAL_ORIGIN}/settings/about`,
+});
+
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -49,7 +61,12 @@ export default async function RootLayout({
   // (ADR-0082), so no page can be prerendered with whatever the build machine
   // had: `connection()` keeps every render at request time.
   await connection();
-  const apiOrigin = apiOriginScript(process.env);
+  // Which address the page dials depends on the host it was opened on: its
+  // own origin on the saved console domain, CLOUDGATE_API_URL anywhere else.
+  const apiOrigin = apiOriginScript(process.env, {
+    host: (await headers()).get("host"),
+    consoleOrigin: await savedConsoleOrigin(),
+  });
   return (
     // suppressHydrationWarning: next-themes writes the theme class onto <html>
     // before paint, so the server's markup and the client's first render
@@ -68,8 +85,9 @@ export default async function RootLayout({
           sets an attribute nothing reads. */}
       <head>
         {/* The address the live screens dial, ahead of every script that
-            could dial one (`lib/config.ts`). A restart with a new
-            CLOUDGATE_API_URL changes it; a rebuild is not needed. */}
+            could dial one (`lib/config.ts`): this page's own origin on the
+            saved console domain, CLOUDGATE_API_URL elsewhere. Neither a
+            rebuild nor a restart is needed to change it. */}
         <script dangerouslySetInnerHTML={{ __html: apiOrigin }} />
         <script dangerouslySetInnerHTML={{ __html: RAIL_INIT_SCRIPT }} />
         {/* The docked terminal's height and minimised/maximised view, the
