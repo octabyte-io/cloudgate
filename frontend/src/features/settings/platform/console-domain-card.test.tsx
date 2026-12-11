@@ -150,6 +150,12 @@ describe("AssignDomainCard's host hint", () => {
     expect(text()).not.toContain("restart");
   });
 
+  it("says nothing about CLOUDGATE_API_URL, since a page on the domain dials its own origin", () => {
+    mount();
+
+    expect(text()).not.toContain("CLOUDGATE_API_URL");
+  });
+
   it("says an empty host removes the router", () => {
     mount();
 

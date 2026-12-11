@@ -150,4 +150,13 @@ describe("ConsoleRouterCard and sign-in", () => {
     expect(text).not.toContain("INVALID_ORIGIN");
     expect(text).not.toContain("TRUSTED_ORIGINS");
   });
+
+  it("says nothing about CLOUDGATE_API_URL or restarting the console, since a page on the domain dials its own origin", async () => {
+    await mount(status({}));
+
+    await shown("logged nothing");
+    const text = document.body.textContent ?? "";
+    expect(text).not.toContain("CLOUDGATE_API_URL");
+    expect(text).not.toContain("restart the console");
+  });
 });
