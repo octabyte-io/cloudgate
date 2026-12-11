@@ -21,7 +21,8 @@ jest.setTimeout(120_000);
 /**
  * The catalogue reader on a fresh install (ADR-0062, ADR-0072): nothing set,
  * so it reads the newest `cg-templates` release's `catalogue.zip`, keeps the
- * last good copy in the database and re-checks it at most once a day.
+ * last good copy in the database and re-checks it at most once a day
+ * (ADR-0099, which made it a day in place of ADR-0062's hour).
  *
  * Both settings are cleared at module scope, before `createTestApp` requires
  * `AppModule`, because `ConfigModule.forRoot({ validate })` snapshots
