@@ -5,6 +5,8 @@ import {
   resolveGatewayUpstream,
 } from '../../src/traefik/config/web-server';
 import type { FileConfig } from '../../src/traefik/config/file-types';
+import { REALTIME_GATEWAY_PATHS } from '../../src/realtime/gateway-paths';
+import { upstream } from './traefik-route';
 
 describe('createWebServerConfig', () => {
   it('builds web + secure routers and the service for the cloudgate UI', () => {
@@ -233,5 +235,103 @@ describe("createWebServerConfig's Gateway routers", () => {
     expect(resolveGatewayUpstream('http://[2001:db8::1]:3000', 4000)).toBe(
       'http://[2001:db8::1]:4000',
     );
+  });
+});
+
+/**
+ * The six live-screen sockets on the console's host. The console proxies REST
+ * but not WebSockets, so a browser on the console domain dials them on that
+ * origin and Traefik has to hand them to the backend, beside the Gateway's
+ * `/ai/` routers and to the same upstream.
+ */
+describe("createWebServerConfig's socket routers", () => {
+  const HOST = 'panel.example.com';
+  const CONSOLE = 'http://203.0.113.10:3000';
+  const API = 'http://203.0.113.10:4000';
+
+  const written = (
+    https: boolean,
+    certificateType: 'letsencrypt' | 'none' = 'letsencrypt',
+  ) =>
+    createWebServerConfig(
+      { http: { routers: {}, services: {} } },
+      {
+        host: HOST,
+        https,
+        certificateType,
+        consoleUrl: CONSOLE,
+        gatewayUrl: API,
+      },
+    );
+
+  it.each(REALTIME_GATEWAY_PATHS)(
+    'sends %s to the backend on HTTPS',
+    (gateway) => {
+      expect(upstream(written(true), 'websecure', HOST, gateway)?.url).toBe(
+        API,
+      );
+    },
+  );
+
+  it.each(REALTIME_GATEWAY_PATHS)(
+    'sends %s to the backend on plain HTTP when https is off',
+    (gateway) => {
+      expect(upstream(written(false), 'web', HOST, gateway)?.url).toBe(API);
+    },
+  );
+
+  it.each([
+    '/',
+    '/terminals',
+    '/listen-deployment/x',
+    '/backend/projects',
+    '/api/auth/get-session',
+  ])('sends %s to the console', (pathname) => {
+    expect(upstream(written(true), 'websecure', HOST, pathname)?.url).toBe(
+      CONSOLE,
+    );
+  });
+
+  it('answers a socket on plain HTTP only with the redirect to HTTPS when https is on', () => {
+    const config = written(true);
+    const match = upstream(config, 'web', HOST, '/listen-deployment');
+    expect(match?.router).toBe('cloudgate-router-realtime');
+    expect(config.http!.routers![match!.router].middlewares).toEqual([
+      'redirect-to-https',
+    ]);
+  });
+
+  it("carries the console domain's certificate settings on the secure socket router", () => {
+    expect(
+      written(true).http?.routers?.['cloudgate-router-realtime-secure'],
+    ).toMatchObject({
+      entryPoints: ['websecure'],
+      tls: { certResolver: 'letsencrypt' },
+    });
+    expect(
+      written(true, 'none').http?.routers?.['cloudgate-router-realtime-secure']
+        ?.tls,
+    ).toBeUndefined();
+  });
+
+  it('drops the secure socket router when https is off', () => {
+    const config = createWebServerConfig(written(true), {
+      host: HOST,
+      https: false,
+      consoleUrl: CONSOLE,
+      gatewayUrl: API,
+    });
+    expect(
+      config.http?.routers?.['cloudgate-router-realtime-secure'],
+    ).toBeUndefined();
+    expect(
+      config.http?.routers?.['cloudgate-router-realtime']?.middlewares,
+    ).toEqual([]);
+  });
+
+  it('answers no other hostname', () => {
+    expect(
+      upstream(written(true), 'websecure', 'evil.example.com', '/terminal'),
+    ).toBeNull();
   });
 });

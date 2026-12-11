@@ -1,5 +1,6 @@
 import { GATEWAY_PATH } from '../../ai-models/ai-model-endpoint';
 import type { FileConfig } from './file-types';
+import { REALTIME_RULE } from './hosted';
 import type { CertificateType } from './types';
 
 /**
@@ -42,6 +43,18 @@ export const GATEWAY_SECURE_ROUTER = `${CONSOLE_CONFIG_NAME}-router-gateway-secu
 const GATEWAY_SERVICE = `${CONSOLE_CONFIG_NAME}-service-gateway`;
 
 /**
+ * The live screens' socket routers on the console's host: the six
+ * `@WebSocketGateway` paths straight to the backend. The console proxies REST
+ * and `/api/auth/*` but not WebSockets, so a browser on the console domain
+ * dials them on that origin and Traefik has to hand them over. Same upstream
+ * as the Gateway's, and the exact-path rule `dynamic/hosted.yml` uses,
+ * imported rather than restated so the two files cannot route different lists.
+ */
+export const REALTIME_ROUTER = `${CONSOLE_CONFIG_NAME}-router-realtime`;
+export const REALTIME_SECURE_ROUTER = `${CONSOLE_CONFIG_NAME}-router-realtime-secure`;
+const REALTIME_SERVICE = `${CONSOLE_CONFIG_NAME}-service-realtime`;
+
+/**
  * The Gateway's path. `/ai` is no console page, and the backend's REST routes
  * are the console's under its `/backend` rewrite, so the whole prefix is the
  * Gateway's (the spec's "Gateway path").
@@ -70,8 +83,9 @@ export interface WebServerSettings {
    */
   consoleUrl: string;
   /**
-   * Where Traefik sends the Gateway's calls: the backend's own listener (see
-   * {@link resolveGatewayUpstream}). Absent, no Gateway router is written.
+   * Where Traefik sends the Gateway's calls and the live screens' sockets: the
+   * backend's own listener (see {@link resolveGatewayUpstream}). Absent, no
+   * Gateway or socket router is written.
    */
   gatewayUrl?: string;
 }
@@ -213,47 +227,65 @@ export const createWebServerConfig = (
     router.middlewares = [];
   }
 
-  writeGatewayRouters(config, settings);
+  writeBackendRouters(config, settings, {
+    router: GATEWAY_ROUTER,
+    secureRouter: GATEWAY_SECURE_ROUTER,
+    service: GATEWAY_SERVICE,
+    pathRule: GATEWAY_PATH_RULE,
+  });
+  writeBackendRouters(config, settings, {
+    router: REALTIME_ROUTER,
+    secureRouter: REALTIME_SECURE_ROUTER,
+    service: REALTIME_SERVICE,
+    pathRule: `(${REALTIME_RULE})`,
+  });
   return config;
 };
 
 /**
- * The Gateway's two routers, beside the console's on the same host and entry
- * points, but on a rule naming only its paths. Traefik ranks a longer
- * rule first, so they win over the console's `Host` rule without a priority.
+ * A pair of routers to the backend — the Gateway's or the sockets' — beside
+ * the console's on the same host and entry points, but on a rule naming only
+ * their paths. Traefik ranks a longer rule first, so they win over the
+ * console's `Host` rule without a priority.
  */
-function writeGatewayRouters(
+function writeBackendRouters(
   config: FileConfig,
   settings: WebServerSettings,
+  names: {
+    router: string;
+    secureRouter: string;
+    service: string;
+    pathRule: string;
+  },
 ): void {
   const routers = config.http!.routers!;
   const services = config.http!.services!;
   if (!settings.gatewayUrl) {
-    delete routers[GATEWAY_ROUTER];
-    delete routers[GATEWAY_SECURE_ROUTER];
-    delete services[GATEWAY_SERVICE];
+    delete routers[names.router];
+    delete routers[names.secureRouter];
+    delete services[names.service];
     return;
   }
-  const rule = `Host(\`${settings.host}\`) && ${GATEWAY_PATH_RULE}`;
-  routers[GATEWAY_ROUTER] = {
+  const rule = `Host(\`${settings.host}\`) && ${names.pathRule}`;
+  routers[names.router] = {
     rule,
-    service: GATEWAY_SERVICE,
+    service: names.service,
     entryPoints: ['web'],
     middlewares: settings.https ? ['redirect-to-https'] : [],
   };
   if (settings.https) {
-    routers[GATEWAY_SECURE_ROUTER] = {
+    routers[names.secureRouter] = {
       rule,
-      service: GATEWAY_SERVICE,
+      service: names.service,
       entryPoints: ['websecure'],
       ...(settings.certificateType === 'letsencrypt'
         ? { tls: { certResolver: 'letsencrypt' } }
         : {}),
     };
   } else {
-    delete routers[GATEWAY_SECURE_ROUTER];
+    delete routers[names.secureRouter];
   }
-  services[GATEWAY_SERVICE] = {
+  services[names.service] = {
     loadBalancer: { servers: [{ url: settings.gatewayUrl }] },
   };
 }
