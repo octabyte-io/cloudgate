@@ -3201,6 +3201,7 @@ exec "${bin}/curl-served" "$@"
       'api.github.com',
       'github.com',
       'release-assets.githubusercontent.com',
+      'cgt.octabyte.io',
       's3.amazonaws.com',
     ];
 

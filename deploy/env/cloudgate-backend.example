@@ -178,6 +178,14 @@ TRUST_PROXY=loopback
 #                     (a mirrored catalogue.json is refused), or to `off` to
 #                     turn templates off (the Templates screen says so). Only
 #                     the backend fetches it, and it is never a request field.
+#   CLOUDGATE_TEMPLATES_LOGOS_URL     the Logo address the backend fetches each
+#                     Template logo from, as <address><sha256>.svg or .png
+#                     (ADR-0099). Unset, it is https://cgt.octabyte.io/logos/
+#                     for the official catalogue (outbound https to
+#                     cgt.octabyte.io) and none for any other catalogue, whose
+#                     logos are then a generic icon. Set it to the http/https
+#                     address, ending in /, of your mirror of that logos
+#                     folder. Users' browsers never fetch from it.
 #   CLOUDGATE_TEMPLATES_BASE_URL      no longer read (ADR-0066): the
 #                     template.toml reader it fed is gone. While it is set and
 #                     CLOUDGATE_TEMPLATES_URL is not, templates are off and the
