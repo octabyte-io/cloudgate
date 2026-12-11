@@ -403,8 +403,14 @@ describe('Template logos fetched from the Logo address (e2e)', () => {
       const start = Date.now();
       const clock = jest.spyOn(Date, 'now');
 
+      // Arriving while the fetch is in flight, they share it.
       const together = await Promise.all([logo(), logo(), logo(), logo()]);
       together.forEach(expectGenericIcon);
+      // Arriving once it has failed, within the ten minutes, they are held.
+      clock.mockReturnValue(start + 5 * MINUTE);
+      const held = await Promise.all([logo(), logo(), logo(), logo()]);
+      held.forEach(expectGenericIcon);
+      expect(host.logosAsked()).toEqual([address]);
       clock.mockReturnValue(start + 10 * MINUTE - 1000);
       expectGenericIcon(await logo());
       expect(host.logosAsked()).toEqual([address]);
