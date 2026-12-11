@@ -32,11 +32,11 @@ export type LogoDownload =
     };
 
 /**
- * Where a named logo is fetched from: `<Logo address><sha256>.<svg|png>`
+ * A logo's fetch address: `<Logo address><sha256>.<svg|png>`
  * (ADR-0099). Only the sha256 and type come from the catalogue, and its
  * index holds them to 64 hex digits and one of two words.
  */
-export function logoUrl(logoAddress: string, named: NamedLogo): string {
+export function logoFetchUrl(logoAddress: string, named: NamedLogo): string {
   return `${logoAddress}${named.sha256}.${named.type}`;
 }
 
@@ -76,7 +76,7 @@ export async function downloadLogo(
   logoAddress: string,
   named: NamedLogo,
 ): Promise<LogoDownload> {
-  const url = logoUrl(logoAddress, named);
+  const url = logoFetchUrl(logoAddress, named);
   const { host } = new URL(url);
   const mediaType = LOGO_MEDIA_TYPES[named.type];
   const controller = new AbortController();

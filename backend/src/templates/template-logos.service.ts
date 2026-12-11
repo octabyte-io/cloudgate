@@ -10,7 +10,7 @@ import type { FetchClient } from '../git-providers/fetch.provider';
 import { FETCH_CLIENT } from '../git-providers/fetch.provider';
 import { readCatalogueFile } from './check';
 import type { NamedLogo, TemplateLogo } from './check';
-import { downloadLogo, LOGO_MEDIA_TYPES, logoUrl } from './logo-download';
+import { downloadLogo, LOGO_MEDIA_TYPES, logoFetchUrl } from './logo-download';
 import { templateCatalogue } from './template-catalogue.schema';
 import { templateLogo } from './template-logo.schema';
 
@@ -61,7 +61,7 @@ interface Fetched {
 export class TemplateLogos implements OnModuleDestroy {
   private readonly logger = new Logger(TemplateLogos.name);
 
-  /** Fetches in flight, by logo address. */
+  /** Fetches in flight, by each logo's fetch address. */
   private readonly fetching = new Map<string, Promise<Fetched>>();
 
   /** The warm-ups, one after another; settles once the last has. */
@@ -75,7 +75,10 @@ export class TemplateLogos implements OnModuleDestroy {
 
   private closed = false;
 
-  /** When each logo that could not be fetched may be asked for again, by logo address. */
+  /**
+   * When each logo that could not be fetched may be asked for again, by its
+   * fetch address.
+   */
   private readonly heldUntil = new Map<string, number>();
 
   constructor(
@@ -231,7 +234,7 @@ export class TemplateLogos implements OnModuleDestroy {
     logoAddress: string,
     { overHold = false }: { readonly overHold?: boolean } = {},
   ): Promise<Fetched> {
-    const address = logoUrl(logoAddress, named);
+    const address = logoFetchUrl(logoAddress, named);
     const until = this.heldUntil.get(address);
     if (until !== undefined && !overHold) {
       if (Date.now() < until) return Promise.resolve({ logo: null });

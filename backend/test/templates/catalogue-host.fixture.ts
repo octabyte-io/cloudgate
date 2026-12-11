@@ -127,7 +127,7 @@ export type Served =
   /** Never answers, until the reader gives up and aborts. */
   | { readonly hangs: true };
 
-/** What the stubbed host answers for one logo address. */
+/** What the stubbed host answers at one logo's fetch address. */
 export type LogoServed =
   | {
       readonly body: string | Uint8Array;
@@ -167,17 +167,17 @@ export class CatalogueHost {
   release = 'v1';
   served: Served = { body: catalogueFile() };
   unreachable = false;
-  /** What each logo address answers, by its whole address. */
+  /** What each logo's fetch address answers, by that whole address. */
   readonly logos = new Map<string, LogoServed>();
   /** Chunks of an endless logo body handed to the reader. */
   logoChunksRead = 0;
-  /** How long each logo address takes to answer. */
+  /** How long each logo's fetch address takes to answer. */
   logoDelayMs = 0;
-  /** How long one logo address takes to answer, over {@link logoDelayMs}. */
+  /** How long one logo's fetch address takes to answer, over {@link logoDelayMs}. */
   readonly logoDelays = new Map<string, number>();
   /** The most logo requests asked and not yet answered at one time. */
   mostLogosInFlight = 0;
-  /** Each logo address asked for, with when, by `performance.now()`. */
+  /** Each logo's fetch address asked for, with when, by `performance.now()`. */
   readonly logoAsks: { readonly url: string; readonly at: number }[] = [];
   private logosInFlight = 0;
   /** Every address asked for, in order. */
@@ -199,7 +199,7 @@ export class CatalogueHost {
     this.bodies = 0;
   }
 
-  /** Every logo address asked for, in order: any `.svg` or `.png`. */
+  /** Every logo's fetch address asked for, in order: any `.svg` or `.png`. */
   logosAsked(): string[] {
     return this.asked.filter((url) => /\.(svg|png)$/.test(url));
   }
