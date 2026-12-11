@@ -47,15 +47,17 @@ interface Fetched {
  * Logo address, checked against the name the catalogue gave it, and kept in
  * `template_logo` by its sha256.
  *
- * A fetch that fails holds that logo off for ten minutes, however many
- * requests arrive, and requests arriving while a logo is being fetched share
- * that one fetch. Both are kept in memory: losing them on a restart costs one
+ * A fetch that fails holds that logo off from requests for ten minutes,
+ * however many arrive, and requests arriving while a logo is being fetched
+ * share that one fetch. Both are kept in memory: losing them on a restart costs one
  * more fetch per logo, and the address is the Logo address's own, never one
  * a request names.
  *
  * Once a new catalogue copy is saved, {@link warmUp} drops the logos no
  * saved copy names and fetches, in the background, every one it names that
- * is not kept, through the same {@link fetch} a request does.
+ * is not kept, through the same shared fetch and checks a request's
+ * {@link logo} goes through ({@link fetchShared}), and asks again for one
+ * the Logo address answered busy once it has backed off.
  */
 @Injectable()
 export class TemplateLogos implements OnModuleDestroy {
@@ -98,18 +100,6 @@ export class TemplateLogos implements OnModuleDestroy {
     const kept = await this.kept(named);
     if (kept) return kept;
     if (logoAddress === null) return null;
-    return this.fetch(named, logoAddress);
-  }
-
-  /**
-   * Fetches the logo `named` and keeps it, unless it is held off or kept
-   * already; a fetch already in flight for it is shared. The one way a
-   * logo is fetched.
-   */
-  async fetch(
-    named: NamedLogo,
-    logoAddress: string,
-  ): Promise<TemplateLogo | null> {
     return (await this.fetchShared(named, logoAddress)).logo;
   }
 
@@ -226,8 +216,11 @@ export class TemplateLogos implements OnModuleDestroy {
   }
 
   /**
-   * {@link fetch}, with whether the Logo address said to back off. With
-   * `overHold`, a logo held off is fetched anyway: the warm-up's retry.
+   * Fetches the logo `named` and keeps it, unless it is held off or kept
+   * already, and says whether the Logo address said to back off; a fetch
+   * already in flight for it is shared. The one way a logo is fetched, for
+   * a request and the warm-up alike. With `overHold`, a logo held off is
+   * fetched anyway: the warm-up's retry.
    */
   private fetchShared(
     named: NamedLogo,
