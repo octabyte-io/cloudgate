@@ -4,8 +4,9 @@
 #
 #     curl -fsSL https://raw.githubusercontent.com/octabyte-io/cloudgate/main/install.sh | sudo sh
 #
-# On a bare Ubuntu 24.04 or 26.04 amd64 platform host (ADR-0085), or an arm64
-# one with HOSTED_MODE=true for the Hosted instance only (ADR-0088), it
+# On a bare Ubuntu 24.04 or 26.04 amd64 platform host (ADR-0085), or a newer
+# Ubuntu with a warning (ADR-0097), or an arm64 one with HOSTED_MODE=true for
+# the Hosted instance only (ADR-0088), it
 # downloads a Cloudgate version (ADR-0082): the tarball for the host's CPU on
 # the GitHub Release for its tag, checked against the sha256 published beside
 # it once that checksum's signature verifies against the key below (ADR-0087),
@@ -36,6 +37,10 @@
 #   CLOUDGATE_SKIP_PREFLIGHT  1 skips the checks before the download, which
 #                          warn about busy ports, low disk and memory and
 #                          hosts that do not answer, and never stop the run.
+#   CLOUDGATE_SKIP_OS_CHECK  1 installs on an operating system the install
+#                          would refuse: an Ubuntu older than 24.04, or
+#                          another distribution. Untested, at the operator's
+#                          own risk; the run says so and carries on.
 #
 # Everything else in the environment (HOSTED_MODE and its inputs, CONSOLE_PORT,
 # ...) reaches deploy/install.sh unchanged. HOSTED_MODE is read here only to
@@ -432,6 +437,51 @@ preflight() {
   echo "The install carries on. Set CLOUDGATE_SKIP_PREFLIGHT=1 to skip these checks." >&2
 }
 
+# Each CPU's tarball, built on 24.04, runs on 24.04 and 26.04, the releases the
+# publish boots it on (ADR-0085). Any other Ubuntu from 24.04 up (an interim
+# release such as 24.10 or 26.10, or a later LTS) carries the same or a newer
+# glibc, so the build loads there too, but nothing boots it there before a
+# version is published: it is installed with a warning (ADR-0097). An older
+# Ubuntu or another distribution is refused, unless CLOUDGATE_SKIP_OS_CHECK=1
+# says the operator takes it on.
+check_os() {
+  case "$1 $2" in
+    'ubuntu 24.04' | 'ubuntu 26.04') return 0 ;;
+  esac
+  found="${1:-unknown} ${2:-unknown}"
+  if [ "$1" = ubuntu ] && ubuntu_from_24_04 "$2"; then
+    {
+      echo "Warning: this platform host is Ubuntu $2, which is not one of the Ubuntu versions Cloudgate is tested on"
+      echo "(the LTS versions 24.04 and 26.04). The install carries on; use an LTS version for a production host."
+    } >&2
+    return 0
+  fi
+  if [ "${CLOUDGATE_SKIP_OS_CHECK:-}" = 1 ]; then
+    {
+      echo "Warning: this platform host is $found. Cloudgate installs on Ubuntu 24.04 or 26.04, and anything"
+      echo "else is untested. The install carries on because CLOUDGATE_SKIP_OS_CHECK=1 is set."
+    } >&2
+    return 0
+  fi
+  fail \
+    "Cloudgate installs on Ubuntu 24.04 or 26.04; this platform host is $found." \
+    "Ubuntu releases newer than 24.04 install with a warning. To install anyway, at your own risk," \
+    "set CLOUDGATE_SKIP_OS_CHECK=1:" \
+    "    curl -fsSL https://raw.githubusercontent.com/octabyte-io/cloudgate/main/install.sh | sudo CLOUDGATE_SKIP_OS_CHECK=1 sh" \
+    "docs/deploy.md §1 lists what the platform host needs."
+}
+
+# 0 when $1, an Ubuntu VERSION_ID (YY.MM), is 24.04 or later.
+ubuntu_from_24_04() {
+  case "$1" in
+    [0-9][0-9].[0-9][0-9]) ;;
+    *) return 1 ;;
+  esac
+  year="${1%%.*}"
+  month="${1#*.}"
+  [ "$year$month" -ge 2404 ]
+}
+
 main() {
   [ "$(id -u)" -eq 0 ] || fail \
     "Run it as root:" \
@@ -444,13 +494,7 @@ main() {
     os_id="$(. "$OS_RELEASE" && printf '%s' "${ID:-}")"
     os_version="$(. "$OS_RELEASE" && printf '%s' "${VERSION_ID:-}")"
   fi
-  # Each CPU's tarball, built on 24.04, runs on both (ADR-0085).
-  case "$os_id $os_version" in
-    'ubuntu 24.04' | 'ubuntu 26.04') ;;
-    *) fail \
-      "Cloudgate installs on Ubuntu 24.04 or 26.04; this platform host is ${os_id:-unknown} ${os_version:-unknown}." \
-      "docs/deploy.md §1 lists what the platform host needs." ;;
-  esac
+  check_os "$os_id" "$os_version"
   # amd64 everywhere; arm64 on the Hosted instance only (ADR-0088), which
   # builds nothing on its platform host. Each CPU has its own tarball.
   machine="$(uname -m)"
