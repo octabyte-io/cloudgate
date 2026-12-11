@@ -236,14 +236,24 @@ export class TemplateLogos implements OnModuleDestroy {
       this.heldUntil.set(address, Date.now() + LOGO_HOLD_MS);
       return { logo: null, busy: download.busy };
     }
-    await this.db
-      .insert(templateLogo)
-      .values({
-        sha256: named.sha256,
-        type: named.type,
-        body: Buffer.from(download.logo.bytes).toString('base64'),
-      })
-      .onConflictDoNothing();
+    // A logo that could not be kept is still the logo the index named, so it
+    // is served as fetched: failing here would make every request sharing
+    // this fetch a 500, where ADR-0099 promises a logo or the generic icon.
+    // Not held off either, so the next request fetches and tries again.
+    try {
+      await this.db
+        .insert(templateLogo)
+        .values({
+          sha256: named.sha256,
+          type: named.type,
+          body: Buffer.from(download.logo.bytes).toString('base64'),
+        })
+        .onConflictDoNothing();
+    } catch (error) {
+      this.logger.warn(
+        `The logo ${named.sha256}.${named.type} was fetched but not kept: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
     return { logo: download.logo };
   }
 

@@ -249,6 +249,32 @@ describe('Template logos fetched from the Logo address (e2e)', () => {
       expect(host.logosAsked()).toEqual([address, moved]);
     });
 
+    it('is served as fetched when keeping it in the database fails, never a 500', async () => {
+      catalogueNaming(SQUARE_SVG_LOGO);
+      host.logos.set(`${LOGOS}${SQUARE_SVG_SHA256}.svg`, {
+        body: SQUARE_SVG,
+        contentType: 'image/svg+xml',
+      });
+      const insert = ctx.db.insert.bind(ctx.db);
+      jest.spyOn(ctx.db, 'insert').mockImplementation(((table: unknown) =>
+        table === templateLogo
+          ? {
+              values: () => ({
+                onConflictDoNothing: () =>
+                  Promise.reject(new Error('the database went away')),
+              }),
+            }
+          : insert(table as typeof templateLogo)) as typeof ctx.db.insert);
+
+      const res = await logo();
+
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toBe('image/svg+xml');
+      expect(Buffer.from(res.body as Buffer).toString('utf8')).toBe(SQUARE_SVG);
+      // Nothing was kept on the way to being served.
+      expect(await ctx.db.select().from(templateLogo)).toEqual([]);
+    });
+
     it('is fetched once for many requests arriving together', async () => {
       catalogueNaming(SQUARE_SVG_LOGO);
       host.logos.set(`${LOGOS}${SQUARE_SVG_SHA256}.svg`, {
