@@ -29,6 +29,13 @@ export const WARM_UP_FETCHES = 4;
  */
 export const WARM_UP_BACK_OFF_MS = 5_000;
 
+/**
+ * How many times a warm-up asks for one logo the Logo address answers 429 or
+ * 5xx: a burst of 429s must not leave logos unfetched, and a logo that is
+ * never anything but busy must not keep a warm-up going for good.
+ */
+export const WARM_UP_ATTEMPTS = 5;
+
 /** One shared fetch: the logo, and whether the Logo address said to back off. */
 interface Fetched {
   readonly logo: TemplateLogo | null;
@@ -107,7 +114,8 @@ export class TemplateLogos implements OnModuleDestroy {
    * After a new catalogue copy is saved: removes each kept logo no saved
    * copy names, then fetches each of `named` not kept from `logoAddress`,
    * {@link WARM_UP_FETCHES} at a time, backing off after a 429 or 5xx for
-   * its `Retry-After` or {@link WARM_UP_BACK_OFF_MS}. Runs in the
+   * its `Retry-After` or {@link WARM_UP_BACK_OFF_MS} and then asking for
+   * that logo again, up to {@link WARM_UP_ATTEMPTS} times. Runs in the
    * background and never throws, so the catalogue list neither waits for it
    * nor fails with it; a newer copy's warm-up takes over from this one.
    */
@@ -146,23 +154,35 @@ export class TemplateLogos implements OnModuleDestroy {
         await this.db.select({ sha256: templateLogo.sha256 }).from(templateLogo)
       ).map((row) => row.sha256),
     );
+    // A logo the Logo address answered busy goes back on the end of the
+    // queue, to be asked again once the back-off has passed.
     const queue = [
       ...new Map(named.map((logo) => [logo.sha256, logo])).values(),
-    ].filter((logo) => !kept.has(logo.sha256));
+    ]
+      .filter((logo) => !kept.has(logo.sha256))
+      .map((logo) => ({ logo, attempt: 1 }));
 
     /** When the next fetch may start, by `performance.now()`. */
     let resumeAt = 0;
     let backOffMs = WARM_UP_BACK_OFF_MS;
     const fetchNext = async () => {
       for (let next = queue.shift(); next; next = queue.shift()) {
+        const { logo: one, attempt } = next;
         while (!stop.aborted && performance.now() < resumeAt) {
           await sleep(resumeAt - performance.now(), undefined, {
             signal: stop,
           }).catch(() => undefined);
         }
         if (stop.aborted) return;
-        const { logo, busy } = await this.fetchShared(next, logoAddress);
+        // A retry is the warm-up's own, after its own back-off: the
+        // ten-minute hold its busy answer set is for the logo route.
+        const { logo, busy } = await this.fetchShared(one, logoAddress, {
+          overHold: attempt > 1,
+        });
         if (busy) {
+          if (attempt < WARM_UP_ATTEMPTS) {
+            queue.push({ logo: one, attempt: attempt + 1 });
+          }
           const waitMs = Math.min(busy.retryAfterMs ?? backOffMs, LOGO_HOLD_MS);
           if (busy.retryAfterMs === null) {
             backOffMs = Math.min(backOffMs * 2, LOGO_HOLD_MS);
@@ -202,11 +222,18 @@ export class TemplateLogos implements OnModuleDestroy {
       );
   }
 
-  /** {@link fetch}, with whether the Logo address said to back off. */
-  private fetchShared(named: NamedLogo, logoAddress: string): Promise<Fetched> {
+  /**
+   * {@link fetch}, with whether the Logo address said to back off. With
+   * `overHold`, a logo held off is fetched anyway: the warm-up's retry.
+   */
+  private fetchShared(
+    named: NamedLogo,
+    logoAddress: string,
+    { overHold = false }: { readonly overHold?: boolean } = {},
+  ): Promise<Fetched> {
     const address = logoUrl(logoAddress, named);
     const until = this.heldUntil.get(address);
-    if (until !== undefined) {
+    if (until !== undefined && !overHold) {
       if (Date.now() < until) return Promise.resolve({ logo: null });
       this.heldUntil.delete(address);
     }
@@ -254,6 +281,8 @@ export class TemplateLogos implements OnModuleDestroy {
         `The logo ${named.sha256}.${named.type} was fetched but not kept: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
+    // A retry over the hold brought it back: it is no longer held off.
+    this.heldUntil.delete(address);
     return { logo: download.logo };
   }
 

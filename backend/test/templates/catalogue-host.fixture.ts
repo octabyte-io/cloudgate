@@ -134,7 +134,12 @@ export type LogoServed =
       readonly contentType: string;
       readonly headers?: Record<string, string>;
     }
-  | { readonly status: number; readonly headers?: Record<string, string> }
+  | {
+      readonly status: number;
+      readonly headers?: Record<string, string>;
+      /** What that address answers from the next ask on, if not this again. */
+      readonly then?: LogoServed;
+    }
   | { readonly redirect: string }
   /** Never answers, until the fetch gives up and aborts. */
   | { readonly hangs: true }
@@ -211,7 +216,10 @@ export class CatalogueHost {
       return Promise.reject(new TypeError('fetch failed'));
     }
     const logo = this.logos.get(url);
-    if (logo) return this.answerLogoLater(url, logo, init);
+    if (logo) {
+      if ('then' in logo && logo.then) this.logos.set(url, logo.then);
+      return this.answerLogoLater(url, logo, init);
+    }
     if (url === LATEST)
       return Promise.resolve(redirect(releaseUrl(this.release)));
     const tag = /\/releases\/download\/([^/]+)\//.exec(url)?.[1];

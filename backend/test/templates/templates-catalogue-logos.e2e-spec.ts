@@ -488,6 +488,8 @@ describe('Template logos fetched from the Logo address (e2e)', () => {
       host.logos.set(`${LOGOS}${hash(11)}.svg`, {
         status: 429,
         headers: { 'retry-after': '1' },
+        // Its retry is answered for good, so the warm-up ends in this test.
+        then: { status: 404 },
       });
       for (const n of [12, 13, 14, 15, 16]) {
         host.logos.set(`${LOGOS}${hash(n)}.svg`, { status: 404 });
@@ -496,7 +498,7 @@ describe('Template logos fetched from the Logo address (e2e)', () => {
       }
 
       expect((await list()).status).toBe(200);
-      await eventually(() => host.logoAsks.length === 6);
+      await eventually(() => host.logoAsks.length === 7);
 
       // app-2…app-4 were asked beside app-1; app-5 and app-6 only once its
       // second had passed, and before the five a 429 waits without one.
@@ -506,9 +508,63 @@ describe('Template logos fetched from the Logo address (e2e)', () => {
       }
     });
 
+    it('fetches a logo answered 429 again after its Retry-After and holds it, while the logo route keeps its ten-minute hold', async () => {
+      catalogueNaming(SQUARE_SVG_LOGO);
+      const address = `${LOGOS}${SQUARE_SVG_SHA256}.svg`;
+      host.logos.set(address, {
+        status: 429,
+        headers: { 'retry-after': '1' },
+        then: { body: SQUARE_SVG, contentType: 'image/svg+xml' },
+      });
+
+      expect((await list()).status).toBe(200);
+      await eventually(() => host.logoAsks.length === 1);
+      // Within the hold, a request is the generic icon and asks nothing.
+      expectGenericIcon(await logo());
+      expect(host.logosAsked()).toEqual([address]);
+      await eventually(
+        async () => (await ctx.db.select().from(templateLogo)).length === 1,
+      );
+
+      expect(host.logosAsked()).toEqual([address, address]);
+      expect(host.logoAsks[1].at - host.logoAsks[0].at).toBeGreaterThanOrEqual(
+        1000,
+      );
+      expect(await ctx.db.select().from(templateLogo)).toEqual([
+        {
+          sha256: SQUARE_SVG_SHA256,
+          type: 'svg',
+          body: Buffer.from(SQUARE_SVG).toString('base64'),
+        },
+      ]);
+      const res = await logo();
+      expect(res.status).toBe(200);
+      expect(Buffer.from(res.body as Buffer).toString('utf8')).toBe(SQUARE_SVG);
+    });
+
+    it('asks for a logo that is only ever answered 429 five times, then leaves it', async () => {
+      catalogueNaming({ sha256: hash(50), size: 96, type: 'svg' });
+      const address = `${LOGOS}${hash(50)}.svg`;
+      host.logos.set(address, {
+        status: 429,
+        headers: { 'retry-after': '0' },
+      });
+
+      expect((await list()).status).toBe(200);
+      await eventually(() => host.logoAsks.length === 5);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+
+      expect(host.logosAsked()).toEqual(Array(5).fill(address));
+      expect(await ctx.db.select().from(templateLogo)).toEqual([]);
+    });
+
     it('waits five seconds after a 5xx that sends no Retry-After before its next fetch', async () => {
       catalogueOfSix((n) => ({ sha256: hash(20 + n), size: 96, type: 'svg' }));
-      host.logos.set(`${LOGOS}${hash(21)}.svg`, { status: 503 });
+      host.logos.set(`${LOGOS}${hash(21)}.svg`, {
+        status: 503,
+        // Its retry is answered for good, so the warm-up ends in this test.
+        then: { status: 404 },
+      });
       for (const n of [22, 23, 24, 25, 26]) {
         host.logos.set(`${LOGOS}${hash(n)}.svg`, { status: 404 });
         // Answered after the 503, so app-5 and app-6 come after it.
@@ -516,7 +572,7 @@ describe('Template logos fetched from the Logo address (e2e)', () => {
       }
 
       expect((await list()).status).toBe(200);
-      await eventually(() => host.logoAsks.length === 6);
+      await eventually(() => host.logoAsks.length === 7);
 
       for (const n of [25, 26]) {
         expect(askedAt(n) - askedAt(21)).toBeGreaterThanOrEqual(5000);
