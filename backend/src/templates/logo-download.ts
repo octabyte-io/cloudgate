@@ -63,7 +63,8 @@ export function retryAfterMs(
  *
  * - through the catalogue's own fetch client, within 10 seconds;
  * - following a redirect only on the Logo address's own host, since a
- *   redirect elsewhere would make the backend dial a host no operator named;
+ *   redirect elsewhere would make the backend dial a host no operator named,
+ *   and never from https to http;
  * - with the content type the index names, so a page served in its place
  *   is not kept as a logo;
  * - reading at most 100 KB, counted while streaming, and refusing a larger
@@ -108,6 +109,14 @@ export async function downloadLogo(
           (next.protocol !== 'https:' && next.protocol !== 'http:')
         ) {
           return refused(`it redirected off ${host}`);
+        }
+        // An https address's answer is not taken over plain http: anyone on
+        // the path could then serve the logo, or the redirect, in its place.
+        if (
+          new URL(address).protocol === 'https:' &&
+          next.protocol === 'http:'
+        ) {
+          return refused('it redirected from https to http');
         }
         address = next.toString();
         continue;

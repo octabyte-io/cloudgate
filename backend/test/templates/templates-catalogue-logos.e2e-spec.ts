@@ -328,6 +328,19 @@ describe('Template logos fetched from the Logo address (e2e)', () => {
       await expectRefused(address);
     });
 
+    it('is the generic icon when the Logo address redirects from https to http on its own host, which is never asked', async () => {
+      catalogueNaming({ sha256: hash(8), size: 98, type: 'svg' });
+      const address = `${LOGOS}${hash(8)}.svg`;
+      const downgraded = `http://cgt.octabyte.io/logos/${hash(8)}.svg`;
+      host.logos.set(address, { redirect: downgraded });
+      host.logos.set(downgraded, {
+        body: SQUARE_SVG,
+        contentType: 'image/svg+xml',
+      });
+
+      await expectRefused(address);
+    });
+
     it('is the generic icon when the content type is not the one the index names', async () => {
       catalogueNaming({ sha256: hash(5), size: 98, type: 'png' });
       const address = `${LOGOS}${hash(5)}.png`;
