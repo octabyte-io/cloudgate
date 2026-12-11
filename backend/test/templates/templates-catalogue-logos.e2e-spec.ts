@@ -1,9 +1,11 @@
 import request from 'supertest';
-import { App } from 'supertest/types';
+import type { App } from 'supertest/types';
+
 import { templateCatalogue, templateLogo } from '../../src/db/schema';
 import { FETCH_CLIENT } from '../../src/git-providers/fetch.provider';
 import { RemoteExecService } from '../../src/remote/remote-exec.service';
-import { createTestApp, TestAppContext } from '../utils/test-app';
+import { createTestApp } from '../utils/test-app';
+import type { TestAppContext } from '../utils/test-app';
 import {
   CatalogueHost,
   catalogueFile,
