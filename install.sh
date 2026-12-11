@@ -414,8 +414,14 @@ preflight_hosts() {
   done
   wait
   for host in $PREFLIGHT_HOSTS; do
-    [ -e "$answered/$host" ] ||
-      echo "$host did not answer within 5 seconds; the install downloads from it (docs/deploy.md §1)."
+    [ -e "$answered/$host" ] && continue
+    # The install downloads nothing from cgt.octabyte.io: the backend fetches
+    # Template logos from it once running (ADR-0099).
+    case "$host" in
+      cgt.octabyte.io) why='Cloudgate fetches Template logos from it once installed, and shows a generic icon for each it cannot' ;;
+      *) why='the install downloads from it' ;;
+    esac
+    echo "$host did not answer within 5 seconds; $why (docs/deploy.md §1)."
   done
   rm -rf "$answered"
 }
