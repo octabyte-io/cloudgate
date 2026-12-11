@@ -20,7 +20,16 @@ export const LOGO_MEDIA_TYPES = {
 /** What one fetch of a logo came to: the logo the index named, or why not. */
 export type LogoDownload =
   | { readonly ok: true; readonly logo: TemplateLogo }
-  | { readonly ok: false; readonly reason: string };
+  | {
+      readonly ok: false;
+      readonly reason: string;
+      /**
+       * Set when the Logo address answered 429 or a 5xx, so a run of
+       * fetches backs off before the next: how long its `Retry-After`
+       * asks for, or null when it sent none or one that cannot be read.
+       */
+      readonly busy?: { readonly retryAfterMs: number | null };
+    };
 
 /**
  * Where a named logo is fetched from: `<Logo address><sha256>.<svg|png>`
@@ -29,6 +38,23 @@ export type LogoDownload =
  */
 export function logoUrl(logoAddress: string, named: NamedLogo): string {
   return `${logoAddress}${named.sha256}.${named.type}`;
+}
+
+/**
+ * How long a `Retry-After` header asks a client to wait, in milliseconds:
+ * whole seconds, or an HTTP date (RFC 9110 §10.2.3). Null for no header or
+ * one that is neither; a date already past is no wait.
+ */
+export function retryAfterMs(
+  header: string | null,
+  now = Date.now(),
+): number | null {
+  const value = header?.trim();
+  if (!value) return null;
+  if (/^\d+$/.test(value)) return Number(value) * 1000;
+  // An HTTP date names its day and month; `Date.parse` alone reads `-5` as a year.
+  const at = /[a-z]/i.test(value) ? Date.parse(value) : Number.NaN;
+  return Number.isNaN(at) ? null : Math.max(0, at - now);
 }
 
 /**
@@ -58,7 +84,9 @@ export async function downloadLogo(
     timedOut = true;
     controller.abort();
   }, LOGO_TIMEOUT_MS);
-  const refused = (why: string): LogoDownload => ({
+  const refused = (
+    why: string,
+  ): Extract<LogoDownload, { readonly ok: false }> => ({
     ok: false,
     reason: `The logo ${url} was not kept: ${why}`,
   });
@@ -86,7 +114,14 @@ export async function downloadLogo(
       }
       if (!response.ok) {
         await response.body?.cancel();
-        return refused(`it answered HTTP ${response.status}`);
+        const failure = refused(`it answered HTTP ${response.status}`);
+        if (response.status !== 429 && response.status < 500) return failure;
+        return {
+          ...failure,
+          busy: {
+            retryAfterMs: retryAfterMs(response.headers.get('retry-after')),
+          },
+        };
       }
       const served = response.headers
         .get('content-type')
