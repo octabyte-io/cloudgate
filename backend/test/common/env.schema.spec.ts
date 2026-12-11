@@ -149,6 +149,25 @@ describe('env validation', () => {
         ).toThrow(/CLOUDGATE_TEMPLATES_LOGOS_URL/);
       }
     });
+
+    /**
+     * Each of these would have made every fetch address wrong, so every
+     * logo the generic icon with nothing saying why: refused at boot instead.
+     */
+    it('refuses an address with no trailing slash, a query or a fragment', () => {
+      for (const value of [
+        'https://mirror.example.com/logos',
+        'https://mirror.example.com/logos/?token=1',
+        'https://mirror.example.com/logos/#top',
+        'https://mirror.example.com/logos/?',
+      ]) {
+        expect(() =>
+          validateEnv({ ...validEnv, CLOUDGATE_TEMPLATES_LOGOS_URL: value }),
+        ).toThrow(
+          /CLOUDGATE_TEMPLATES_LOGOS_URL.*must end in \/ and have no \? query or # fragment/,
+        );
+      }
+    });
   });
 
   /**

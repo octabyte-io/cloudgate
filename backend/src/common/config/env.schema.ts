@@ -182,10 +182,20 @@ export const envSchema = z.object({
   // is applied in `templates/catalogue-source.ts` (`logoAddress`), since it
   // depends on the catalogue address. An instance setting for the reason
   // CLOUDGATE_TEMPLATES_URL is one, and http/https only for the same reason.
+  //
+  // It must end in `/` and carry no `?` query or `#` fragment, since the
+  // logo's name is appended to it as text: `…/logos` would fetch
+  // `…/logos<sha256>.svg`, and a query would swallow the name, so every logo
+  // would be the generic icon with nothing saying why. Refused at boot
+  // instead.
   CLOUDGATE_TEMPLATES_LOGOS_URL: z
     .url({
       protocol: /^https?$/,
       error: 'must be an http or https address of a logos folder',
+    })
+    .refine((value) => value.endsWith('/') && !/[?#]/.test(value), {
+      error:
+        'must end in / and have no ? query or # fragment, since each logo is fetched as <this><sha256>.<svg|png>',
     })
     .optional(),
   // The `template.toml` reader's old setting, the base of a `meta.json` tree.
