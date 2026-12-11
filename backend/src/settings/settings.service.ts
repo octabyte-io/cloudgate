@@ -24,6 +24,7 @@ import type { SanitizedMetricsConfig } from '../servers/nested-server';
 import {
   createWebServerConfig,
   GATEWAY_ROUTER,
+  REALTIME_ROUTER,
   resolveGatewayUpstream,
   resolveConsoleUpstream,
 } from '../traefik/config/web-server';
@@ -939,17 +940,19 @@ export class SettingsService implements OnApplicationBootstrap {
   }
 
   /**
-   * Writes the Gateway's routers beside the console's when a console domain
-   * is assigned and `dynamic/cloudgate.yml` has none (ADR-0040).
+   * Writes the Gateway's routers and the live screens' socket routers beside
+   * the console's when a console domain is assigned and `dynamic/cloudgate.yml`
+   * lacks either (ADR-0040, #233).
    *
    * {@link updateServerTraefik} is the only writer of those routers and
    * {@link assignDomain} its only caller, so an install that assigned its
-   * console domain before the Gateway existed would get no `/ai` route until
-   * someone saved the domain again. Boot is the one moment this instance is
-   * guaranteed to look. **Idempotent and narrow**: it writes only when the
-   * Gateway's router is missing, so a file that already has one, hand-edited
-   * or not, is left alone; and it runs after {@link sweepConsoleHost}, so a
-   * host that sweep cleared is never written back.
+   * console domain before they existed would get no `/ai` route, and no
+   * socket route, until someone saved the domain again. Boot is the one moment
+   * this instance is guaranteed to look. **Idempotent and narrow**: it writes
+   * only when the Gateway's or the sockets' router is missing, so a file that
+   * already has both, hand-edited or not, is left alone; and it runs after
+   * {@link sweepConsoleHost}, so a host that sweep cleared is never written
+   * back.
    */
   async reconcileGatewayRouters(): Promise<void> {
     const [row] = await this.db
@@ -959,7 +962,8 @@ export class SettingsService implements OnApplicationBootstrap {
       .limit(1);
     if (!row?.host || !consoleHostSchema.safeParse(row.host).success) return;
     const config = await this.traefikWriter.loadOrCreateConfig('cloudgate');
-    if (config.http?.routers?.[GATEWAY_ROUTER]) return;
+    const routers = config.http?.routers ?? {};
+    if (routers[GATEWAY_ROUTER] && routers[REALTIME_ROUTER]) return;
     await this.updateServerTraefik(row, row.host);
   }
 

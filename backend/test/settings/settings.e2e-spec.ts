@@ -1487,13 +1487,15 @@ fi`;
         .set('Cookie', session.cookie)
         .send({ host: 'plain.example.com', certificateType: 'none' });
       expect(res.status).toBe(200);
-      // No https: both secure routers are dropped and middlewares cleared.
-      // The Gateway's plain router rides the console's host beside the
-      // console's own (ADR-0040), so it is the one other router left.
+      // No https: every secure router is dropped and middlewares cleared.
+      // The Gateway's plain router (ADR-0040) and the live screens' socket
+      // router (#233) ride the console's host beside the console's own, so
+      // they are the other routers left.
       const [, written] = traefikWriter.writeConfig.mock.calls[0];
       expect(Object.keys(written.http?.routers ?? {}).sort()).toEqual([
         'cloudgate-router-app',
         'cloudgate-router-gateway',
+        'cloudgate-router-realtime',
       ]);
       expect(written.http?.routers?.['cloudgate-router-gateway']).toMatchObject(
         { middlewares: [] },
@@ -1761,7 +1763,7 @@ fi`;
       );
     });
 
-    it('leaves a file that already routes the gateway, and an install with no console domain, alone', async () => {
+    it('leaves a file that already routes the gateway and the sockets, and an install with no console domain, alone', async () => {
       await settings.reconcileGatewayRouters();
       expect(traefikWriter.loadOrCreateConfig).not.toHaveBeenCalled();
 
@@ -1772,6 +1774,11 @@ fi`;
             'cloudgate-router-gateway': {
               rule: 'Host(`panel.example.com`) && PathPrefix(`/ai/`)',
               service: 'cloudgate-service-gateway',
+              entryPoints: ['web'],
+            },
+            'cloudgate-router-realtime': {
+              rule: 'Host(`panel.example.com`) && (Path(`/terminal`))',
+              service: 'cloudgate-service-realtime',
               entryPoints: ['web'],
             },
           },
