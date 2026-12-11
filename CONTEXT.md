@@ -375,6 +375,10 @@ _Avoid_: Claimed domain, verified domain (that reads as email confirmation), SSO
 An origin an Organization's owner or admin adds on the SSO page, so the SSO plugin may fetch an identity provider there and a browser may call `/api/auth` from it. On a Self-hosted instance every Organization's list counts on every request. On the Hosted instance the Instance organization's list counts everywhere, and a customer's only on its own SSO requests, and a customer's must be a public address (ADR-0076).
 _Avoid_: Allowed origin, whitelisted origin
 
+**Console domain**:
+The hostname the console is served on, saved under Settings → Instance by whoever holds instance authority. Saving one routes the console, its live screens' sockets and the Gateway on that hostname, and trusts its origin for sign-in on any plan; it is not a **Trusted origin** and never appears in that list. The console stays reachable on the address it was installed on too (ADR-0098).
+_Avoid_: Custom domain (that is an Application's), panel domain, web server domain
+
 **Operator**:
 An owner or admin of the Instance organization, a person and never an Agent, acting on another Organization on the Hosted instance. An Operator sees only an Organization's account facts, never what is inside its Projects, and can suspend it, lift a suspension, and set it Enterprise with its counts (refused while a Stripe subscription can still charge; turning it off is a lapse). It reads each Organization's plan (Starter, Business, Enterprise or None), its state and whether its **Free trial** is used, and never extends a trial, grants one or clears trial history. Every such act is in that Organization's own audit log. An **Attached Organization** reads "Paid by" its **Paying Organization** and can never be set Enterprise while attached; an Operator never attaches, detaches or re-points an Organization, and suspends one Organization at a time. An Operator never signs in as a customer; support inside a customer's Projects means being invited as a member (ADR-0050, ADR-0059).
 _Avoid_: Super admin, staff, support user, admin (that is an Organization role)
