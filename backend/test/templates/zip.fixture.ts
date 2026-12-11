@@ -114,18 +114,25 @@ export function catalogueZip(
       }),
     },
   ];
-  for (const folder of folders) {
-    for (const [path, content] of Object.entries(folder.files)) {
-      entries.push({
-        path: `templates/${folder.id}/${path}`,
-        bytes:
-          typeof content === 'string'
-            ? content
-            : Buffer.from(content.base64, 'base64'),
-      });
-    }
-  }
-  return zipOf(entries);
+  return zipOf([...entries, ...folderEntries(folders)]);
+}
+
+/** Each folder's files under `templates/<id>/`, as given. */
+function folderEntries(
+  folders: readonly {
+    readonly id: string;
+    readonly files: Readonly<Record<string, string | { base64: string }>>;
+  }[],
+): ZipEntryFixture[] {
+  return folders.flatMap((folder) =>
+    Object.entries(folder.files).map(([path, content]) => ({
+      path: `templates/${folder.id}/${path}`,
+      bytes:
+        typeof content === 'string'
+          ? content
+          : Buffer.from(content.base64, 'base64'),
+    })),
+  );
 }
 
 /** CRC-32 (IEEE), bit by bit: slow, and plainly not the table the source uses. */
@@ -138,4 +145,40 @@ export function crc32(bytes: Uint8Array): number {
     }
   }
   return (crc ^ 0xffffffff) >>> 0;
+}
+
+/** A logo as a format-3 index names it (ADR-0099). */
+export interface NamedLogoFixture {
+  readonly sha256: string;
+  readonly size: number;
+  readonly type: 'svg' | 'png';
+}
+
+/**
+ * The bytes of a format-3 `catalogue.zip` (ADR-0099) holding `folders`: the
+ * index names each template's logo, written out by hand, and each folder's
+ * files go in as given, so a test leaves the logo out or puts one in.
+ */
+export function namedLogoCatalogueZip(
+  folders: readonly {
+    readonly id: string;
+    readonly revision?: string;
+    readonly logo: NamedLogoFixture;
+    readonly files: Readonly<Record<string, string | { base64: string }>>;
+  }[],
+): Buffer {
+  const entries: ZipEntryFixture[] = [
+    {
+      path: 'catalogue.json',
+      bytes: JSON.stringify({
+        format: 3,
+        templates: folders.map((folder) => ({
+          id: folder.id,
+          revision: folder.revision ?? 'c0ffee1',
+          logo: folder.logo,
+        })),
+      }),
+    },
+  ];
+  return zipOf([...entries, ...folderEntries(folders)]);
 }

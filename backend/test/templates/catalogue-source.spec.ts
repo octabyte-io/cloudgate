@@ -1,6 +1,7 @@
 import {
   catalogueSource,
   directoryPage,
+  logoAddress,
 } from '../../src/templates/catalogue-source';
 
 /** The official address, written out rather than imported (§1.7). */
@@ -57,5 +58,28 @@ describe('directoryPage', () => {
 
   it('is null for any other catalogue, whose templates may have no page there', () => {
     expect(directoryPage(MIRROR, 'uptime-kuma')).toBeNull();
+  });
+});
+
+describe('logoAddress', () => {
+  it('is the official logos folder for the official catalogue when unset', () => {
+    expect(logoAddress({ catalogueUrl: OFFICIAL, logosUrl: undefined })).toBe(
+      'https://cgt.octabyte.io/logos/',
+    );
+  });
+
+  it('is none for any other catalogue when unset, which then shows the generic icon', () => {
+    expect(
+      logoAddress({ catalogueUrl: MIRROR, logosUrl: undefined }),
+    ).toBeNull();
+  });
+
+  it('is the address CLOUDGATE_TEMPLATES_LOGOS_URL names, for any catalogue', () => {
+    const logos = 'https://mirror.example.internal/logos/';
+
+    expect(logoAddress({ catalogueUrl: MIRROR, logosUrl: logos })).toBe(logos);
+    expect(logoAddress({ catalogueUrl: OFFICIAL, logosUrl: logos })).toBe(
+      logos,
+    );
   });
 });

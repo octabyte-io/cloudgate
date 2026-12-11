@@ -12,11 +12,21 @@ export type {
   Template,
 } from './template-check';
 export {
-  CATALOGUE_FORMAT,
   CATALOGUE_MAX_BYTES,
-  encodeCatalogue,
+  LOGOS_INSIDE_FORMAT,
+  LOGOS_NAMED_FORMAT,
+  readCatalogueFile,
 } from './catalogue-file';
-export type { CatalogueFolder } from './catalogue-file';
+export {
+  checkFolders,
+  encodeCatalogue,
+  PUBLISHED_FORMAT,
+} from './catalogue-build';
+export type {
+  CatalogueFolder,
+  PublishedCatalogue,
+  PublishedLogo,
+} from './catalogue-build';
 export {
   folderFile,
   isLeftOutOfCatalogue,
@@ -24,7 +34,8 @@ export {
   TEST_VALUES_FILE,
 } from './catalogue-layout';
 export type { FolderYaml } from './catalogue-layout';
-export type { TemplateLogo } from './template-logo';
+export { LOGO_MAX_BYTES } from './template-logo';
+export type { NamedLogo, TemplateLogo } from './template-logo';
 export type { InputRule, SignIn, TemplateYaml } from './template-yaml';
 export { askedValueProblem } from './template-inputs';
 export { referencesIn } from './template-references';

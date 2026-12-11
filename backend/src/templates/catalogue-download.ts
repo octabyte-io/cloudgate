@@ -7,7 +7,10 @@ export const CATALOGUE_TIMEOUT_MS = 10_000;
 /** Redirects followed before the address is called unreachable. */
 const MAX_REDIRECTS = 5;
 
-const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+/** The statuses that redirect, when they name a `location`. */
+export const REDIRECTS: ReadonlySet<number> = new Set([
+  301, 302, 303, 307, 308,
+]);
 
 /** What one check of the catalogue address came to. */
 export type CatalogueDownload =
@@ -115,7 +118,7 @@ export async function downloadCatalogue(
           return { kind: 'held' };
         }
       }
-      const bytes = await readCapped(response, controller);
+      const bytes = await readCapped(response, controller, CATALOGUE_MAX_BYTES);
       if (bytes === null) {
         return {
           kind: 'refused',
@@ -157,19 +160,24 @@ function conditionsFor(held: string | null): Record<string, string> {
   return {};
 }
 
-/** The body, or null as soon as it is known to be past the cap. */
-async function readCapped(
+/**
+ * The body, or null as soon as it is known to be past `cap`: a
+ * `content-length` past it is refused before the body, and a body that
+ * runs past it is cut off there. The catalogue's and a logo's cap alike.
+ */
+export async function readCapped(
   response: Response,
   controller: AbortController,
+  cap: number,
 ): Promise<Uint8Array | null> {
   const declared = Number(response.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > CATALOGUE_MAX_BYTES) {
+  if (Number.isFinite(declared) && declared > cap) {
     controller.abort();
     return null;
   }
   if (!response.body) {
     const whole = new Uint8Array(await response.arrayBuffer());
-    return whole.byteLength > CATALOGUE_MAX_BYTES ? null : whole;
+    return whole.byteLength > cap ? null : whole;
   }
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -178,7 +186,7 @@ async function readCapped(
     const { done, value } = await reader.read();
     if (done) break;
     total += value.byteLength;
-    if (total > CATALOGUE_MAX_BYTES) {
+    if (total > cap) {
       await reader.cancel();
       controller.abort();
       return null;

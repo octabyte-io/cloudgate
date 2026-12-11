@@ -67,6 +67,7 @@ export * from '../settings/settings.schema';
 export * from '../ssh-keys/ssh-key.schema';
 export * from '../tags/tag.schema';
 export * from '../templates/template-catalogue.schema';
+export * from '../templates/template-logo.schema';
 export * from '../templates/setup/expired-setup.schema';
 export * from '../templates/setup/pending-setup.schema';
 export * from '../templates/setup/setup-record.schema';

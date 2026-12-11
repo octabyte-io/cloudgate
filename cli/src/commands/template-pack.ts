@@ -1,7 +1,7 @@
-import { writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 
-import { checkCatalogue, encodeCatalogue } from 'cloudgate-template-check';
+import { checkFolders, encodeCatalogue } from 'cloudgate-template-check';
 
 import type { Command } from '../command.js';
 import { CliError, usageError } from '../errors.js';
@@ -9,12 +9,15 @@ import { EXIT } from '../exit-codes.js';
 import { isFolder, templateFoldersAt } from '../template-folders.js';
 
 /**
- * `cloudgate template pack <folder> <out>`: builds the `catalogue.zip` a
- * `cg-templates` release publishes (ADR-0072) with Cloudgate's own builder,
- * the `encodeCatalogue` an Instance's check is written against, so CI never
- * keeps a second zip writer that could drift from what Cloudgate reads.
+ * `cloudgate template pack <folder> <out>`: builds the format-3
+ * `catalogue.zip` a `cg-templates` release publishes (ADR-0072, ADR-0099)
+ * with Cloudgate's own builder, the `encodeCatalogue` an Instance's check is
+ * written against, so CI never keeps a second zip writer that could drift
+ * from what Cloudgate reads. Beside `<out>` it writes `logos/`, each logo
+ * once as `<sha256>.svg` or `<sha256>.png`, for `cg-templates` to publish on
+ * GitHub Pages: the zip names each logo by its content and holds none.
  *
- * It runs `template check`'s check on the bytes first and writes nothing
+ * It runs `template check`'s check on the folders first and writes nothing
  * unless every template would be offered: a zip refused whole would leave
  * every install on its last good copy, and a hidden template is one CI
  * should have stopped at review, not one to ship and have installs hide.
@@ -37,9 +40,11 @@ USAGE
   template check finds them. Checks them first, exactly as template check
   does, and writes nothing (exit 1) if the catalogue is refused or any
   template would be hidden. Otherwise writes the catalogue.zip to <out>,
-  leaving the website files (index.md, screenshots/) and test-values.yaml
-  or test-values.yml out, and prints each template packed. The check and
-  the zip are this CLI's copy of Cloudgate ${__CLOUDGATE_CHECK_VERSION__}'s own.
+  leaving the website files (index.md, screenshots/), test-values.yaml or
+  test-values.yml and the logos out, writes each logo beside it as
+  logos/<sha256>.svg or logos/<sha256>.png, and prints each template
+  packed. The check and the zip are this CLI's copy of Cloudgate
+  ${__CLOUDGATE_CHECK_VERSION__}'s own.
 
 FLAGS
   --revision <sha>   The revision every template is published at, usually
@@ -77,8 +82,7 @@ FLAGS
         EXIT.failed,
       );
     }
-    const bytes = encodeCatalogue(folders);
-    const result = checkCatalogue(bytes, {
+    const result = checkFolders(folders, {
       cloudgateVersion: __CLOUDGATE_CHECK_VERSION__,
     });
     if (!result.ok) {
@@ -98,7 +102,16 @@ FLAGS
       );
     }
 
-    writeFileSync(target, bytes);
+    const { zip, logos } = encodeCatalogue(folders);
+    // Logos first, so a zip on disk never names a logo that is not. A logo
+    // is named by its content, so one written by an earlier pack is the
+    // same file, written again.
+    const logosFolder = join(dirname(target), 'logos');
+    mkdirSync(logosFolder, { recursive: true });
+    for (const logo of logos) {
+      writeFileSync(join(logosFolder, logo.name), logo.bytes);
+    }
+    writeFileSync(target, zip);
     for (const template of result.offered) out.data(`✓ ${template.id}\n`);
     out.note(
       `✓ Packed ${result.offered.length} template${result.offered.length === 1 ? '' : 's'} into ${target}`,

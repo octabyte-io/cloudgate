@@ -3,7 +3,7 @@
  * the CLI from its source so that `cloudgate template check` and an Instance
  * judge a template by one checker (spec #1356, "One checker, three callers"),
  * and `cloudgate template pack` builds the `catalogue.zip` with the same
- * builder the check reads (ADR-0072).
+ * builder the check is written against (ADR-0072, ADR-0099).
  *
  * The specifier is an alias, not a package: `build.mjs` and
  * `vitest.config.ts` both point it at that directory. It is declared here by
@@ -75,13 +75,33 @@ declare module 'cloudgate-template-check' {
   }
 
   /**
-   * The `catalogue.zip` bytes holding `folders`, as a `cg-templates` release
-   * publishes them. The website's files are left out; every other file is
-   * kept, so the check names a stray one.
+   * The Template check's answer on `folders`, read as the zip they make,
+   * logos inside: what `template check <folder>` prints, and what
+   * `template pack` requires before it writes anything.
    */
-  export function encodeCatalogue(
+  export function checkFolders(
     folders: readonly CatalogueFolder[],
-  ): Uint8Array;
+    instance: { readonly cloudgateVersion: string },
+  ): CatalogueCheck;
+
+  /** A logo published beside the catalogue, named by its content. */
+  export interface PublishedLogo {
+    /** `<sha256>.svg` or `<sha256>.png`. */
+    readonly name: string;
+    readonly bytes: Uint8Array;
+  }
+
+  /**
+   * The format-3 `catalogue.zip` holding `folders` (ADR-0099), naming each
+   * logo by its sha256, size and type and holding none, and each distinct
+   * logo once. The website's files and the test values are left out; every
+   * other file is kept. Throws on a folder without exactly one logo, which
+   * `checkFolders` hides first.
+   */
+  export function encodeCatalogue(folders: readonly CatalogueFolder[]): {
+    readonly zip: Uint8Array;
+    readonly logos: readonly PublishedLogo[];
+  };
 
   /**
    * Whether a path inside a template folder is one a folder may hold and a

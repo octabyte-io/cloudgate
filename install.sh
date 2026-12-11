@@ -335,7 +335,7 @@ download_version() {
 PREFLIGHT_PORTS='80 443 3000 4000'
 # docs/deploy.md §1's Outbound row, held equal to it by
 # backend/test/deploy/one-command-install.spec.ts.
-PREFLIGHT_HOSTS='get.docker.com nodejs.org registry.npmjs.org registry-1.docker.io api.github.com github.com release-assets.githubusercontent.com s3.amazonaws.com'
+PREFLIGHT_HOSTS='get.docker.com nodejs.org registry.npmjs.org registry-1.docker.io api.github.com github.com release-assets.githubusercontent.com cgt.octabyte.io s3.amazonaws.com'
 # 15 GB and 4 GB, in the KiB df and /proc/meminfo count in.
 PREFLIGHT_MIN_DISK_KIB=14648438
 PREFLIGHT_MIN_MEMORY_KIB=3906250
@@ -414,8 +414,14 @@ preflight_hosts() {
   done
   wait
   for host in $PREFLIGHT_HOSTS; do
-    [ -e "$answered/$host" ] ||
-      echo "$host did not answer within 5 seconds; the install downloads from it (docs/deploy.md §1)."
+    [ -e "$answered/$host" ] && continue
+    # The install downloads nothing from cgt.octabyte.io: the backend fetches
+    # Template logos from it once running (ADR-0099).
+    case "$host" in
+      cgt.octabyte.io) why='Cloudgate fetches Template logos from it once installed, and shows a generic icon for each it cannot' ;;
+      *) why='the install downloads from it' ;;
+    esac
+    echo "$host did not answer within 5 seconds; $why (docs/deploy.md §1)."
   done
   rm -rf "$answered"
 }

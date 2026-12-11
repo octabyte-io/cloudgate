@@ -14,7 +14,7 @@ What broke on a real install is written down here as well as what worked: see [K
 | Access | root over SSH |
 | Ports open inbound | 22, 80, 443, 3000, 4000 |
 | DNS | none required — `sslip.io` resolves `<name>.<ip>.sslip.io` to `<ip>`, which is how deployed apps were reached |
-| Outbound | `get.docker.com`, `nodejs.org`, the npm registry (`registry.npmjs.org`), Docker Hub (`registry-1.docker.io`), `api.github.com` (which Cloudgate version is the latest), `github.com` (the Cloudgate version itself, the OpenTofu and provider releases, [§7](#opentofu-and-the-providers), nixpacks' release, [§7](#docker-and-nixpacks), and the Template catalogue, [below](#the-template-catalogue)), GitHub's release-download host, `release-assets.githubusercontent.com`, which a release download redirects to, and `s3.amazonaws.com` (the Session Manager plugin) |
+| Outbound | `get.docker.com`, `nodejs.org`, the npm registry (`registry.npmjs.org`), Docker Hub (`registry-1.docker.io`), `api.github.com` (which Cloudgate version is the latest), `github.com` (the Cloudgate version itself, the OpenTofu and provider releases, [§7](#opentofu-and-the-providers), nixpacks' release, [§7](#docker-and-nixpacks), and the Template catalogue, [below](#the-template-catalogue)), GitHub's release-download host, `release-assets.githubusercontent.com`, which a release download redirects to, `cgt.octabyte.io` (the Template catalogue's logos, [below](#the-template-catalogue)), and `s3.amazonaws.com` (the Session Manager plugin) |
 
 Check the host has no cloud firewall in front of it before you start. A provider-level block on 3000/4000 looks exactly like a broken install:
 
@@ -626,11 +626,19 @@ Restarting the database no longer needs a drain — requests in flight still fai
 
 The Templates screen reads the official **Template catalogue**, the newest release of
 [`octabyte-io/cg-templates`](https://github.com/octabyte-io/cg-templates), with nothing to set
-(ADR-0062, ADR-0072). `CLOUDGATE_TEMPLATES_URL` in `/etc/default/cloudgate-backend` names the
+(ADR-0062, ADR-0072, ADR-0099). `CLOUDGATE_TEMPLATES_URL` in `/etc/default/cloudgate-backend` names the
 catalogue's one `catalogue.zip` and defaults to
 `https://github.com/octabyte-io/cg-templates/releases/latest/download/catalogue.zip`. Only the
 backend fetches it: from `github.com`, which redirects to GitHub's release-download host,
-`release-assets.githubusercontent.com`. Open both outbound, or neither and set one of these:
+`release-assets.githubusercontent.com`.
+
+The catalogue names each Template's logo by its sha256 and holds none. The backend fetches each
+logo itself, once, from the **Logo address**, `CLOUDGATE_TEMPLATES_LOGOS_URL`, which defaults to
+`https://cgt.octabyte.io/logos/` for the official catalogue: it asks for exactly
+`<Logo address><sha256>.svg` (or `.png`), keeps the logo in the database only if it is the one the
+catalogue named, and serves it to the console itself, so users' browsers never contact
+`cgt.octabyte.io`. Open `github.com`, `release-assets.githubusercontent.com` and `cgt.octabyte.io`
+outbound, or set one of these:
 
 - **A mirror.** Set `CLOUDGATE_TEMPLATES_URL` to the http or https address of your own copy of a
   release's `catalogue.zip`, on a network that blocks GitHub. Copy the release asset as it is: the
@@ -638,9 +646,15 @@ backend fetches it: from `github.com`, which redirects to GitHub's release-downl
   `screenshots/`, a stray file) is refused. A mirror still serving a release's old
   `catalogue.json` is refused with "The catalogue is a catalogue.json, the format before ADR-0072;
   this Cloudgate reads a catalogue.zip", and the last good copy kept until it serves the zip.
+  Mirror the `logos/` folder of `cgt.octabyte.io` too, and set `CLOUDGATE_TEMPLATES_LOGOS_URL` to
+  its http or https address, ending in `/`. A catalogue address other than the official one has no
+  Logo address unless you set it, and its Templates show a generic icon.
+- **No logos.** With the catalogue reachable but `cgt.octabyte.io` blocked, Templates work and
+  each logo the backend cannot fetch is a generic icon; it tries that logo again after ten
+  minutes.
 - **Off.** `CLOUDGATE_TEMPLATES_URL=off` turns templates off, and the Templates screen says so.
 
-The backend checks for a newer release at most once an hour, and only when someone opens the
+The backend checks for a newer release at most once a day, and only when someone opens the
 Templates screen; it keeps the last good copy in the database and serves it, with its age, while
 the catalogue cannot be reached. A file over 10 MB, or one that is not a catalogue zip, is refused
 whole and the last good copy kept. Restart `cloudgate-backend` after changing the setting.

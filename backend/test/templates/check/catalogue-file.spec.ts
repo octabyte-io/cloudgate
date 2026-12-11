@@ -1,6 +1,6 @@
-import { checkCatalogue, encodeCatalogue } from '../../../src/templates/check';
+import { checkCatalogue } from '../../../src/templates/check';
 import { readCatalogueFile } from '../../../src/templates/check/catalogue-file';
-import { catalogueZip, zipOf } from '../zip.fixture';
+import { catalogueZip, namedLogoCatalogueZip, zipOf } from '../zip.fixture';
 import type { ZipEntryFixture } from '../zip.fixture';
 
 import { catalogue, ghost, INSTANCE, png } from './catalogue.fixture';
@@ -8,8 +8,7 @@ import type { Folder } from './catalogue.fixture';
 
 /**
  * The catalogue zip's package check (ADR-0072): everything that refuses the
- * whole zip before any one template is checked, and what `encodeCatalogue`
- * writes for the check to read.
+ * whole zip before any one template is checked.
  */
 
 const KB = 1024;
@@ -158,19 +157,26 @@ describe('readCatalogueFile', () => {
       );
     });
 
-    it('is format 2', () => {
+    it('is format 2 or 3', () => {
       expect(
         refusal(
           withIndex('{"format":1,"templates":[{"id":"ghost","revision":"r"}]}'),
         ),
-      ).toBe('The catalogue is format 1; this Cloudgate reads format 2');
+      ).toBe('The catalogue is format 1; this Cloudgate reads formats 2 and 3');
+      expect(
+        refusal(
+          withIndex('{"format":4,"templates":[{"id":"ghost","revision":"r"}]}'),
+        ),
+      ).toBe('The catalogue is format 4; this Cloudgate reads formats 2 and 3');
       expect(
         refusal(
           withIndex(
             '{"format":"2","templates":[{"id":"ghost","revision":"r"}]}',
           ),
         ),
-      ).toBe('The catalogue is format "2"; this Cloudgate reads format 2');
+      ).toBe(
+        'The catalogue is format "2"; this Cloudgate reads formats 2 and 3',
+      );
     });
 
     it('holds ids and revisions and nothing else', () => {
@@ -240,6 +246,129 @@ describe('readCatalogueFile', () => {
       expect(refusal(zip)).toBe(
         'The catalogue holds templates/ghost/, which catalogue.json does not name',
       );
+    });
+  });
+
+  /**
+   * ADR-0099: a format-3 index names each template's logo by its content,
+   * and the zip holds none; the install fetches it from its Logo address.
+   */
+  describe('format 3', () => {
+    const LOGO = {
+      sha256:
+        '3f6c1bd5a9a6e3a4f1e8a3c2a4d0f7b2c9e6d5b8a7f4e3d2c1b0a9f8e7d6c5b4',
+      size: 2048,
+      type: 'svg',
+    } as const;
+    const ghostNamingItsLogo = (
+      overrides: { logo?: unknown; files?: Folder['files'] } = {},
+    ) => {
+      const files = { ...ghost().files };
+      delete files['logo.svg'];
+      return {
+        id: 'ghost',
+        logo: (overrides.logo ?? LOGO) as typeof LOGO,
+        files: { ...files, ...overrides.files },
+      };
+    };
+
+    it("reads each template's logo as the index names it: sha256, size and type", () => {
+      const read = readCatalogueFile(
+        namedLogoCatalogueZip([ghostNamingItsLogo()]),
+      );
+
+      expect(read.ok && read.entries[0].logo).toEqual(LOGO);
+      expect(read.ok && Object.keys(read.entries[0].files)).not.toContain(
+        'logo.svg',
+      );
+    });
+
+    it('names no logo for a format-2 template, whose logo is in its folder', () => {
+      const read = readCatalogueFile(catalogue(ghost()));
+
+      expect(read.ok && read.entries[0].logo).toBeUndefined();
+    });
+
+    it('refuses a format-3 zip holding a logo.svg or logo.png, naming the file', () => {
+      expect(
+        refusal(
+          namedLogoCatalogueZip([
+            ghostNamingItsLogo({
+              files: { 'logo.svg': ghost().files['logo.svg'] },
+            }),
+          ]),
+        ),
+      ).toBe(
+        'The catalogue holds templates/ghost/logo.svg, which a format-3 catalogue does not hold; its catalogue.json names each logo',
+      );
+      expect(
+        refusal(
+          namedLogoCatalogueZip([
+            ghostNamingItsLogo({ files: { 'logo.png': png(48, 48) } }),
+          ]),
+        ),
+      ).toBe(
+        'The catalogue holds templates/ghost/logo.png, which a format-3 catalogue does not hold; its catalogue.json names each logo',
+      );
+    });
+
+    it('refuses a template whose logo the index does not name', () => {
+      const folder = ghostNamingItsLogo();
+      const zip = zipOf([
+        {
+          path: 'catalogue.json',
+          bytes: '{"format":3,"templates":[{"id":"ghost","revision":"r"}]}',
+        },
+        ...Object.entries(folder.files).map(([path, content]) => ({
+          path: `templates/ghost/${path}`,
+          bytes: content as string,
+        })),
+      ]);
+
+      expect(refusal(zip)).toBe(
+        'The catalogue has a catalogue.json that is not a valid index at templates.0.logo: Invalid input: expected object, received undefined',
+      );
+    });
+
+    it('refuses a logo named by anything but a lowercase sha256, a size up to 100 KB, and svg or png', () => {
+      const at = (logo: unknown) =>
+        refusal(namedLogoCatalogueZip([ghostNamingItsLogo({ logo })]));
+
+      expect(at({ ...LOGO, sha256: '../../etc/passwd' })).toMatch(
+        /^The catalogue has a catalogue\.json that is not a valid index at templates\.0\.logo\.sha256: /,
+      );
+      expect(at({ ...LOGO, sha256: LOGO.sha256.toUpperCase() })).toMatch(
+        /at templates\.0\.logo\.sha256: /,
+      );
+      expect(at({ ...LOGO, size: 100 * KB + 1 })).toMatch(
+        /at templates\.0\.logo\.size: /,
+      );
+      expect(at({ ...LOGO, size: 0 })).toMatch(/at templates\.0\.logo\.size: /);
+      expect(at({ ...LOGO, size: 1.5 })).toMatch(
+        /at templates\.0\.logo\.size: /,
+      );
+      expect(at({ ...LOGO, type: 'gif' })).toMatch(
+        /at templates\.0\.logo\.type: /,
+      );
+      expect(at({ ...LOGO, url: 'https://elsewhere.example/x.svg' })).toMatch(
+        /at templates\.0\.logo: /,
+      );
+    });
+
+    it('takes a logo of exactly 100 KB', () => {
+      const read = readCatalogueFile(
+        namedLogoCatalogueZip([
+          ghostNamingItsLogo({
+            logo: { ...LOGO, size: 100 * KB, type: 'png' },
+          }),
+        ]),
+      );
+
+      expect(read.ok && read.entries[0].logo).toEqual({
+        ...LOGO,
+        size: 100 * KB,
+        type: 'png',
+      });
     });
   });
 
@@ -659,120 +788,5 @@ describe('readCatalogueFile', () => {
     expect(result.ok && result.hidden.map((template) => template.id)).toEqual([
       'pinned',
     ]);
-  });
-});
-
-describe('encodeCatalogue', () => {
-  const bytesOf = (folder: Folder) =>
-    Object.fromEntries(
-      Object.entries(folder.files).map(([path, content]) => [
-        path,
-        typeof content === 'string'
-          ? Buffer.from(content, 'utf8')
-          : Buffer.from(content.base64, 'base64'),
-      ]),
-    );
-
-  it('writes a zip read back to the same templates', () => {
-    const folders = [
-      { ...ghost({ id: 'ghost' }), revision: 'aaa' },
-      {
-        ...ghost({
-          id: 'blog',
-          files: { 'logo.svg': null, 'logo.png': png(8, 8) },
-        }),
-        revision: 'bbb',
-      },
-    ];
-    const read = readCatalogueFile(
-      encodeCatalogue(
-        folders.map(({ id, revision, files }) => ({
-          id,
-          revision,
-          files: bytesOf({ id, files }),
-        })),
-      ),
-    );
-
-    expect(read).toEqual({
-      ok: true,
-      entries: folders.map(({ id, revision, files }) => ({
-        id,
-        revision,
-        files,
-      })),
-    });
-  });
-
-  it("leaves the website's index.md and screenshots/ out", () => {
-    const folder = ghost();
-    const read = readCatalogueFile(
-      encodeCatalogue([
-        {
-          id: 'ghost',
-          revision: 'r',
-          files: {
-            ...bytesOf(folder),
-            'index.md': Buffer.from('# Ghost'),
-            'screenshots/home.png': Buffer.from(png(4, 4).base64, 'base64'),
-          },
-        },
-      ]),
-    );
-
-    expect(read.ok && read.entries[0].files).toEqual(folder.files);
-  });
-
-  it('leaves the test-values.yaml that template try reads out', () => {
-    const folder = ghost();
-    const read = readCatalogueFile(
-      encodeCatalogue([
-        {
-          id: 'ghost',
-          revision: 'r',
-          files: {
-            ...bytesOf(folder),
-            'test-values.yaml': Buffer.from('LICENCE: ABCD-1234\n'),
-          },
-        },
-      ]),
-    );
-
-    expect(read.ok && read.entries[0].files).toEqual(folder.files);
-  });
-
-  it('keeps any other stray file, so the check names it', () => {
-    const encoded = encodeCatalogue([
-      {
-        id: 'ghost',
-        revision: 'r',
-        files: {
-          ...bytesOf(ghost()),
-          'compose.yaml': Buffer.from('services: {}\n'),
-        },
-      },
-    ]);
-
-    expect(refusal(encoded)).toBe(
-      'The catalogue holds templates/ghost/compose.yaml, a second compose file; a template has at most one, docker-compose.yaml or docker-compose.yml',
-    );
-  });
-
-  it('leaves a test-values.yml out too (ADR-0090)', () => {
-    const folder = ghost();
-    const read = readCatalogueFile(
-      encodeCatalogue([
-        {
-          id: 'ghost',
-          revision: 'r',
-          files: {
-            ...bytesOf(folder),
-            'test-values.yml': Buffer.from('LICENCE: ABCD-1234\n'),
-          },
-        },
-      ]),
-    );
-
-    expect(read.ok && read.entries[0].files).toEqual(folder.files);
   });
 });

@@ -17,11 +17,17 @@ import { FETCH_CLIENT } from '../git-providers/fetch.provider';
 import { CONSOLE_BACKEND_PREFIX } from '../git-providers/oauth-callback.util';
 import { CLOUDGATE_VERSION } from '../settings/version';
 import { downloadCatalogue } from './catalogue-download';
-import { catalogueSource, directoryPage } from './catalogue-source';
+import {
+  catalogueSource,
+  directoryPage,
+  logoAddress,
+} from './catalogue-source';
 import type { CatalogueSource } from './catalogue-source';
 import { checkCatalogue } from './check';
-import type { SignIn, Template, TemplateLogo } from './check';
+import type { NamedLogo, SignIn, Template, TemplateLogo } from './check';
+import { GENERIC_TEMPLATE_LOGO } from './generic-logo';
 import { templateCatalogue } from './template-catalogue.schema';
+import { TemplateLogos } from './template-logos.service';
 import type { TemplateCatalogueRow } from './template-catalogue.schema';
 import { whereItRuns } from './where-it-runs';
 import type { RunsOn } from './where-it-runs';
@@ -36,8 +42,11 @@ import type { RunsOn } from './where-it-runs';
 export const TEMPLATES_CATALOGUE_NOT_CONFIGURED_CODE =
   'TEMPLATES_CATALOGUE_NOT_CONFIGURED';
 
-/** How long a check stands before opening the templates screen checks again. */
-export const CATALOGUE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+/**
+ * How long a check stands before opening the templates screen checks again:
+ * a day (ADR-0099).
+ */
+export const CATALOGUE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 /** One Template as the catalogue routes list it. */
 export interface TemplateSummary {
@@ -62,9 +71,9 @@ export interface TemplateSummary {
    * **An address, not the logo (#123).** The logos once travelled inside the
    * list as `data:` addresses, which made it 10 MB for the official catalogue
    * and kept the Templates screen grey until all of it had arrived. Served by
-   * `GET /templates/:templateId/logo` instead, a logo is still read only from
-   * the saved copy, so the backend stays the only thing that talks to the
-   * catalogue and an `<img>` makes no third-party request; and an `<img>`
+   * `GET /templates/:templateId/logo` instead, a logo is still read only by
+   * the backend, from the saved copy or, for format 3, from the Logo address
+   * (ADR-0099), so an `<img>` makes no third-party request; and an `<img>`
    * runs no SVG script however it is loaded.
    */
   readonly logo: string;
@@ -101,21 +110,32 @@ export interface TemplateCatalogue {
   readonly copy: CatalogueCopy;
 }
 
+/**
+ * A Template's logo as the logo route serves it: the Template's own, or the
+ * generic icon when its logo cannot be had (ADR-0099).
+ */
+export interface ServedLogo {
+  readonly logo: TemplateLogo;
+  /** The generic icon, served for a while rather than for good. */
+  readonly generic: boolean;
+}
+
 /** A catalogue as read, with each offered Template's logo by its id. */
 interface ReadCatalogue extends TemplateCatalogue {
-  readonly logos: ReadonlyMap<string, TemplateLogo>;
+  /** Held in a format-2 copy; named by its content in format 3. */
+  readonly logos: ReadonlyMap<string, TemplateLogo | NamedLogo>;
 }
 
 /** A saved copy, without the body: what deciding whether to check needs. */
 type CopyFacts = Omit<TemplateCatalogueRow, 'body'>;
 
 /**
- * **The catalogue reader** (ADR-0062, ADR-0072): the official `cg-templates`
+ * **The catalogue reader** (ADR-0062, ADR-0072, ADR-0099): the official `cg-templates`
  * release's `catalogue.zip` by default, the last good copy kept in the
- * database, re-checked at most once an hour and only when someone opens the
+ * database, re-checked at most once a day and only when someone opens the
  * templates screen.
  *
- * - A copy checked within the hour is served as it is.
+ * - A copy checked within the day is served as it is.
  * - A check that finds the release already held reads no body.
  * - A new file goes through the Template check; a file that is oversize, not
  *   a catalogue, a format-1 `catalogue.json`, or a zip holding anything a
@@ -125,7 +145,9 @@ type CopyFacts = Omit<TemplateCatalogueRow, 'body'>;
  *   never an empty list.
  *
  * Templates the Template check hides are left out of the list; why each is
- * hidden goes to the log when a new copy is saved.
+ * hidden goes to the log when a new copy is saved. A new copy also starts
+ * the logos' warm-up ({@link TemplateLogos.warmUp}), which the list does not
+ * wait for.
  */
 @Injectable()
 export class TemplatesService implements OnApplicationBootstrap {
@@ -139,13 +161,14 @@ export class TemplatesService implements OnApplicationBootstrap {
     readonly sourceUrl: string;
     readonly fetchedAt: string;
     readonly templates: readonly TemplateSummary[];
-    readonly logos: ReadonlyMap<string, TemplateLogo>;
+    readonly logos: ReadonlyMap<string, TemplateLogo | NamedLogo>;
   } | null = null;
 
   constructor(
     @Inject(FETCH_CLIENT) private readonly fetchClient: FetchClient,
     @Inject(DRIZZLE) private readonly db: DrizzleDB,
     private readonly config: ConfigService,
+    private readonly logos: TemplateLogos,
   ) {}
 
   /** ADR-0066: an install that kept only the old setting is told at startup. */
@@ -161,18 +184,24 @@ export class TemplatesService implements OnApplicationBootstrap {
   }
 
   /**
-   * An offered Template's logo, from the copy the list is read from (#123),
-   * so it costs no read of the zip while that copy stands. A Template the
+   * An offered Template's logo, by the copy the list is read from (#123),
+   * so it costs no read of the zip while that copy stands: from inside a
+   * format-2 copy, or for format 3 kept or fetched from the Logo address,
+   * and the generic icon when that cannot be had (ADR-0099). A Template the
    * catalogue does not hold, or the Template check hides, has none.
    */
   async templateLogo(
     templateId: string,
     now = new Date(),
-  ): Promise<TemplateLogo> {
+  ): Promise<ServedLogo> {
     const { logos } = await this.catalogue(now);
     const logo = logos.get(templateId);
     if (!logo) throw new NotFoundException('Template not found');
-    return logo;
+    if ('bytes' in logo) return { logo, generic: false };
+    const fetched = await this.logos.logo(logo, this.logoAddress());
+    return fetched
+      ? { logo: fetched, generic: false }
+      : { logo: GENERIC_TEMPLATE_LOGO, generic: true };
   }
 
   /** Every tag on an offered Template, once each. */
@@ -229,6 +258,16 @@ export class TemplatesService implements OnApplicationBootstrap {
     return catalogueSource({
       url: this.config.get<string>('CLOUDGATE_TEMPLATES_URL'),
       oldBaseUrl: this.config.get<string>('CLOUDGATE_TEMPLATES_BASE_URL'),
+    });
+  }
+
+  /** The Logo address, read per call as {@link source} is; null with none. */
+  private logoAddress(): string | null {
+    const source = this.source();
+    if (!source.on) return null;
+    return logoAddress({
+      catalogueUrl: source.url,
+      logosUrl: this.config.get<string>('CLOUDGATE_TEMPLATES_LOGOS_URL'),
     });
   }
 
@@ -320,6 +359,12 @@ export class TemplatesService implements OnApplicationBootstrap {
           });
         const templates = result.offered.map((one) => summarize(one, url));
         const logos = logosOf(result.offered);
+        this.logos.warmUp(
+          [...logos.values()].filter(
+            (logo): logo is NamedLogo => !('bytes' in logo),
+          ),
+          this.logoAddress(),
+        );
         this.checked = {
           sourceUrl: url,
           fetchedAt: checkedAt,
@@ -455,6 +500,6 @@ export function templateLogoPath(
 
 function logosOf(
   templates: readonly Template[],
-): ReadonlyMap<string, TemplateLogo> {
+): ReadonlyMap<string, TemplateLogo | NamedLogo> {
   return new Map(templates.map((template) => [template.id, template.logo]));
 }

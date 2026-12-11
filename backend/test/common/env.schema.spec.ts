@@ -114,6 +114,63 @@ describe('env validation', () => {
   });
 
   /**
+   * The Logo address (ADR-0099), validated as the catalogue's own address
+   * is. Its default depends on the catalogue address, so it is applied where
+   * both are read (`logoAddress`), not here.
+   */
+  describe('CLOUDGATE_TEMPLATES_LOGOS_URL', () => {
+    it('stays unset when not given, so the default can follow the catalogue address', () => {
+      expect(
+        validateEnv(validEnv).CLOUDGATE_TEMPLATES_LOGOS_URL,
+      ).toBeUndefined();
+    });
+
+    it('takes an http or https address', () => {
+      for (const value of [
+        'https://mirror.example.com/logos/',
+        'http://mirror.internal:8080/logos/',
+      ]) {
+        expect(
+          validateEnv({ ...validEnv, CLOUDGATE_TEMPLATES_LOGOS_URL: value })
+            .CLOUDGATE_TEMPLATES_LOGOS_URL,
+        ).toBe(value);
+      }
+    });
+
+    it('refuses any other scheme, and any word', () => {
+      for (const value of [
+        'file:///etc/',
+        'ftp://mirror.example.com/logos/',
+        'javascript:alert(1)',
+        'off',
+      ]) {
+        expect(() =>
+          validateEnv({ ...validEnv, CLOUDGATE_TEMPLATES_LOGOS_URL: value }),
+        ).toThrow(/CLOUDGATE_TEMPLATES_LOGOS_URL/);
+      }
+    });
+
+    /**
+     * Each of these would have made every fetch address wrong, so every
+     * logo the generic icon with nothing saying why: refused at boot instead.
+     */
+    it('refuses an address with no trailing slash, a query or a fragment', () => {
+      for (const value of [
+        'https://mirror.example.com/logos',
+        'https://mirror.example.com/logos/?token=1',
+        'https://mirror.example.com/logos/#top',
+        'https://mirror.example.com/logos/?',
+      ]) {
+        expect(() =>
+          validateEnv({ ...validEnv, CLOUDGATE_TEMPLATES_LOGOS_URL: value }),
+        ).toThrow(
+          /CLOUDGATE_TEMPLATES_LOGOS_URL.*must end in \/ and have no \? query or # fragment/,
+        );
+      }
+    });
+  });
+
+  /**
    * The license server was the literal `https://licenses-api.cloudgate.dev`
    * inside `LicenseApiClient` with no override, so a self-hosted install could
    * not point activation at its own service and had no way round an outage of
