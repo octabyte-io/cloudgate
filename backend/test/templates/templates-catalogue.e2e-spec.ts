@@ -21,7 +21,7 @@ jest.setTimeout(120_000);
 /**
  * The catalogue reader on a fresh install (ADR-0062, ADR-0072): nothing set,
  * so it reads the newest `cg-templates` release's `catalogue.zip`, keeps the
- * last good copy in the database and re-checks it at most once an hour.
+ * last good copy in the database and re-checks it at most once a day.
  *
  * Both settings are cleared at module scope, before `createTestApp` requires
  * `AppModule`, because `ConfigModule.forRoot({ validate })` snapshots
@@ -39,6 +39,7 @@ const owner = {
 };
 
 const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
 
 interface Listed {
   templates: {
@@ -95,7 +96,7 @@ describe('The Template catalogue reader (e2e)', () => {
 
   const list = () => request(server).get('/templates').set('Cookie', cookie);
 
-  /** Ages the saved copy's last check, as an hour passing would. */
+  /** Ages the saved copy's last check, as a day passing would. */
   async function ageLastCheck(by: number) {
     const [row] = await ctx.db
       .select({ checkedAt: templateCatalogue.checkedAt })
@@ -207,9 +208,10 @@ describe('The Template catalogue reader (e2e)', () => {
       expect(Buffer.from(row.body, 'base64').equals(zip)).toBe(true);
     });
 
-    it('is served without a check within the hour', async () => {
+    it('is served without a check within the day', async () => {
       host.served = { body: catalogueFile(webTemplate('uptime-kuma')) };
       await list();
+      await ageLastCheck(23 * HOUR);
       host.asked.length = 0;
 
       const res = await list();
@@ -221,10 +223,10 @@ describe('The Template catalogue reader (e2e)', () => {
       expect(host.asked).toEqual([]);
     });
 
-    it('is re-checked after an hour, and a version already held is not fetched again', async () => {
+    it('is re-checked after a day, and a version already held is not fetched again', async () => {
       host.served = { body: catalogueFile(webTemplate('uptime-kuma')) };
       const first = (await list()).body as Listed;
-      await ageLastCheck(HOUR + 1000);
+      await ageLastCheck(DAY + 1000);
       host.asked.length = 0;
 
       const res = await list();
@@ -235,14 +237,14 @@ describe('The Template catalogue reader (e2e)', () => {
       const body = res.body as Listed;
       expect(body.copy.fetchedAt).toBe(first.copy.fetchedAt);
       expect(Date.parse(body.copy.checkedAt)).toBeGreaterThan(
-        Date.parse(first.copy.checkedAt) - HOUR,
+        Date.parse(first.copy.checkedAt) - DAY,
       );
     });
 
     it('is replaced by a newer version', async () => {
       host.served = { body: catalogueFile(webTemplate('uptime-kuma')) };
       await list();
-      await ageLastCheck(HOUR + 1000);
+      await ageLastCheck(DAY + 1000);
       host.release = 'v2';
       host.served = {
         body: catalogueFile(
@@ -266,7 +268,7 @@ describe('The Template catalogue reader (e2e)', () => {
     it('serves the saved copy, saying it could not be reached and how old the copy is', async () => {
       host.served = { body: catalogueFile(webTemplate('uptime-kuma')) };
       const first = (await list()).body as Listed;
-      await ageLastCheck(HOUR + 1000);
+      await ageLastCheck(DAY + 1000);
       host.unreachable = true;
 
       const res = await list();
@@ -317,7 +319,7 @@ describe('The Template catalogue reader (e2e)', () => {
     it('is refused over 10 MB, and the saved copy kept', async () => {
       host.served = { body: catalogueFile(webTemplate('uptime-kuma')) };
       const first = (await list()).body as Listed;
-      await ageLastCheck(HOUR + 1000);
+      await ageLastCheck(DAY + 1000);
       host.release = 'v2';
       host.served = { body: 'x'.repeat(10 * 1024 * 1024 + 1) };
 
@@ -335,7 +337,7 @@ describe('The Template catalogue reader (e2e)', () => {
     it('is refused when invalid, and the saved copy kept', async () => {
       host.served = { body: catalogueFile(webTemplate('uptime-kuma')) };
       await list();
-      await ageLastCheck(HOUR + 1000);
+      await ageLastCheck(DAY + 1000);
       host.release = 'v2';
       host.served = {
         body: zipOf([
@@ -383,7 +385,7 @@ describe('The Template catalogue reader (e2e)', () => {
     it('is refused whole, naming the file, and the saved copy kept', async () => {
       host.served = { body: catalogueFile(webTemplate('uptime-kuma')) };
       const first = (await list()).body as Listed;
-      await ageLastCheck(HOUR + 1000);
+      await ageLastCheck(DAY + 1000);
       host.release = 'v2';
       host.served = {
         body: catalogueFile(webTemplate('uptime-kuma'), withWebsite('gatus')),

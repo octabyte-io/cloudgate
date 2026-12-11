@@ -36,8 +36,11 @@ import type { RunsOn } from './where-it-runs';
 export const TEMPLATES_CATALOGUE_NOT_CONFIGURED_CODE =
   'TEMPLATES_CATALOGUE_NOT_CONFIGURED';
 
-/** How long a check stands before opening the templates screen checks again. */
-export const CATALOGUE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+/**
+ * How long a check stands before opening the templates screen checks again:
+ * a day (ADR-0099).
+ */
+export const CATALOGUE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 /** One Template as the catalogue routes list it. */
 export interface TemplateSummary {
@@ -110,12 +113,12 @@ interface ReadCatalogue extends TemplateCatalogue {
 type CopyFacts = Omit<TemplateCatalogueRow, 'body'>;
 
 /**
- * **The catalogue reader** (ADR-0062, ADR-0072): the official `cg-templates`
+ * **The catalogue reader** (ADR-0062, ADR-0072, ADR-0099): the official `cg-templates`
  * release's `catalogue.zip` by default, the last good copy kept in the
- * database, re-checked at most once an hour and only when someone opens the
+ * database, re-checked at most once a day and only when someone opens the
  * templates screen.
  *
- * - A copy checked within the hour is served as it is.
+ * - A copy checked within the day is served as it is.
  * - A check that finds the release already held reads no body.
  * - A new file goes through the Template check; a file that is oversize, not
  *   a catalogue, a format-1 `catalogue.json`, or a zip holding anything a

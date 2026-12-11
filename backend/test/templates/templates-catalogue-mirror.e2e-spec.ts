@@ -40,7 +40,7 @@ const owner = {
   password: 'super-secret-password',
 };
 
-const HOUR = 60 * 60 * 1000;
+const DAY = 24 * 60 * 60 * 1000;
 
 interface Listed {
   templates: { id: string }[];
@@ -86,7 +86,7 @@ describe('The Template catalogue read from a mirror (e2e)', () => {
 
   const list = () => request(server).get('/templates').set('Cookie', cookie);
 
-  /** Ages the saved copy's last check, as an hour passing would. */
+  /** Ages the saved copy's last check, as a day passing would. */
   async function ageLastCheck(by: number) {
     const [row] = await ctx.db
       .select({ checkedAt: templateCatalogue.checkedAt })
@@ -117,7 +117,7 @@ describe('The Template catalogue read from a mirror (e2e)', () => {
     it('is refused, naming the change, and the saved copy kept and served', async () => {
       host.served = { body: catalogueFile(webTemplate('uptime-kuma')) };
       const first = (await list()).body as Listed;
-      await ageLastCheck(HOUR + 1000);
+      await ageLastCheck(DAY + 1000);
       host.release = 'v2';
       host.served = {
         body: legacyCatalogueJson(
@@ -137,7 +137,7 @@ describe('The Template catalogue read from a mirror (e2e)', () => {
       // Still the zip's version: the refused file replaced nothing.
       expect(row.release).toBe('etag "v1"');
 
-      // Within the hour the kept copy is served again, problem and all.
+      // Within the day the kept copy is served again, problem and all.
       const again = await list();
       expect(again.status).toBe(200);
       expect((again.body as Listed).templates.map((t) => t.id)).toEqual([
