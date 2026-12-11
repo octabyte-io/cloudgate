@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 
@@ -258,24 +259,22 @@ describe('Template logos fetched from the Logo address (e2e)', () => {
         body: SQUARE_SVG,
         contentType: 'image/svg+xml',
       });
-      const insert = ctx.db.insert.bind(ctx.db);
-      jest.spyOn(ctx.db, 'insert').mockImplementation(((table: unknown) =>
-        table === templateLogo
-          ? {
-              values: () => ({
-                onConflictDoNothing: () =>
-                  Promise.reject(new Error('the database went away')),
-              }),
-            }
-          : insert(table as typeof templateLogo)) as typeof ctx.db.insert);
-
-      const res = await logo();
+      // A real database error on the insert: every new row breaks a check.
+      await ctx.db.execute(
+        sql`ALTER TABLE template_logo ADD CONSTRAINT refuses_every_row CHECK (false) NOT VALID`,
+      );
+      let res: request.Response;
+      try {
+        res = await logo();
+      } finally {
+        await ctx.db.execute(
+          sql`ALTER TABLE template_logo DROP CONSTRAINT refuses_every_row`,
+        );
+      }
 
       expect(res.status).toBe(200);
       expect(res.headers['content-type']).toBe('image/svg+xml');
       expect(Buffer.from(res.body as Buffer).toString('utf8')).toBe(SQUARE_SVG);
-      // Nothing was kept on the way to being served.
-      expect(await ctx.db.select().from(templateLogo)).toEqual([]);
     });
 
     it('is fetched once for many requests arriving together', async () => {
