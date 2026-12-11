@@ -7,6 +7,7 @@ import { createTestApp, TestAppContext } from '../utils/test-app';
 import {
   CatalogueHost,
   catalogueFile,
+  LATEST,
   LOGOS,
   namedLogoCatalogueFile,
   SQUARE_SVG,
@@ -658,8 +659,35 @@ describe('Template logos fetched from the Logo address (e2e)', () => {
     });
   });
 
+  /**
+   * An install upgraded to a Cloudgate that reads format 3 keeps working on
+   * the format-2 copy it saved before, until its next check (ADR-0099).
+   */
   describe('a format-2 saved copy', () => {
-    it('serves its logos from inside the zip, asking the Logo address nothing', async () => {
+    it('serves its logos from inside the zip while it stands, asking neither the catalogue address nor the Logo address', async () => {
+      const checkedAt = new Date(Date.now() - 23 * 60 * MINUTE).toISOString();
+      await ctx.db.insert(templateCatalogue).values({
+        sourceUrl: LATEST,
+        release: 'v1',
+        body: catalogueFile(webTemplate('uptime-kuma')).toString('base64'),
+        fetchedAt: checkedAt,
+        checkedAt,
+        problem: null,
+      });
+
+      const res = await logo();
+
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toBe('image/svg+xml');
+      expect(res.headers['cache-control']).toBe(
+        'public, max-age=31536000, immutable',
+      );
+      expect(Buffer.from(res.body as Buffer).toString('utf8')).toBe(SQUARE_SVG);
+      // Read from the saved copy: no check, and no logo fetched.
+      expect(host.asked).toEqual([]);
+    });
+
+    it('serves the logos of a format-2 copy just fetched from inside the zip, asking the Logo address nothing', async () => {
       host.served = { body: catalogueFile(webTemplate('uptime-kuma')) };
 
       const res = await logo();
