@@ -2884,7 +2884,7 @@ fi`;
       expect(res.body).toEqual({ status: 'ok' });
     });
 
-    it('GET /settings/about answers with no credential: Cloudgate, its version, no API address unless one is set, and self-hosted mode', async () => {
+    it('GET /settings/about answers with no credential: Cloudgate, its version, no API address unless one is set, no console domain unless one is saved, and self-hosted mode', async () => {
       // The version is backend/package.json's, read independently of the code.
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { version } = require('../../package.json') as { version: string };
@@ -2896,6 +2896,7 @@ fi`;
         product: 'cloudgate',
         version,
         apiUrl: null,
+        consoleOrigin: null,
         // HOSTED_MODE is unset in this file.
         mode: 'self-hosted',
       });
