@@ -1,12 +1,17 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import type { OnModuleDestroy } from '@nestjs/common';
+import { eq, notInArray } from 'drizzle-orm';
 
 import { DRIZZLE } from '../db/drizzle.module';
 import type { DrizzleDB } from '../db/drizzle.module';
 import type { FetchClient } from '../git-providers/fetch.provider';
 import { FETCH_CLIENT } from '../git-providers/fetch.provider';
+import { readCatalogueFile } from './check';
 import type { NamedLogo, TemplateLogo } from './check';
 import { downloadLogo, LOGO_MEDIA_TYPES, logoUrl } from './logo-download';
+import { templateCatalogue } from './template-catalogue.schema';
 import { templateLogo } from './template-logo.schema';
 
 /**
@@ -14,6 +19,21 @@ import { templateLogo } from './template-logo.schema';
  * long a browser keeps the generic icon served in its place (ADR-0099).
  */
 export const LOGO_HOLD_MS = 10 * 60 * 1000;
+
+/** How many logos a warm-up fetches at once (ADR-0099). */
+export const WARM_UP_FETCHES = 4;
+
+/**
+ * How long a warm-up waits after a 429 or 5xx that sent no `Retry-After`,
+ * doubled for each one in a row, up to {@link LOGO_HOLD_MS}.
+ */
+export const WARM_UP_BACK_OFF_MS = 5_000;
+
+/** One shared fetch: the logo, and whether the Logo address said to back off. */
+interface Fetched {
+  readonly logo: TemplateLogo | null;
+  readonly busy?: { readonly retryAfterMs: number | null };
+}
 
 /**
  * **A format-3 catalogue's logos** (ADR-0099): each fetched once from the
@@ -25,13 +45,28 @@ export const LOGO_HOLD_MS = 10 * 60 * 1000;
  * that one fetch. Both are kept in memory: losing them on a restart costs one
  * more fetch per logo, and the address is the Logo address's own, never one
  * a request names.
+ *
+ * Once a new catalogue copy is saved, {@link warmUp} drops the logos no
+ * saved copy names and fetches, in the background, every one it names that
+ * is not kept, through the same {@link fetch} a request does.
  */
 @Injectable()
-export class TemplateLogos {
+export class TemplateLogos implements OnModuleDestroy {
   private readonly logger = new Logger(TemplateLogos.name);
 
   /** Fetches in flight, by logo address. */
-  private readonly fetching = new Map<string, Promise<TemplateLogo | null>>();
+  private readonly fetching = new Map<string, Promise<Fetched>>();
+
+  /** The warm-ups, one after another; settles once the last has. */
+  private warming: Promise<void> = Promise.resolve();
+
+  /**
+   * The newest warm-up's: aborted when a newer one starts or the app shuts
+   * down, which ends its back-off at once and stops it at its next logo.
+   */
+  private warmUpRun = new AbortController();
+
+  private closed = false;
 
   /** When each logo that could not be fetched may be asked for again, by logo address. */
   private readonly heldUntil = new Map<string, number>();
@@ -61,11 +96,118 @@ export class TemplateLogos {
    * already; a fetch already in flight for it is shared. The one way a
    * logo is fetched.
    */
-  fetch(named: NamedLogo, logoAddress: string): Promise<TemplateLogo | null> {
+  async fetch(
+    named: NamedLogo,
+    logoAddress: string,
+  ): Promise<TemplateLogo | null> {
+    return (await this.fetchShared(named, logoAddress)).logo;
+  }
+
+  /**
+   * After a new catalogue copy is saved: removes each kept logo no saved
+   * copy names, then fetches each of `named` not kept from `logoAddress`,
+   * {@link WARM_UP_FETCHES} at a time, backing off after a 429 or 5xx for
+   * its `Retry-After` or {@link WARM_UP_BACK_OFF_MS}. Runs in the
+   * background and never throws, so the catalogue list neither waits for it
+   * nor fails with it; a newer copy's warm-up takes over from this one.
+   */
+  warmUp(named: readonly NamedLogo[], logoAddress: string | null): void {
+    if (this.closed) return;
+    this.warmUpRun.abort();
+    const run = new AbortController();
+    this.warmUpRun = run;
+    this.warming = this.warming
+      .then(() => this.warm(run.signal, named, logoAddress))
+      .catch((error: unknown) => {
+        this.logger.warn(
+          `The template logos were not fetched in advance: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
+  }
+
+  /** Ends a warm-up at its next logo, and waits for its fetches in flight. */
+  async onModuleDestroy(): Promise<void> {
+    this.closed = true;
+    this.warmUpRun.abort();
+    await this.warming;
+  }
+
+  private async warm(
+    stop: AbortSignal,
+    named: readonly NamedLogo[],
+    logoAddress: string | null,
+  ): Promise<void> {
+    if (stop.aborted) return;
+    await this.removeUnnamed();
+    if (logoAddress === null || stop.aborted) return;
+
+    const kept = new Set(
+      (
+        await this.db.select({ sha256: templateLogo.sha256 }).from(templateLogo)
+      ).map((row) => row.sha256),
+    );
+    const queue = [
+      ...new Map(named.map((logo) => [logo.sha256, logo])).values(),
+    ].filter((logo) => !kept.has(logo.sha256));
+
+    /** When the next fetch may start, by `performance.now()`. */
+    let resumeAt = 0;
+    let backOffMs = WARM_UP_BACK_OFF_MS;
+    const fetchNext = async () => {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        while (!stop.aborted && performance.now() < resumeAt) {
+          await sleep(resumeAt - performance.now(), undefined, {
+            signal: stop,
+          }).catch(() => undefined);
+        }
+        if (stop.aborted) return;
+        const { logo, busy } = await this.fetchShared(next, logoAddress);
+        if (busy) {
+          const waitMs = Math.min(busy.retryAfterMs ?? backOffMs, LOGO_HOLD_MS);
+          if (busy.retryAfterMs === null) {
+            backOffMs = Math.min(backOffMs * 2, LOGO_HOLD_MS);
+          }
+          resumeAt = Math.max(resumeAt, performance.now() + waitMs);
+        } else if (logo) {
+          backOffMs = WARM_UP_BACK_OFF_MS;
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: WARM_UP_FETCHES }, fetchNext));
+  }
+
+  /**
+   * Removes each kept logo no saved catalogue copy names. A copy this
+   * Cloudgate cannot read names logos it cannot know, so then nothing is
+   * removed.
+   */
+  private async removeUnnamed(): Promise<void> {
+    const copies = await this.db
+      .select({ body: templateCatalogue.body })
+      .from(templateCatalogue);
+    const named = new Set<string>();
+    for (const copy of copies) {
+      const read = readCatalogueFile(Buffer.from(copy.body, 'base64'));
+      if (!read.ok) return;
+      for (const entry of read.entries) {
+        if (entry.logo) named.add(entry.logo.sha256);
+      }
+    }
+    await this.db
+      .delete(templateLogo)
+      .where(
+        named.size > 0
+          ? notInArray(templateLogo.sha256, [...named])
+          : undefined,
+      );
+  }
+
+  /** {@link fetch}, with whether the Logo address said to back off. */
+  private fetchShared(named: NamedLogo, logoAddress: string): Promise<Fetched> {
     const address = logoUrl(logoAddress, named);
     const until = this.heldUntil.get(address);
     if (until !== undefined) {
-      if (Date.now() < until) return Promise.resolve(null);
+      if (Date.now() < until) return Promise.resolve({ logo: null });
       this.heldUntil.delete(address);
     }
     const inFlight = this.fetching.get(address);
@@ -83,16 +225,16 @@ export class TemplateLogos {
     named: NamedLogo,
     logoAddress: string,
     address: string,
-  ): Promise<TemplateLogo | null> {
+  ): Promise<Fetched> {
     // Read again inside the shared fetch: a request that found nothing kept
     // just before another's fetch finished must not fetch a second time.
     const kept = await this.kept(named);
-    if (kept) return kept;
+    if (kept) return { logo: kept };
     const download = await downloadLogo(this.fetchClient, logoAddress, named);
     if (!download.ok) {
       this.logger.warn(download.reason);
       this.heldUntil.set(address, Date.now() + LOGO_HOLD_MS);
-      return null;
+      return { logo: null, busy: download.busy };
     }
     await this.db
       .insert(templateLogo)
@@ -102,7 +244,7 @@ export class TemplateLogos {
         body: Buffer.from(download.logo.bytes).toString('base64'),
       })
       .onConflictDoNothing();
-    return download.logo;
+    return { logo: download.logo };
   }
 
   private async kept(named: NamedLogo): Promise<TemplateLogo | null> {

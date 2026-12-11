@@ -145,7 +145,9 @@ type CopyFacts = Omit<TemplateCatalogueRow, 'body'>;
  *   never an empty list.
  *
  * Templates the Template check hides are left out of the list; why each is
- * hidden goes to the log when a new copy is saved.
+ * hidden goes to the log when a new copy is saved. A new copy also starts
+ * the logos' warm-up ({@link TemplateLogos.warmUp}), which the list does not
+ * wait for.
  */
 @Injectable()
 export class TemplatesService implements OnApplicationBootstrap {
@@ -357,6 +359,12 @@ export class TemplatesService implements OnApplicationBootstrap {
           });
         const templates = result.offered.map((one) => summarize(one, url));
         const logos = logosOf(result.offered);
+        this.logos.warmUp(
+          [...logos.values()].filter(
+            (logo): logo is NamedLogo => !('bytes' in logo),
+          ),
+          this.logoAddress(),
+        );
         this.checked = {
           sourceUrl: url,
           fetchedAt: checkedAt,

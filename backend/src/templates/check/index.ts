@@ -15,6 +15,7 @@ export {
   CATALOGUE_MAX_BYTES,
   LOGOS_INSIDE_FORMAT,
   LOGOS_NAMED_FORMAT,
+  readCatalogueFile,
 } from './catalogue-file';
 export {
   checkFolders,

@@ -134,7 +134,7 @@ export type LogoServed =
       readonly contentType: string;
       readonly headers?: Record<string, string>;
     }
-  | { readonly status: number }
+  | { readonly status: number; readonly headers?: Record<string, string> }
   | { readonly redirect: string }
   /** Never answers, until the fetch gives up and aborts. */
   | { readonly hangs: true }
@@ -166,6 +166,15 @@ export class CatalogueHost {
   readonly logos = new Map<string, LogoServed>();
   /** Chunks of an endless logo body handed to the reader. */
   logoChunksRead = 0;
+  /** How long each logo address takes to answer. */
+  logoDelayMs = 0;
+  /** How long one logo address takes to answer, over {@link logoDelayMs}. */
+  readonly logoDelays = new Map<string, number>();
+  /** The most logo requests asked and not yet answered at one time. */
+  mostLogosInFlight = 0;
+  /** Each logo address asked for, with when, by `performance.now()`. */
+  readonly logoAsks: { readonly url: string; readonly at: number }[] = [];
+  private logosInFlight = 0;
   /** Every address asked for, in order. */
   readonly asked: string[] = [];
   private bodies = 0;
@@ -176,6 +185,11 @@ export class CatalogueHost {
     this.unreachable = false;
     this.logos.clear();
     this.logoChunksRead = 0;
+    this.logoDelayMs = 0;
+    this.logoDelays.clear();
+    this.mostLogosInFlight = 0;
+    this.logoAsks.length = 0;
+    this.logosInFlight = 0;
     this.asked.length = 0;
     this.bodies = 0;
   }
@@ -197,7 +211,7 @@ export class CatalogueHost {
       return Promise.reject(new TypeError('fetch failed'));
     }
     const logo = this.logos.get(url);
-    if (logo) return this.answerLogo(logo, init);
+    if (logo) return this.answerLogoLater(url, logo, init);
     if (url === LATEST)
       return Promise.resolve(redirect(releaseUrl(this.release)));
     const tag = /\/releases\/download\/([^/]+)\//.exec(url)?.[1];
@@ -232,10 +246,38 @@ export class CatalogueHost {
     return Promise.resolve(new Response('not found', { status: 404 }));
   };
 
+  /** Answers a logo after {@link logoDelayMs}, counting it while in flight. */
+  private async answerLogoLater(
+    url: string,
+    served: LogoServed,
+    init?: RequestInit,
+  ): Promise<Response> {
+    this.logoAsks.push({ url, at: performance.now() });
+    this.logosInFlight += 1;
+    this.mostLogosInFlight = Math.max(
+      this.mostLogosInFlight,
+      this.logosInFlight,
+    );
+    try {
+      const delayMs = this.logoDelays.get(url) ?? this.logoDelayMs;
+      if (delayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+      return await this.answerLogo(served, init);
+    } finally {
+      this.logosInFlight -= 1;
+    }
+  }
+
   private answerLogo(served: LogoServed, init?: RequestInit) {
     if ('hangs' in served) return hang(init);
     if ('status' in served) {
-      return Promise.resolve(new Response('nope', { status: served.status }));
+      return Promise.resolve(
+        new Response('nope', {
+          status: served.status,
+          headers: served.headers,
+        }),
+      );
     }
     if ('redirect' in served) return Promise.resolve(redirect(served.redirect));
     if ('endless' in served || 'declares' in served) {

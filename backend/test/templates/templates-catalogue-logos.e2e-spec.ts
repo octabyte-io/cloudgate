@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { templateLogo } from '../../src/db/schema';
+import { templateCatalogue, templateLogo } from '../../src/db/schema';
 import { FETCH_CLIENT } from '../../src/git-providers/fetch.provider';
 import { RemoteExecService } from '../../src/remote/remote-exec.service';
 import { createTestApp, TestAppContext } from '../utils/test-app';
@@ -62,6 +62,31 @@ const SQUARE_SVG_LOGO = {
 const PNG_64 = png(64, 64);
 const PNG_64_SHA256 =
   'dfd94ec40f54b3d6e1a0619f6cdf3928f1cbcb615d9b1229ec8863f9e628ed03';
+
+/** A square SVG of 96 bytes whose rect is `n` × 10 wide. */
+const rectSvg = (n: number) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="${n * 10}" height="${n * 10}"/></svg>`;
+
+/** The sha256 of `rectSvg(1)` to `rectSvg(6)`, from `sha256sum` (§1.7). */
+const RECT_SVG_SHA256 = [
+  '5e21b58aab53881b491e76c00b954d359add02d836de5c8451a944d5f5a95011',
+  '8769aa42c2f507c9394e79558508b56095e4876f6331152c1888df50a79ddc66',
+  '8ccc6d9e877ca18969c19f3f807aa6c3812f8fcae2e91917112854cfc305d4f3',
+  '12462efe44eeb15b1186aff1932fcd06ac2cc95e29b4da0a454db3119b670a39',
+  '30a9a1c9461526889a95139441d7a744c042a3338d88e74d06d43cab88f41cd3',
+  '2125f674ffded414fd25f0a3b1df1f2e10acc6039726878ca5248c9d515ee3c2',
+];
+
+/** Waits for `done` to hold, checking every 50 ms for at most 20 seconds. */
+async function eventually(
+  done: () => boolean | Promise<boolean>,
+): Promise<void> {
+  const until = performance.now() + 20_000;
+  while (!(await done())) {
+    if (performance.now() > until) throw new Error('never came to hold');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
 
 describe('Template logos fetched from the Logo address (e2e)', () => {
   let ctx: TestAppContext;
@@ -226,7 +251,6 @@ describe('Template logos fetched from the Logo address (e2e)', () => {
 
     it('is fetched once for many requests arriving together', async () => {
       catalogueNaming(SQUARE_SVG_LOGO);
-      await request(server).get('/templates').set('Cookie', cookie);
       host.logos.set(`${LOGOS}${SQUARE_SVG_SHA256}.svg`, {
         body: SQUARE_SVG,
         contentType: 'image/svg+xml',
@@ -358,6 +382,178 @@ describe('Template logos fetched from the Logo address (e2e)', () => {
         SQUARE_SVG,
       );
       expect(host.logosAsked()).toEqual([address, address]);
+    });
+  });
+
+  /**
+   * Once a new copy is saved, every logo it names that is not held is
+   * fetched in the background, four at a time (ADR-0099).
+   */
+  describe('the warm-up', () => {
+    const ids = [1, 2, 3, 4, 5, 6].map((n) => `app-${n}`);
+
+    /** The official catalogue holding `app-1`…`app-6`, each logo as `named(n)` gives it. */
+    function catalogueOfSix(
+      named: (n: number) => { sha256: string; size: number; type: 'svg' },
+    ) {
+      host.served = {
+        body: namedLogoCatalogueFile(
+          Object.fromEntries(ids.map((id, i) => [id, named(i + 1)])),
+          ...ids.map((id) => webTemplate(id, { name: `App ${id}` })),
+        ),
+      };
+    }
+
+    const list = () => request(server).get('/templates').set('Cookie', cookie);
+
+    it('holds every logo of a new copy without any logo being asked for, four fetched at a time', async () => {
+      catalogueOfSix((n) => ({
+        sha256: RECT_SVG_SHA256[n - 1],
+        size: 96,
+        type: 'svg',
+      }));
+      RECT_SVG_SHA256.forEach((sha256, i) =>
+        host.logos.set(`${LOGOS}${sha256}.svg`, {
+          body: rectSvg(i + 1),
+          contentType: 'image/svg+xml',
+        }),
+      );
+      host.logoDelayMs = 200;
+
+      expect((await list()).status).toBe(200);
+      await eventually(
+        async () => (await ctx.db.select().from(templateLogo)).length === 6,
+      );
+
+      expect(
+        (await ctx.db.select().from(templateLogo)).sort((a, b) =>
+          a.sha256.localeCompare(b.sha256),
+        ),
+      ).toEqual(
+        RECT_SVG_SHA256.map((sha256, i) => ({
+          sha256,
+          type: 'svg',
+          body: Buffer.from(rectSvg(i + 1)).toString('base64'),
+        })).sort((a, b) => a.sha256.localeCompare(b.sha256)),
+      );
+      expect(host.logosAsked()).toHaveLength(6);
+      expect(host.mostLogosInFlight).toBe(4);
+    });
+
+    /** When the Logo address was asked for the logo named `hash(n)`. */
+    const askedAt = (n: number) =>
+      host.logoAsks.find((ask) => ask.url === `${LOGOS}${hash(n)}.svg`)!.at;
+
+    it('waits the Retry-After of a 429 before its next fetch', async () => {
+      catalogueOfSix((n) => ({ sha256: hash(10 + n), size: 96, type: 'svg' }));
+      host.logos.set(`${LOGOS}${hash(11)}.svg`, {
+        status: 429,
+        headers: { 'retry-after': '1' },
+      });
+      for (const n of [12, 13, 14, 15, 16]) {
+        host.logos.set(`${LOGOS}${hash(n)}.svg`, { status: 404 });
+        // Answered after the 429, so app-5 and app-6 come after it.
+        host.logoDelays.set(`${LOGOS}${hash(n)}.svg`, 300);
+      }
+
+      expect((await list()).status).toBe(200);
+      await eventually(() => host.logoAsks.length === 6);
+
+      // app-2…app-4 were asked beside app-1; app-5 and app-6 only once its
+      // second had passed, and before the five a 429 waits without one.
+      for (const n of [15, 16]) {
+        expect(askedAt(n) - askedAt(11)).toBeGreaterThanOrEqual(1000);
+        expect(askedAt(n) - askedAt(11)).toBeLessThan(4000);
+      }
+    });
+
+    it('waits five seconds after a 5xx that sends no Retry-After before its next fetch', async () => {
+      catalogueOfSix((n) => ({ sha256: hash(20 + n), size: 96, type: 'svg' }));
+      host.logos.set(`${LOGOS}${hash(21)}.svg`, { status: 503 });
+      for (const n of [22, 23, 24, 25, 26]) {
+        host.logos.set(`${LOGOS}${hash(n)}.svg`, { status: 404 });
+        // Answered after the 503, so app-5 and app-6 come after it.
+        host.logoDelays.set(`${LOGOS}${hash(n)}.svg`, 300);
+      }
+
+      expect((await list()).status).toBe(200);
+      await eventually(() => host.logoAsks.length === 6);
+
+      for (const n of [25, 26]) {
+        expect(askedAt(n) - askedAt(21)).toBeGreaterThanOrEqual(5000);
+      }
+    });
+
+    it('shares its fetch with a request for a logo it is fetching', async () => {
+      catalogueNaming(SQUARE_SVG_LOGO);
+      host.logos.set(`${LOGOS}${SQUARE_SVG_SHA256}.svg`, {
+        body: SQUARE_SVG,
+        contentType: 'image/svg+xml',
+      });
+      host.logoDelayMs = 500;
+
+      expect((await list()).status).toBe(200);
+      await eventually(() => host.logoAsks.length === 1);
+      const res = await logo();
+
+      expect(res.status).toBe(200);
+      expect(Buffer.from(res.body as Buffer).toString('utf8')).toBe(SQUARE_SVG);
+      expect(host.logosAsked()).toHaveLength(1);
+    });
+
+    it('removes each kept logo that no saved catalogue copy names', async () => {
+      const MIRRORED = 'https://mirror.example.internal/catalogue.zip';
+      await ctx.db.insert(templateCatalogue).values({
+        sourceUrl: MIRRORED,
+        release: null,
+        body: namedLogoCatalogueFile(
+          { 'app-9': { sha256: hash(42), size: 96, type: 'svg' } },
+          webTemplate('app-9'),
+        ).toString('base64'),
+        fetchedAt: '2026-12-01T00:00:00.000Z',
+        checkedAt: '2026-12-01T00:00:00.000Z',
+        problem: null,
+      });
+      const kept = (sha256: string) => ({
+        sha256,
+        type: 'svg' as const,
+        body: 'PHN2Zy8+',
+      });
+      await ctx.db
+        .insert(templateLogo)
+        .values([kept(hash(41)), kept(hash(42)), kept(hash(43))]);
+      catalogueNaming({ sha256: hash(41), size: 96, type: 'svg' });
+
+      expect((await list()).status).toBe(200);
+      await eventually(
+        async () => (await ctx.db.select().from(templateLogo)).length === 2,
+      );
+
+      expect(
+        (await ctx.db.select().from(templateLogo))
+          .map((row) => row.sha256)
+          .sort(),
+      ).toEqual([hash(41), hash(42)]);
+      expect(host.logosAsked()).toEqual([]);
+    });
+
+    it('does not hold up the catalogue list while every logo is still being fetched', async () => {
+      catalogueOfSix((n) => ({ sha256: hash(30 + n), size: 96, type: 'svg' }));
+      for (const n of [31, 32, 33, 34, 35, 36]) {
+        host.logos.set(`${LOGOS}${hash(n)}.svg`, { status: 404 });
+      }
+      host.logoDelayMs = 5000;
+
+      const started = performance.now();
+      const res = await list();
+
+      expect(res.status).toBe(200);
+      expect(
+        (res.body as { templates: { id: string }[] }).templates.map(
+          (t) => t.id,
+        ),
+      ).toEqual(ids);
+      expect(performance.now() - started).toBeLessThan(4000);
     });
   });
 
