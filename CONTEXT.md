@@ -474,8 +474,12 @@ The fact, kept on a Project, that some of its Config names came from a Template:
 _Avoid_: Template link, origin, installation
 
 **Template catalogue**:
-The published list of Templates an install offers, read from one address set for the whole install, the official one unless its operator changes or turns it off (ADR-0062). Each published version is fixed once published, and an install reads the newest one it can use.
+The published list of Templates an install offers, read from one address set for the whole install, the official one unless its operator changes or turns it off (ADR-0062). Each published version is fixed once published, and an install reads the newest one it can use. It names each Template's logo by its content rather than holding it; the install fetches the logo itself from its **Logo address** (ADR-0099).
 _Avoid_: Marketplace, blueprint repo, registry (a **Registry** is something else)
+
+**Logo address**:
+The one place an install fetches Template logos from, set for the whole install: the official catalogue's logos unless its operator names another, and none for a catalogue of their own that names no logo address. Only the backend fetches from it, and only a logo the catalogue named by its content; a user's browser never does (ADR-0099).
+_Avoid_: Logo URL (alone), CDN, image host
 
 **Getting started checklist**:
 The short list of first steps an Organization's home shows until it is done or dismissed: get a Server, deploy a first app (from the console, the CLI or an AI agent), and the few steps after that. Each step opens the screen that does it, and the list is the only onboarding: nothing blocks the console until it is finished. On the Hosted instance its Server step offers a **Bought Server** first, showing **Closest and Cheapest** with Cheapest picked, and adding your own machine as the smaller choice.
