@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### The home search finds Services, Templates and settings
+
+The search bar on the Organization home, and ⌘K from any page, found only Projects, Environments, Servers and the main pages. It now also finds every Service you can see (Applications, databases and Compose stacks, each named with its Project and Environment), the Templates in the catalogue, and the settings: every section you are shown, by its name or by what is on it ("2fa", "domain", "invite"), with Account's cards opening right at the card. Results sit under a heading per kind, five each, and `svc:`, `tpl:` and `set:` list one kind in full.
+
+**What to do on upgrade**: nothing.
+
 ### The install runs on newer Ubuntu releases, with a warning
 
 The one-command install refused every Ubuntu but 24.04 and 26.04, so a platform host on 26.10 could not install at all. Any Ubuntu from 24.04 up now installs: 24.04 and 26.04 as before, and the others (24.10, 25.04, 26.10 and so on) with a warning that they are not tested and that a production host belongs on an LTS release. An older Ubuntu or another distribution is still refused, and `CLOUDGATE_SKIP_OS_CHECK=1` now installs there anyway, at the operator's own risk (ADR-0097).

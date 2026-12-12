@@ -29,7 +29,7 @@ export function QuickSearch() {
       >
         <Icon name="search" size={17} className="flex-none" />
         <span className="min-w-0 flex-1 truncate">
-          Search Servers, Projects and Environments
+          Search Projects, Services, Servers, Templates and settings
         </span>
         <kbd className="flex-none rounded-md border border-line bg-panel-2 px-1.5 py-0.5 font-sans text-chip text-tx-3 max-hd:hidden">
           ⌘K

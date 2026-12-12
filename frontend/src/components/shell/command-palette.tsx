@@ -11,12 +11,18 @@ import {
   useLastFocusOutsideDialog,
   usePaletteField,
 } from "./palette-keys";
-import { Kbd, noMatch, Row, Tips } from "./palette-rows";
+import { GroupLabel, Kbd, noMatch, Row, Tips } from "./palette-rows";
 import {
   filterPalette,
+  PREFIXES,
   usePaletteSources,
+  type PaletteKind,
   type PaletteResult,
 } from "./palette-sources";
+
+function kindPlural(kind: PaletteKind): string {
+  return PREFIXES.find((prefix) => prefix.prefix === kind)?.plural ?? kind;
+}
 
 /**
  * ⌘K (e-console.html:899-937, 2306-2434).
@@ -49,7 +55,7 @@ export function CommandPalette({
   const { field: inputRef, attach: focusOnMount } = usePaletteField();
 
   const { results: all, pending, unavailable } = usePaletteSources(open);
-  const { kind, results } = filterPalette(all, query);
+  const { kind, results, groups } = filterPalette(all, query);
   // Tips are not options, so the container is only a listbox when it holds some.
   const listing = query !== "" && results.length > 0;
   // And the keys only ever move through what is on screen. `filterPalette`
@@ -125,7 +131,7 @@ export function CommandPalette({
           aria-label="Search Cloudgate"
           autoComplete="off"
           spellCheck={false}
-          placeholder="Search Projects, Environments, Servers and pages…"
+          placeholder="Search Projects, Services, Servers, Templates, settings…"
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -170,19 +176,30 @@ export function CommandPalette({
             {pending ? "Looking…" : noMatch(all, unavailable, kind, query)}
           </p>
         ) : (
-          results.map((result, index) => (
-            <Row
-              key={`${result.kind}-${result.href}`}
-              id={`${listId}-${index}`}
-              index={index}
-              result={result}
-              // A prefix already says what kind everything is; repeating it on
-              // every row would be the same word forty times.
-              showKind={kind === null}
-              current={index === current}
-              onChoose={() => choose(result)}
-            />
-          ))
+          // A heading per kind, and one index running through them all, so
+          // ↓ crosses from Settings into Projects without stopping. A prefix
+          // has already said what kind every row is, so it gets no heading.
+          groups.map((group) => {
+            const start = results.indexOf(group.results[0]);
+            const rows = group.results.map((result, offset) => (
+              <Row
+                key={`${result.kind}-${result.href}`}
+                id={`${listId}-${start + offset}`}
+                index={start + offset}
+                result={result}
+                current={start + offset === current}
+                onChoose={() => choose(result)}
+              />
+            ));
+            return kind === null ? (
+              <div key={group.kind} role="group" aria-label={kindPlural(group.kind)}>
+                <GroupLabel kind={group.kind} more={group.more} />
+                {rows}
+              </div>
+            ) : (
+              rows
+            );
+          })
         )}
       </div>
 

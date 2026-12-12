@@ -32,8 +32,14 @@ import {
 import type { EnvironmentTreeDeps } from './environment-tree-delete';
 import { listEnvironmentNetworks } from './environment-networks';
 import type { EnvironmentNetworkView } from './environment-networks';
-import type { EnvironmentServiceSummary } from './environment-services';
-import { listEnvironmentServices } from './environment-services';
+import type {
+  EnvironmentServiceSummary,
+  OrganizationServiceSummary,
+} from './environment-services';
+import {
+  listEnvironmentServices,
+  listOrganizationServices,
+} from './environment-services';
 import { resolveDeployTarget } from './deploy-target';
 import type { CloudTargetCheck, ResolvedDeployTarget } from './deploy-target';
 import type {
@@ -706,6 +712,53 @@ export class EnvironmentsService {
    * environment of the project, other roles only those granted in their member
    * row's accessedEnvironments.
    */
+  /**
+   * Every Service in the active Organization that the caller may see, each
+   * naming its Environment: what ⌘K searches. One request for the whole
+   * Organization, where walking each Environment's {@link findOne} would be
+   * one per Environment.
+   *
+   * Scoped the way {@link listByProject} and {@link findOne} are, together:
+   * only Environments of this Organization's Projects, a restricted member
+   * only the Environments their member row grants, and within them only the
+   * Services it grants ({@link serviceScopeOf}). So this answers nothing those
+   * two reads would not.
+   */
+  async listServices(
+    ctx: PermissionCtx,
+  ): Promise<OrganizationServiceSummary[]> {
+    const memberRecord = await this.permissions.findMember(ctx);
+    const isPrivileged =
+      memberRecord.role === 'owner' || memberRecord.role === 'admin';
+    if (!isPrivileged && memberRecord.accessedEnvironments.length === 0) {
+      return [];
+    }
+    const inOrganization = eq(
+      project.organizationId,
+      ctx.session.activeOrganizationId,
+    );
+    const environments = await this.db
+      .select({ environmentId: environment.environmentId })
+      .from(environment)
+      .innerJoin(project, eq(environment.projectId, project.projectId))
+      .where(
+        isPrivileged
+          ? inOrganization
+          : and(
+              inOrganization,
+              inArray(
+                environment.environmentId,
+                memberRecord.accessedEnvironments,
+              ),
+            ),
+      );
+    return listOrganizationServices(
+      this.db,
+      environments.map((row) => row.environmentId),
+      isPrivileged ? null : memberRecord.accessedServices,
+    );
+  }
+
   async listByProject(ctx: PermissionCtx, projectId: string) {
     const memberRecord = await this.permissions.findMember(ctx);
     const scope = and(

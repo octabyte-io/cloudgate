@@ -10822,6 +10822,20 @@
         ]
       }
     },
+    "/environments/services": {
+      "get": {
+        "operationId": "EnvironmentsController_listServices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Environments"
+        ]
+      }
+    },
     "/environments/{id}": {
       "get": {
         "operationId": "EnvironmentsController_findOne",

@@ -635,6 +635,165 @@ describe('Environments (e2e)', () => {
     });
   });
 
+  describe('GET /environments/services lists every Service in the Organization', () => {
+    async function seedApplication(environmentId: string, name: string) {
+      const [row] = await ctx.db
+        .insert(application)
+        .values({ name, environmentId, configName: seededConfigName() })
+        .returning();
+      return row;
+    }
+
+    type Listed = { name: string; environmentId: string; serviceType: string };
+    const names = (body: unknown) =>
+      (body as Listed[]).map((service) => service.name);
+
+    it('names each Service across Projects and Environments, with its Environment', async () => {
+      const { ownerSession, ownerCtx, project } = await setUpProject();
+      const other = await projects.create(ownerCtx, { name: 'billing' });
+      const production = await environments.create(ownerCtx, {
+        name: 'production',
+        projectId: project.projectId,
+      });
+      const staging = await environments.create(ownerCtx, {
+        name: 'staging',
+        projectId: other.projectId,
+      });
+      const web = await seedApplication(production.environmentId, 'web');
+      await seedApplication(staging.environmentId, 'invoices');
+      const [cache] = await ctx.db
+        .insert(redis)
+        .values({
+          name: 'cache',
+          environmentId: staging.environmentId,
+          configName: seededConfigName(),
+          databasePassword: 'super-secret-database-password',
+        })
+        .returning();
+
+      const res = await request(server)
+        .get('/environments/services')
+        .set('Cookie', ownerSession.cookie);
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual([
+        expect.objectContaining({
+          serviceType: 'redis',
+          serviceId: cache.redisId,
+          name: 'cache',
+          environmentId: staging.environmentId,
+        }),
+        expect.objectContaining({ name: 'invoices' }),
+        expect.objectContaining({
+          serviceType: 'application',
+          serviceId: web.applicationId,
+          name: 'web',
+          environmentId: production.environmentId,
+        }),
+      ]);
+      expect(JSON.stringify(res.body)).not.toContain(
+        'super-secret-database-password',
+      );
+    });
+
+    it('leaves out every other Organization’s Services', async () => {
+      const { ownerSession, ownerCtx, project } = await setUpProject();
+      const env = await environments.create(ownerCtx, {
+        name: 'production',
+        projectId: project.projectId,
+      });
+      await seedApplication(env.environmentId, 'mine');
+
+      const secondOrg = await createOrganization(
+        server,
+        ctx.db,
+        ownerSession.cookie,
+        { name: 'Second Org' },
+      );
+      const secondOrgCtx = permissionCtx(
+        ownerSession.id,
+        (secondOrg.body as { id: string }).id,
+      );
+      const orgBProject = await projects.create(secondOrgCtx, {
+        name: 'org-b',
+      });
+      const orgBEnv = await environments.create(secondOrgCtx, {
+        name: 'org-b-only',
+        projectId: orgBProject.projectId,
+      });
+      await seedApplication(orgBEnv.environmentId, 'org-b-app');
+
+      // The session's active Organization is still the first one.
+      const res = await request(server)
+        .get('/environments/services')
+        .set('Cookie', ownerSession.cookie);
+      expect(res.status).toBe(200);
+      expect(names(res.body)).toEqual(['mine']);
+    });
+
+    it('a member is named only the Services granted, in Environments granted', async () => {
+      const { ownerSession, ownerCtx, organizationId, project } =
+        await setUpProject();
+      const invitee = await inviteUser(
+        server,
+        ownerSession.cookie,
+        'invitee@example.com',
+        'member',
+      );
+      const inviteeCtx = permissionCtx(invitee.id, organizationId);
+      const granted = await environments.create(ownerCtx, {
+        name: 'production',
+        projectId: project.projectId,
+      });
+      const withheld = await environments.create(ownerCtx, {
+        name: 'staging',
+        projectId: project.projectId,
+      });
+      await seedApplication(granted.environmentId, 'api');
+      const worker = await seedApplication(granted.environmentId, 'worker');
+      // Granted the Service but not its Environment: still not named.
+      const stray = await seedApplication(withheld.environmentId, 'stray');
+
+      const nothing = await request(server)
+        .get('/environments/services')
+        .set('Cookie', invitee.cookie);
+      expect(nothing.status).toBe(200);
+      expect(nothing.body).toEqual([]);
+
+      const permissions = ctx.app.get(PermissionService);
+      await permissions.addNewEnvironment(inviteeCtx, granted.environmentId);
+      await permissions.addNewService(inviteeCtx, worker.applicationId);
+      await permissions.addNewService(inviteeCtx, stray.applicationId);
+
+      const res = await request(server)
+        .get('/environments/services')
+        .set('Cookie', invitee.cookie);
+      expect(res.status).toBe(200);
+      expect(names(res.body)).toEqual(['worker']);
+    });
+
+    it('an admin is named every Service without a grant', async () => {
+      const { ownerSession, ownerCtx, project } = await setUpProject();
+      const admin = await inviteUser(
+        server,
+        ownerSession.cookie,
+        'admin@example.com',
+        'admin',
+      );
+      const env = await environments.create(ownerCtx, {
+        name: 'production',
+        projectId: project.projectId,
+      });
+      await seedApplication(env.environmentId, 'api');
+      await seedApplication(env.environmentId, 'worker');
+
+      const res = await request(server)
+        .get('/environments/services')
+        .set('Cookie', admin.cookie);
+      expect(res.status).toBe(200);
+      expect(names(res.body)).toEqual(['api', 'worker']);
+    });
+  });
+
   describe('update', () => {
     it('changes the given fields and leaves the rest untouched', async () => {
       const { ownerCtx, project } = await setUpProject();

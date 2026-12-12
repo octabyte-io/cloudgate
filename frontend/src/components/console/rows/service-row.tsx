@@ -83,6 +83,10 @@ export function serviceKindLabel(kind: ServiceKind): string {
   return KIND[kind].label;
 }
 
+export function serviceKindIcon(kind: ServiceKind): IconName {
+  return KIND[kind].icon;
+}
+
 export function serviceColumns(): Column<ServiceRow>[] {
   return [
     {

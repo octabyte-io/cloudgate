@@ -159,6 +159,15 @@ export interface EnvironmentService {
   createdAt: string;
 }
 
+/**
+ * One row of `GET /environments/services`: a Service anywhere in the
+ * Organization that the reader may see, naming the Environment it is in.
+ * What ⌘K searches.
+ */
+export interface OrganizationService extends EnvironmentService {
+  environmentId: string;
+}
+
 /** `GET /environments/:id` — the row plus what is deployed in it. */
 export interface EnvironmentDetail extends Environment {
   /** Ordered by name, then kind, then id — a total order, server-side. */
@@ -280,6 +289,9 @@ export type UpdateEnvironmentInput = Partial<
 export const environmentsApi = {
   listByProject: (projectId: string) =>
     api.get<Environment[]>("/environments", { query: { projectId } }),
+
+  /** Every Service in the Organization the reader may see, in one request. */
+  listServices: () => api.get<OrganizationService[]>("/environments/services"),
 
   findOne: (environmentId: string) =>
     api.get<EnvironmentDetail>(`/environments/${environmentId}`),

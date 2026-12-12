@@ -39,17 +39,14 @@ export function Tips() {
 /**
  * What an empty list says, and the one thing it must never do is point
  * at a prefix that cannot help. It used to offer "Try a prefix — proj:, env: or
- * srv:" to everything: to a query that already had one, and to an
- * Application's name, which no prefix finds — Services are deliberately not
- * searched (`palette-sources.ts` says why).
+ * srv:" to everything, a query that already had one included.
  *
  * So a prefixed query names what was searched — and whether there is anything
  * of that kind at all, because "No Server matches" on an instance with no
  * Servers sends the operator off to try another spelling. But "none yet" only
  * when the list was actually read: a source that failed or was refused has
  * told us nothing, and "Add one" to someone who may not see the Servers that
- * exist is advice about the wrong problem. A bare query says what ⌘K covers,
- * and where a Service is found instead.
+ * exist is advice about the wrong problem. A bare query says what ⌘K covers.
  */
 export function noMatch(
   all: PaletteResult[],
@@ -66,7 +63,7 @@ export function noMatch(
   // `kind` is only ever one of PREFIXES' own, so this finds it whenever it is set.
   const each = PREFIXES.find((prefix) => prefix.prefix === kind);
   if (!each) {
-    const searched = `Nothing matches “${query}”. ⌘K searches Projects, Environments, Servers and pages — a Service is found inside its Environment.`;
+    const searched = `Nothing matches “${query}”. ⌘K searches Projects, Environments, Services, Servers, Templates, settings and pages.`;
     return missing ? `${searched} ${missing} could not be loaded.` : searched;
   }
 
@@ -80,10 +77,9 @@ export function noMatch(
 }
 
 /**
- * What a row says it is, when the query has no prefix to say it for every row:
- * the plain noun ("Server"), where it used to print the prefix itself — a raw
- * mono "srv:" in brand colour that read as syntax, not as a word. The
- * prefix still belongs to the Tips, which teach what to type.
+ * What a row's kind is called. Every row sits under its kind now (a heading
+ * in a bare query, the prefix in a typed one), so a row never says it
+ * itself; this is what a hint that only repeats it is compared with.
  */
 export function kindWord(kind: PaletteKind): string {
   const noun = PREFIXES.find((prefix) => prefix.prefix === kind)?.noun ?? kind;
@@ -95,21 +91,20 @@ export function Row({
   index,
   result,
   current,
-  showKind,
   onChoose,
 }: {
   id: string;
   index: number;
   result: PaletteResult;
   current: boolean;
-  showKind: boolean;
   onChoose: () => void;
 }) {
-  const word = showKind ? kindWord(result.kind) : null;
-  // An Environment's hint is the word "Environment", a page's is "page": beside
-  // the kind they would say it twice.
+  // An Environment's hint is the word "Environment", a page's is "page": under
+  // the kind's own heading they would say it twice.
   const hint =
-    word && result.hint.toLowerCase() === word.toLowerCase() ? null : result.hint;
+    result.hint.toLowerCase() === kindWord(result.kind).toLowerCase()
+      ? null
+      : result.hint;
   return (
     <button
       type="button"
@@ -127,10 +122,10 @@ export function Row({
       )}
     >
       <Icon name={result.icon} size={15} className="flex-none text-tx-3" />
-      {word ? (
-        <span className="flex-none text-meta text-tx-3">{word}</span>
-      ) : null}
-      <span className="min-w-0 flex-1 truncate">{result.name}</span>
+      <span className="min-w-0 flex-1 truncate">
+        {result.path ? <span className="text-tx-3">{result.path}</span> : null}
+        {result.name}
+      </span>
       {hint ? (
         <span className="flex-none truncate text-meta text-tx-3 max-hd:hidden">
           {hint}
@@ -140,11 +135,30 @@ export function Row({
   );
 }
 
-function Label({ children }: { children: React.ReactNode }) {
+export function Label({ children }: { children: React.ReactNode }) {
   return (
-    <div className="px-2.5 pt-2.25 pb-1.25 text-meta font-medium text-tx-3">
+    <div className="flex items-baseline gap-2 px-2.5 pt-2.25 pb-1.25 text-meta font-medium text-tx-3">
       {children}
     </div>
+  );
+}
+
+/**
+ * The heading over one kind's rows in a bare query, and how to see the rest
+ * of them: the kind's own prefix, which lists only that kind.
+ */
+export function GroupLabel({ kind, more }: { kind: PaletteKind; more: number }) {
+  const each = PREFIXES.find((prefix) => prefix.prefix === kind);
+  return (
+    <Label>
+      <span className="flex-1">{each?.plural ?? kind}</span>
+      {more > 0 ? (
+        <span className="font-normal">
+          {more} more ·{" "}
+          <span className="font-mono text-brand-tx">{kind}:</span>
+        </span>
+      ) : null}
+    </Label>
   );
 }
 

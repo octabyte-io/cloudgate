@@ -69,9 +69,16 @@ export function AccountSection() {
             lede: "Your password, a second factor, and where you are signed in.",
             content: (
               <>
-                <PasswordCard />
-                <TwoFactorCard profile={profile.data} />
-                <SessionsCard />
+                {/* Each card's id is the anchor its ⌘K row lands on. */}
+                <div id="password" className="scroll-mt-5.5">
+                  <PasswordCard />
+                </div>
+                <div id="two-factor" className="scroll-mt-5.5">
+                  <TwoFactorCard profile={profile.data} />
+                </div>
+                <div id="sessions" className="scroll-mt-5.5">
+                  <SessionsCard />
+                </div>
               </>
             ),
           },

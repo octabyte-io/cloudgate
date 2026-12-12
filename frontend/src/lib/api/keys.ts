@@ -222,6 +222,12 @@ export const keys = {
         "by-project",
         projectId,
       ] as const,
+    /**
+     * `GET /environments/services`, every Service in the Organization. Under
+     * `all`, so whatever drops the Environment lists drops this too.
+     */
+    services: (organizationId: OrganizationScope) =>
+      [...org(organizationId), "environments", "services"] as const,
     detail: (organizationId: OrganizationScope, environmentId: string) =>
       [...org(organizationId), "environments", environmentId] as const,
     /** `GET /environments/:id/deployments`. */

@@ -217,6 +217,9 @@ function selectFrom(
   const columns = summaryColumns(source);
   return db
     .select({
+      // Not part of the summary every Environment read answers, which already
+      // names its Environment; only `listOrganizationServices` hands it on.
+      environmentId: sql<string>`${source.environmentId}`.as('environment_id'),
       // The discriminator is a literal, cast because a bare parameter in a
       // union arm has no inferable type.
       serviceType: sql<ServiceType>`${source.serviceType}::text`.as(
@@ -257,13 +260,38 @@ type ServiceUnion = ServiceSelect | ReturnType<ServiceSelect['unionAll']>;
  * so a member granted one service was told the name, app name, status and
  * Server of every other service in the Environment).
  */
-export function listEnvironmentServices(
+export async function listEnvironmentServices(
   db: DrizzleDB,
   environmentId: string,
   accessedServices: string[] | null,
 ): Promise<EnvironmentServiceSummary[]> {
-  if (accessedServices?.length === 0) return Promise.resolve([]);
-  return unionOfServices(db, [environmentId], accessedServices);
+  if (accessedServices?.length === 0) return [];
+  return withoutEnvironment(
+    await unionOfServices(db, [environmentId], accessedServices),
+  );
+}
+
+/** One Service as ⌘K lists it: the summary, and the Environment it is in. */
+export interface OrganizationServiceSummary extends EnvironmentServiceSummary {
+  environmentId: string;
+}
+
+/**
+ * Every Service in the given Environments that the caller may see, each
+ * naming its Environment, in one round trip — what ⌘K searches. The caller
+ * has already narrowed `environmentIds` to its Organization and to the
+ * Environments it may read; `accessedServices` is the row-level half, as in
+ * {@link listEnvironmentServices}.
+ */
+export function listOrganizationServices(
+  db: DrizzleDB,
+  environmentIds: string[],
+  accessedServices: string[] | null,
+): Promise<OrganizationServiceSummary[]> {
+  if (environmentIds.length === 0 || accessedServices?.length === 0) {
+    return Promise.resolve([]);
+  }
+  return unionOfServices(db, environmentIds, accessedServices);
 }
 
 /**
@@ -277,12 +305,29 @@ export function listEnvironmentServices(
  * environments is answered without touching the database — `inArray` over an
  * empty array is a query whose answer is known.
  */
-export function listServicesInEnvironments(
+export async function listServicesInEnvironments(
   db: DrizzleDB,
   environmentIds: string[],
 ): Promise<EnvironmentServiceSummary[]> {
-  if (environmentIds.length === 0) return Promise.resolve([]);
-  return unionOfServices(db, environmentIds, null);
+  if (environmentIds.length === 0) return [];
+  return withoutEnvironment(await unionOfServices(db, environmentIds, null));
+}
+
+/** The summary as the Environment-scoped reads have always answered it. */
+function withoutEnvironment(
+  rows: OrganizationServiceSummary[],
+): EnvironmentServiceSummary[] {
+  return rows.map((row) => ({
+    serviceType: row.serviceType,
+    serviceId: row.serviceId,
+    name: row.name,
+    appName: row.appName,
+    configName: row.configName,
+    description: row.description,
+    status: row.status,
+    serverId: row.serverId,
+    createdAt: row.createdAt,
+  }));
 }
 
 /**
@@ -293,7 +338,7 @@ function unionOfServices(
   db: DrizzleDB,
   environmentIds: string[],
   serviceIds: string[] | null,
-): Promise<EnvironmentServiceSummary[]> {
+): Promise<OrganizationServiceSummary[]> {
   const [first, ...rest] = Object.values(SERVICE_SOURCES).map((source) =>
     selectFrom(db, source, environmentIds, serviceIds),
   );

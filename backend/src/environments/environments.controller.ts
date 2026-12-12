@@ -66,6 +66,21 @@ export class EnvironmentsController {
     );
   }
 
+  /**
+   * Every Service in the active Organization the caller may see, each naming
+   * its Environment — ⌘K's one read for them. `service: ['read']`, as every
+   * read of a Service takes. Declared before `:id`, which
+   * would otherwise take `services` for an Environment id.
+   */
+  @Get('services')
+  @RequirePermission('service', 'read')
+  listServices(
+    @CurrentUser() user: AuthSession['user'],
+    @CurrentSession() session: Session,
+  ) {
+    return this.environmentsService.listServices(toCtx(user, session));
+  }
+
   /** The environment plus the services deployed in it. */
   @Get(':id')
   findOne(
