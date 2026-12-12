@@ -132,14 +132,14 @@ describe("CommandPalette with nothing to show", () => {
     expect(emptyMessage()).not.toMatch(/prefix|srv:/);
   });
 
-  it("says what ⌘K covers for a bare query, and that services are not in it", () => {
+  it("says what ⌘K covers for a bare query", () => {
     const field = open();
     type(field, "ui-whoami");
 
     const message = emptyMessage();
     expect(message).toContain("Nothing matches “ui-whoami”.");
     expect(message).toContain(
-      "searches Projects, Environments, Servers and pages",
+      "searches Projects, Environments, Services, Servers, Templates, settings and pages",
     );
     expect(message).not.toContain("Try a prefix");
   });
@@ -177,8 +177,8 @@ describe("CommandPalette with nothing to show", () => {
 });
 
 /**
- * What a row says it is: the plain noun, never the raw prefix. A bare
- * query mixes kinds, so each row names its own; a prefixed one already did.
+ * What a row says it is. A bare query mixes kinds, so each kind gets a
+ * heading over its rows; a prefixed one already said it for every row.
  */
 describe("CommandPalette rows", () => {
   const SERVER: PaletteResult = {
@@ -188,15 +188,68 @@ describe("CommandPalette rows", () => {
     hint: "10.0.0.1 · docker server",
     href: "/servers/a",
   };
+  const SERVICE: PaletteResult = {
+    kind: "svc",
+    icon: "box",
+    name: "edge-proxy",
+    path: "ui-main / production / ",
+    hint: "Application",
+    href: "/applications/b",
+  };
+  const SETTING: PaletteResult = {
+    kind: "set",
+    icon: "shield",
+    name: "Two-factor",
+    path: "Account › ",
+    hint: "",
+    words: "2fa mfa totp",
+    href: "/settings/account#two-factor",
+  };
 
-  it("names a Server row's kind in words, not as srv:", () => {
-    sources.results = [...sources.results, SERVER];
+  /** Each heading in the list, with the rows under it. */
+  function headings() {
+    return screen.getAllByRole("group").map((group) => ({
+      kind: group.getAttribute("aria-label"),
+      rows: [...group.querySelectorAll('[role="option"]')].map(
+        (row) => row.textContent,
+      ),
+    }));
+  }
+
+  it("puts a bare query's rows under a heading per kind, the best match first", () => {
+    sources.results = [...sources.results, SERVER, SERVICE];
     const field = open();
     type(field, "edge");
 
-    const row = screen.getByRole("option");
-    expect(row.textContent).toContain("Server");
-    expect(row.textContent).not.toMatch(/srv:|proj:|env:|go:/);
+    // "edge-1" and "edge-proxy" both start with the word; Services come
+    // before Servers in the list's own order when the match is as good.
+    expect(headings()).toEqual([
+      { kind: "Services", rows: ["ui-main / production / edge-proxyApplication"] },
+      { kind: "Servers", rows: ["edge-110.0.0.1 · docker server"] },
+    ]);
+  });
+
+  it("walks ↓ from one heading's rows into the next", () => {
+    sources.results = [...sources.results, SERVER, SERVICE];
+    const field = open();
+    type(field, "edge");
+
+    fireEvent.keyDown(field, { key: "ArrowDown" });
+    fireEvent.keyDown(field, { key: "Enter" });
+
+    expect(push.mock.calls).toEqual([[SERVER.href]]);
+  });
+
+  it("finds a setting by a word it does not show, and opens its card", () => {
+    sources.results = [...sources.results, SETTING];
+    const field = open();
+    type(field, "2fa");
+
+    expect(headings()).toEqual([
+      { kind: "Settings", rows: ["Account › Two-factor"] },
+    ]);
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(push.mock.calls).toEqual([["/settings/account#two-factor"]]);
   });
 
   it("does not say an Environment twice when its hint is the same word", () => {
@@ -204,15 +257,32 @@ describe("CommandPalette rows", () => {
     type(field, "production");
 
     const row = screen.getByRole("option");
-    expect(row.textContent?.match(/Environment/g)).toHaveLength(1);
+    expect(row.textContent).not.toContain("Environment");
+    expect(headings()[0].kind).toBe("Environments");
   });
 
-  it("drops the kind word once a prefix has said it for every row", () => {
+  it("drops the headings once a prefix has said the kind for every row", () => {
     sources.results = [...sources.results, SERVER];
     const field = open();
     type(field, "srv: edge");
 
-    const row = screen.getByRole("option");
-    expect(row.textContent).toBe("edge-110.0.0.1 · docker server");
+    expect(screen.queryAllByRole("group")).toEqual([]);
+    expect(screen.getByRole("option").textContent).toBe(
+      "edge-110.0.0.1 · docker server",
+    );
+  });
+
+  it("names how many more of a kind matched, and the prefix that lists them", () => {
+    sources.results = [
+      ...sources.results,
+      ...[1, 2, 3, 4, 5, 6, 7].map(
+        (n): PaletteResult => ({ ...SERVER, name: `edge-${n}`, href: `/servers/${n}` }),
+      ),
+    ];
+    const field = open();
+    type(field, "edge");
+
+    expect(screen.getAllByRole("option")).toHaveLength(5);
+    expect(screen.getByRole("group").textContent).toContain("2 more · srv:");
   });
 });

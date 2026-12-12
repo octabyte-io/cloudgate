@@ -2,6 +2,7 @@ import { Page } from "@/components/console/page";
 import { PageHeader } from "@/components/console/page-header";
 import { settingsSection } from "@/lib/settings/sections";
 
+import { ScrollToHash } from "./scroll-to-hash";
 import { SettingsNav } from "./settings-nav";
 
 /**
@@ -40,6 +41,7 @@ export function SettingsPage({
           actions={actions}
         />
         <div className="grid gap-5.5">{children}</div>
+        <ScrollToHash />
       </div>
     </Page>
   );

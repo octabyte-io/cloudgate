@@ -50,11 +50,23 @@ export function AccountSection() {
       {/* Keyed on the stored address so a saved email remounts the form with
           what the backend stored — lower-cased — rather than what was
           typed, and clears the password it was saved with. */}
-      <ProfileCard key={profile.data.email} profile={profile.data} />
-      <PasswordCard />
-      <TwoFactorCard profile={profile.data} />
-      <SessionsCard />
-      <ApiKeysCard />
+      {/* Each card's id is the anchor ⌘K's settings rows land on
+          (`lib/settings/search.ts`). */}
+      <div id="profile" className="scroll-mt-5.5">
+        <ProfileCard key={profile.data.email} profile={profile.data} />
+      </div>
+      <div id="password" className="scroll-mt-5.5">
+        <PasswordCard />
+      </div>
+      <div id="two-factor" className="scroll-mt-5.5">
+        <TwoFactorCard profile={profile.data} />
+      </div>
+      <div id="sessions" className="scroll-mt-5.5">
+        <SessionsCard />
+      </div>
+      <div id="personal-keys" className="scroll-mt-5.5">
+        <ApiKeysCard />
+      </div>
     </div>
   );
 }

@@ -651,11 +651,13 @@ Five things worth knowing before you touch it:
    the width on the server, so deriving the transform from it made a phone render the drawer *open*
    and slide it out after hydration. React only says when it is open; `inert` is the one thing about
    drawer mode that has to be React's, because a `translate`d drawer keeps its place in the tab order.
-5. **⌘K searches endpoints, never a list.** `proj:` `env:` `srv:` `go:`. The prototype's `svc:` and
-   `dep:` are **omitted, not faked** — neither can be answered organization-wide. An Environment
-   names its own services now, but ⌘K
-   searches the whole Organization, so reaching them all is one request per Environment, and
-   Deployments are a second fan-out on top of that. `palette-sources.ts` has the argument.
+5. **⌘K searches endpoints, never a list.** `proj:` `env:` `svc:` `srv:` `tpl:` `set:` `go:`, and the
+   home page's search bar opens it. `svc:` reads `GET /environments/services`, one request for every
+   Service the reader may see. `set:` is the sections the settings index shows this reader, with the
+   words and card anchors `lib/settings/search.ts` keeps beside the section registry. A bare query
+   shows a heading per kind, five rows each, the kind with the best match first; the kind's prefix
+   lists the rest. The prototype's `dep:` is still **omitted, not faked**: Deployments are listable
+   only by an owner id. `palette-sources.ts` has the argument.
 
 ## The route tree, and the tab registry
 
