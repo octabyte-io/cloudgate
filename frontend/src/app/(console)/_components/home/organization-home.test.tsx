@@ -534,7 +534,7 @@ describe("OrganizationHome's Getting started checklist on a Self-hosted instance
       within(consoleDomain)
         .getByRole("link", { name: "Open Instance settings" })
         .getAttribute("href"),
-    ).toBe("/settings/instance");
+    ).toBe("/settings/instance#address");
   });
 
   it("names MAIL_PROVIDER and the SMTP or Resend settings while this Instance cannot send email", async () => {
