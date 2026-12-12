@@ -30,7 +30,7 @@ import { SETTINGS_SECTIONS } from "@/lib/settings/sections";
  * A pointer in **JSX** passes when the innermost element whose text holds it —
  * the `<p>`, or the link itself once the words are a link — is or contains a
  * `Link`, `a` or `LinkButton` whose `href` reads `/settings…` or calls
- * `settingsHref(…)`. A pointer in a **string** (a hint, a description, an
+ * `settingsHref(…)` or `settingsTabHref(…)`. A pointer in a **string** (a hint, a description, an
  * attribute) always fails: a string cannot carry a link, and the fix is to
  * move the sentence into JSX.
  *
@@ -141,7 +141,7 @@ function isSettingsLink(node: ts.Node): boolean {
       ts.isJsxAttribute(attribute) &&
       attribute.name.getText() === "href" &&
       attribute.initializer !== undefined &&
-      /["'`]\/settings\b|settingsHref\(/.test(attribute.initializer.getText()),
+      /["'`]\/settings\b|settingsHref\(|settingsTabHref\(/.test(attribute.initializer.getText()),
   );
 }
 

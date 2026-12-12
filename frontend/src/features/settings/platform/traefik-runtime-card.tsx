@@ -81,8 +81,8 @@ export function TraefikRuntimeCard() {
       <SectionFailed title="Traefik's container" error={failure}>
         These three settings are read from the running{" "}
         <code className="font-mono">cloudgate-traefik</code> resource, so there
-        is nothing to show when it is not running. The files above are on disk
-        and are readable either way.
+        is nothing to show when it is not running. The files on the Files tab are
+        on disk and are readable either way.
       </SectionFailed>
     );
   }

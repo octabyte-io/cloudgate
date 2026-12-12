@@ -1,5 +1,6 @@
 "use client";
 
+import { settingsTabHref, INSTANCE_TABS } from "@/lib/settings/tabs";
 import Link from "next/link";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
@@ -21,7 +22,6 @@ import {
 } from "@/features/application/domains/dns-helper";
 import { Icon } from "@/lib/design/icons";
 import { hostnameValue, isHostname } from "@/lib/forms/hostname";
-import { settingsHref } from "@/lib/settings/sections";
 
 import { isYesNo } from "./asked-value";
 import { SetupDnsCheck } from "./setup-dns-check";
@@ -269,7 +269,7 @@ function hostHint(
       host. For the record&rsquo;s address, and a free sslip.io one, set its
       public IP under{" "}
       <Link
-        href={settingsHref("instance")}
+        href={settingsTabHref("instance", INSTANCE_TABS.address)}
         className={cn("font-medium", TEXT_LINK)}
       >
         Settings, Instance
