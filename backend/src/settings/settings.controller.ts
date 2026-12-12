@@ -116,8 +116,8 @@ export class SettingsController {
   /**
    * The web-server settings singleton (any authenticated user), sanitized: the
    * metrics agent token is projected out and reported only as
-   * `metricsConfig.server.hasToken`. Carries `consoleOrigin` — whether sign-in
-   * on the console domain will be let in.
+   * `metricsConfig.server.hasToken`. Carries `consoleOrigin` — the console
+   * domain's origin and whether sign-in there is let in.
    */
   @Get('web-server')
   getWebServerSettings() {

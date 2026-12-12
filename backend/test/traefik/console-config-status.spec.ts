@@ -111,6 +111,25 @@ describe('buildConsoleRouterIndex', () => {
     });
   });
 
+  it("recognises the socket routers and the Gateway's even when neither file could be read", () => {
+    // A saved console domain also writes the live screens' socket routers and
+    // the Gateway's beside the console's, so a refusal of one of those is the
+    // console domain's too.
+    const index = buildConsoleRouterIndex(null, null);
+
+    for (const routerName of [
+      'cloudgate-router-realtime',
+      'cloudgate-router-realtime-secure',
+      'cloudgate-router-gateway',
+      'cloudgate-router-gateway-secure',
+    ]) {
+      expect(index.get(routerName)).toEqual({
+        source: 'console-domain',
+        middlewares: [],
+      });
+    }
+  });
+
   it('recognises a router an operator hand-wrote into the middlewares file', () => {
     const index = buildConsoleRouterIndex(null, {
       http: {
@@ -161,6 +180,25 @@ describe('TraefikConfigStatusService.verifyConsole', () => {
           message: BAD_MIDDLEWARE,
           source: 'console-domain',
           middlewares: ['redirect-to-https'],
+          observedAt: AT,
+        },
+      ]);
+    });
+
+    it('names a refused socket router when the console file cannot be read', async () => {
+      loadOrCreateConfig.mockRejectedValue(new Error('EACCES'));
+      traefikLog(
+        rejection(AT, 'cloudgate-router-realtime-secure', BAD_MIDDLEWARE),
+      );
+
+      const result = await status.verifyConsole(ANCHOR, 0);
+
+      expect(result.rejections).toEqual([
+        {
+          routerName: 'cloudgate-router-realtime-secure',
+          message: BAD_MIDDLEWARE,
+          source: 'console-domain',
+          middlewares: [],
           observedAt: AT,
         },
       ]);

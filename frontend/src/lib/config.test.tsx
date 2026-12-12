@@ -40,8 +40,11 @@ afterEach(() => {
  * `CLOUDGATE_API_URL` from its environment, and the root layout writes it into
  * the page ahead of every script, which the browser runs.
  */
-function startWith(env: Record<string, string | undefined>) {
-  new Function(apiOriginScript(env))();
+function startWith(
+  env: Record<string, string | undefined>,
+  request?: { host: string | null; consoleOrigin: string | null },
+) {
+  new Function(apiOriginScript(env, request))();
 }
 
 function Terminal() {
@@ -67,5 +70,37 @@ describe("apiOriginScript", () => {
     render(<Terminal />);
     expect(dialled).toHaveLength(2);
     expect(dialled[1]).toMatch(/^wss:\/\/console\.example\.com\/terminal\?/);
+  });
+});
+
+/**
+ * A page on the saved console domain dials the live screens there, where
+ * Traefik sends the socket paths to the API; a page on the install address
+ * keeps dialling `CLOUDGATE_API_URL`. One start serves both, request by
+ * request, so saving the domain needs no restart.
+ */
+describe("apiOriginScript per request", () => {
+  const env = { CLOUDGATE_API_URL: "http://203.0.113.10:4000" };
+  const consoleOrigin = "https://console.example.com";
+
+  it("hands a page opened on the console host its own origin", () => {
+    startWith(env, { host: "console.example.com", consoleOrigin });
+    render(<Terminal />);
+
+    expect(dialled[0]).toMatch(/^wss:\/\/console\.example\.com\/terminal\?/);
+  });
+
+  it("hands a page opened on the install address CLOUDGATE_API_URL", () => {
+    startWith(env, { host: "203.0.113.10:3000", consoleOrigin });
+    render(<Terminal />);
+
+    expect(dialled[0]).toMatch(/^ws:\/\/203\.0\.113\.10:4000\/terminal\?/);
+  });
+
+  it("hands every page CLOUDGATE_API_URL when the console domain could not be read", () => {
+    startWith(env, { host: "console.example.com", consoleOrigin: null });
+    render(<Terminal />);
+
+    expect(dialled[0]).toMatch(/^ws:\/\/203\.0\.113\.10:4000\/terminal\?/);
   });
 });

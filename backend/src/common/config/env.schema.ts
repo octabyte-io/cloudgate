@@ -174,6 +174,30 @@ export const envSchema = z.object({
       error: 'must be off or an http or https address of a catalogue.zip',
     })
     .optional(),
+  // Where this instance fetches Template logos from, its **Logo address**
+  // (ADR-0099): a format-3 catalogue names each logo by its sha256, and the
+  // backend fetches `<this><sha256>.<svg|png>`: give it its trailing `/`. Unset
+  // means `https://cgt.octabyte.io/logos/` for the official catalogue and
+  // none for any other, whose logos are then the generic icon; the default
+  // is applied in `templates/catalogue-source.ts` (`logoAddress`), since it
+  // depends on the catalogue address. An instance setting for the reason
+  // CLOUDGATE_TEMPLATES_URL is one, and http/https only for the same reason.
+  //
+  // It must end in `/` and carry no `?` query or `#` fragment, since the
+  // logo's name is appended to it as text: `…/logos` would fetch
+  // `…/logos<sha256>.svg`, and a query would swallow the name, so every logo
+  // would be the generic icon with nothing saying why. Refused at boot
+  // instead.
+  CLOUDGATE_TEMPLATES_LOGOS_URL: z
+    .url({
+      protocol: /^https?$/,
+      error: 'must be an http or https address of a logos folder',
+    })
+    .refine((value) => value.endsWith('/') && !/[?#]/.test(value), {
+      error:
+        'must end in / and have no ? query or # fragment, since each logo is fetched as <this><sha256>.<svg|png>',
+    })
+    .optional(),
   // The `template.toml` reader's old setting, the base of a `meta.json` tree.
   // It is no longer read as an address (ADR-0066), only detected: while it is
   // set and CLOUDGATE_TEMPLATES_URL is not, templates are off and the startup

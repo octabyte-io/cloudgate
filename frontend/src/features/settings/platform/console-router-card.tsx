@@ -3,11 +3,9 @@ import { Card } from "@/components/console/card";
 import { MetaStrip } from "@/components/console/meta-strip";
 import { ApiError } from "@/lib/api/api-error";
 import { errorMessage } from "@/lib/api/error-message";
-import type { ConsoleOriginTrust } from "@/lib/api/endpoints/settings";
 import type { TraefikConsoleRejection } from "@/lib/api/endpoints/traefik";
 import { timeAgo, timeExact } from "@/lib/format/time";
 
-import { ConsoleOriginRemedy, LiveScreensCaveat } from "./console-origin-remedy";
 import { useConsoleRouterStatus } from "./use-platform";
 
 /**
@@ -46,23 +44,8 @@ import { useConsoleRouterStatus } from "./use-platform";
  * The sentences below used to promise the second and show the first, so a card
  * reporting an hour-old observation of another write read as a report on the
  * save just made.
- *
- * **Served is not usable, so the card also says whether anybody can sign in**
- * Traefik can
- * accept every router and Let's Encrypt can issue the certificate while every
- * sign-in on the domain is refused `403 INVALID_ORIGIN`, because the backend
- * does not trust the origin — which is the state a stock install lands in.
- * `consoleOrigin` is the backend's answer, taken against the same lists the
- * refusal is, and it is not dated like the rest of the card because it is read
- * live on every load of the settings row. It is said above Traefik's verdict
- * and independently of it: a routing report that reads clean is exactly what
- * made this trap look like success.
  */
-export function ConsoleRouterCard({
-  consoleOrigin,
-}: {
-  consoleOrigin: ConsoleOriginTrust | null;
-}) {
+export function ConsoleRouterCard() {
   const status = useConsoleRouterStatus();
 
   // A member who is not an operator of this instance is answered 403, and that
@@ -81,9 +64,6 @@ export function ConsoleRouterCard({
         sub="What Traefik made of the routers that serve this console on its domain."
         headingLevel={2}
       />
-      {consoleOrigin && !consoleOrigin.trusted ? (
-        <SignInRefused origin={consoleOrigin.origin} />
-      ) : null}
       {status.error ? (
         <Card.Body>
           <p className="text-body text-tx-2">
@@ -126,28 +106,6 @@ export function ConsoleRouterCard({
         </Banner>
       )}
     </Card>
-  );
-}
-
-/** The console domain is served, and nobody can sign in on it. */
-function SignInRefused({ origin }: { origin: string }) {
-  const mono = <span className="font-mono wrap-anywhere">{origin}</span>;
-  return (
-    <Card.Body className="border-b border-line">
-      <div className="rounded-lg border border-warn-line bg-warn-tint px-3.5 py-2.5 text-meta text-tx">
-        <p>
-          <strong className="font-semibold">
-            Sign-in on this console&rsquo;s domain will be refused.
-          </strong>{" "}
-          The backend does not trust {mono}, so every sign-in there is answered{" "}
-          <span className="font-mono">403 INVALID_ORIGIN</span> however the
-          routers below fare. <ConsoleOriginRemedy origin={mono} />
-        </p>
-        <p className="mt-1.5 text-tx-2">
-          <LiveScreensCaveat />
-        </p>
-      </div>
-    </Card.Body>
   );
 }
 

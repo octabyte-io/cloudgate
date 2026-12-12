@@ -11,7 +11,7 @@ import {
   refusal,
   SQUARE_SVG,
 } from './catalogue.fixture';
-import { catalogueZip, zipOf } from '../zip.fixture';
+import { catalogueZip, namedLogoCatalogueZip, zipOf } from '../zip.fixture';
 
 describe('checkCatalogue', () => {
   describe('a template it can offer', () => {
@@ -51,10 +51,10 @@ describe('checkCatalogue', () => {
         }) as unknown,
       });
       expect(template.composeFile).toContain('image: ghost:5.96-alpine');
-      expect(template.logo.mediaType).toBe('image/svg+xml');
-      expect(Buffer.from(template.logo.bytes).toString('utf8')).toBe(
-        SQUARE_SVG,
-      );
+      expect(template.logo).toEqual({
+        mediaType: 'image/svg+xml',
+        bytes: Buffer.from(SQUARE_SVG, 'utf8'),
+      });
     });
 
     it('offers a template with no compose part, defaulting what it leaves out', () => {
@@ -145,14 +145,35 @@ services:
         checkCatalogue(index({ format: 1, templates: [] }), INSTANCE),
       ).toEqual({
         ok: false,
-        reason: 'The catalogue is format 1; this Cloudgate reads format 2',
+        reason:
+          'The catalogue is format 1; this Cloudgate reads formats 2 and 3',
       });
       expect(
-        checkCatalogue(index({ format: 3, templates: [] }), INSTANCE),
+        checkCatalogue(index({ format: 4, templates: [] }), INSTANCE),
       ).toEqual({
         ok: false,
-        reason: 'The catalogue is format 3; this Cloudgate reads format 2',
+        reason:
+          'The catalogue is format 4; this Cloudgate reads formats 2 and 3',
       });
+    });
+
+    it("offers a format-3 template with its logo as the index names it, the logo's own rules left to template check", () => {
+      const files = { ...ghost().files };
+      delete files['logo.svg'];
+      const logo = {
+        sha256:
+          '9b1d5f0e2c4a6b8d0f1e3c5a7b9d1f3e5c7a9b1d3f5e7c9a1b3d5f7e9c1a3b5d',
+        size: 4096,
+        type: 'png',
+      } as const;
+
+      const result = checkCatalogue(
+        namedLogoCatalogueZip([{ id: 'ghost', logo, files }]),
+        INSTANCE,
+      );
+
+      expect(result.ok && result.hidden).toEqual([]);
+      expect(result.ok && result.offered[0].logo).toEqual(logo);
     });
 
     it('refuses a file that is not a zip, or not a catalogue', () => {
@@ -589,7 +610,7 @@ ${REQUIRED}inputs:
       const template = offered(
         ghost({ files: { 'logo.svg': null, 'logo.png': png(48, 48) } }),
       );
-      expect(template.logo.mediaType).toBe('image/png');
+      expect(template.logo).toMatchObject({ mediaType: 'image/png' });
 
       expect(hiddenReason(ghost({ files: { 'logo.png': png(48, 48) } }))).toBe(
         'has both logo.svg and logo.png; logo.png is only for a template with no SVG',

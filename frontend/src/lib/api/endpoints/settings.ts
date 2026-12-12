@@ -8,6 +8,11 @@ export interface InstanceAbout {
   product: "cloudgate";
   version: string;
   apiUrl: string | null;
+  /**
+   * The saved console domain's origin; null when none is saved or the backend
+   * could not read it, absent from an older backend.
+   */
+  consoleOrigin?: string | null;
   /** Absent only from an older backend, which was self-hosted. */
   mode?: InstanceMode;
 }

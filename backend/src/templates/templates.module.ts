@@ -11,6 +11,7 @@ import { PendingSetupSweep } from './setup/pending-setup-sweep.service';
 import { PendingSetups } from './setup/pending-setups.service';
 import { TemplateSetups } from './setup/template-setups.service';
 import { TemplatesController } from './templates.controller';
+import { TemplateLogos } from './template-logos.service';
 import { TemplatesService } from './templates.service';
 
 @Module({
@@ -29,6 +30,7 @@ import { TemplatesService } from './templates.service';
   controllers: [TemplatesController, PendingSetupsController],
   providers: [
     TemplatesService,
+    TemplateLogos,
     TemplateSetups,
     PendingSetups,
     PendingSetupSweep,

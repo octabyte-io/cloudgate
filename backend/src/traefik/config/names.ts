@@ -11,6 +11,8 @@ import {
   CONSOLE_SECURE_ROUTER,
   GATEWAY_ROUTER,
   GATEWAY_SECURE_ROUTER,
+  REALTIME_ROUTER,
+  REALTIME_SECURE_ROUTER,
 } from './web-server';
 
 /**
@@ -272,9 +274,10 @@ export interface TraefikConsoleRouterSubjects {
  * **read out of the files that define them**, never parsed out of Traefik's
  * string.
  *
- * **The two generated names are seeded even when the file cannot be read.**
+ * **The generated names are seeded even when the file cannot be read.**
  * `createWebServerConfig` mints exactly `cloudgate-router-app` and
- * `cloudgate-router-app-secure`, imported here rather than restated, so a
+ * `cloudgate-router-app-secure`, and the Gateway's and the sockets' pairs
+ * beside them, imported here rather than restated, so a
  * rejection naming one of them is recognised on an instance where the read of
  * `dynamic/cloudgate.yml` failed — which is precisely the instance most likely
  * to have something wrong with it. What the file adds on top is the middleware
@@ -294,9 +297,12 @@ export const buildConsoleRouterIndex = (
   for (const routerName of [
     CONSOLE_ROUTER,
     CONSOLE_SECURE_ROUTER,
-    // The Gateway's, written into the same file beside them.
+    // The Gateway's and the live screens' sockets', written into the same
+    // file beside them.
     GATEWAY_ROUTER,
     GATEWAY_SECURE_ROUTER,
+    REALTIME_ROUTER,
+    REALTIME_SECURE_ROUTER,
   ]) {
     index.set(routerName, { source: 'console-domain', middlewares: [] });
   }
