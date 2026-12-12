@@ -199,7 +199,7 @@ describe("DomainHostFields, on this Cloudgate host", () => {
     const links = screen.getAllByRole("link", { name: /Settings/ });
     expect(links.length).toBeGreaterThan(0);
     for (const link of links) {
-      expect(link.getAttribute("href")).toBe("/settings/instance");
+      expect(link.getAttribute("href")).toBe("/settings/instance#address");
     }
     expect(screen.getByRole("button", { name: "Check DNS" })).toBeTruthy();
   });

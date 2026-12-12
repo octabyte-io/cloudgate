@@ -1,5 +1,7 @@
 "use client";
 
+import { SectionTabs } from "@/components/console/section-tabs";
+import { TRAEFIK_TABS } from "@/lib/settings/tabs";
 import { DangerZone } from "@/components/console/danger-zone";
 import { DnsChallengeCard } from "@/components/console/dns-challenge-card";
 import { RequestMetricsCard } from "@/components/console/request-metrics-card";
@@ -45,37 +47,74 @@ export function TraefikSection() {
   const gate = useInstanceGate();
 
   return (
-    <>
-      {CONFIGS.map((descriptor) => (
-        <TraefikConfigCard key={descriptor.kind} descriptor={descriptor} />
-      ))}
-      <TraefikFilesCard />
-      <TraefikRuntimeCard />
-      <DnsChallengeCard serverId={null} gate={gate} />
-      <PlatformRequestMetricsCard />
-
-      <DangerZone
-        sub="This one interrupts live traffic."
-        actions={[
-          {
-            id: "reload-traefik",
-            title: "Restart Traefik",
-            description:
-              "Needed after editing traefik.yml, which is read once at start.",
-            button: "Restart Traefik",
-            caution: RESTART_TRAEFIK_DESCRIPTION,
-            consequences: (
-              <RestartTraefikConsequences change="an edit to it" />
-            ),
-            run: async () => {
-              await traefikApi.reloadTraefik(null);
-              await invalidate.traefikRequests();
-            },
-            done: RESTART_TRAEFIK_DONE,
-          },
-        ]}
-      />
-    </>
+    <SectionTabs
+      label="Traefik settings"
+      tabs={[
+        {
+          id: TRAEFIK_TABS.files,
+          label: "Files",
+          icon: "folder",
+          lede: "The three files Cloudgate names, and every other file in Traefik's directory.",
+          content: (
+            <>
+              {CONFIGS.map((descriptor) => (
+                <TraefikConfigCard key={descriptor.kind} descriptor={descriptor} />
+              ))}
+              <TraefikFilesCard />
+            </>
+          ),
+        },
+        {
+          id: TRAEFIK_TABS.container,
+          label: "Container",
+          icon: "box",
+          lede: "Traefik's running container: its environment, its ports and its dashboard.",
+          content: <TraefikRuntimeCard />,
+        },
+        {
+          id: TRAEFIK_TABS.dnsChallenge,
+          label: "DNS-01 certificates",
+          icon: "shield",
+          lede: "Wildcard certificates, issued by proving the domain through your DNS provider.",
+          content: <DnsChallengeCard serverId={null} gate={gate} />,
+        },
+        {
+          id: TRAEFIK_TABS.requestMetrics,
+          label: "Request metrics",
+          icon: "activity",
+          lede: "Whether Traefik counts the requests it serves.",
+          content: <PlatformRequestMetricsCard />,
+        },
+        {
+          id: TRAEFIK_TABS.danger,
+          label: "Danger zone",
+          icon: "alert",
+          content: (
+              <DangerZone
+                sub="This one interrupts live traffic."
+                actions={[
+                  {
+                    id: "reload-traefik",
+                    title: "Restart Traefik",
+                    description:
+                      "Needed after editing traefik.yml, which is read once at start.",
+                    button: "Restart Traefik",
+                    caution: RESTART_TRAEFIK_DESCRIPTION,
+                    consequences: (
+                      <RestartTraefikConsequences change="an edit to it" />
+                    ),
+                    run: async () => {
+                      await traefikApi.reloadTraefik(null);
+                      await invalidate.traefikRequests();
+                    },
+                    done: RESTART_TRAEFIK_DONE,
+                  },
+                ]}
+              />
+          ),
+        },
+      ]}
+    />
   );
 }
 
@@ -120,7 +159,7 @@ export const CONFIGS: TraefikConfigDescriptor[] = [
         covers{" "}
         <code className="font-mono">dynamic/</code>{" "}
         only — so nothing here takes
-        effect until Traefik is restarted, below.
+        effect until Traefik is restarted, from the Danger zone tab.
       </>
     ),
   },

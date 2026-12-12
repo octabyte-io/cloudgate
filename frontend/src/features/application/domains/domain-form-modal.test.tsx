@@ -317,7 +317,7 @@ describe("DomainFormModal on Cloudgate's own host", () => {
     const link = await screen.findByRole("link", {
       name: "Settings → Instance",
     });
-    expect(link.getAttribute("href")).toBe("/settings/instance");
+    expect(link.getAttribute("href")).toBe("/settings/instance#address");
   });
 });
 

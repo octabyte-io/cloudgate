@@ -1,9 +1,9 @@
+import { settingsTabHref, TRAEFIK_TABS } from "@/lib/settings/tabs";
 import Link from "next/link";
 import { z } from "zod";
 
 import { SettingsCard } from "@/components/console/settings-card";
 import { usePermission } from "@/lib/auth/use-permission";
-import { settingsHref } from "@/lib/settings/sections";
 
 import {
   APPLICATION_SETTINGS_REFUSAL,
@@ -282,7 +282,10 @@ function DnsChallengeHint({
       so previews answer over https once it is issued. Needs a preview wildcard
       and a DNS-01 setup on the machine this Application runs on —{" "}
       {serverId === null ? (
-        <Link href={settingsHref("traefik")} className={link}>
+        <Link
+          href={settingsTabHref("traefik", TRAEFIK_TABS.dnsChallenge)}
+          className={link}
+        >
           Settings → Traefik
         </Link>
       ) : (

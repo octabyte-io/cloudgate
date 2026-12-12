@@ -1,14 +1,14 @@
+import { settingsTabHref, INSTANCE_TABS } from "@/lib/settings/tabs";
 import Link from "next/link";
 
 import { Icon } from "@/lib/design/icons";
 import type { DomainValidation } from "@/lib/api/endpoints/domains";
-import { settingsHref } from "@/lib/settings/sections";
 
 /** The one link this panel makes, and it makes it three times. */
 function InstanceLink() {
   return (
     <Link
-      href={settingsHref("instance")}
+      href={settingsTabHref("instance", INSTANCE_TABS.address)}
       className="font-medium text-brand-tx underline-offset-3 hover:underline focus-visible:underline"
     >
       Settings → Instance

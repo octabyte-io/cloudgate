@@ -26,7 +26,7 @@ import { useInstanceGate, useUpdateData } from "./use-platform";
  * backend answers 409 (spec #39 leaves this control out of scope for them).
  * The check says which shape this is (`canUpdateInPlace`, the same probe
  * `reload-server` refuses a native install by), so the row says why it is off
- * and where the upgrade is instead — the command on the card above, or, on the
+ * and where the upgrade is instead — the command on the Overview tab, or, on the
  * Hosted instance, which gets no command, that it upgrades itself.
  *
  * The gate distinguishes the two ways the check can come back empty. "I
@@ -69,14 +69,14 @@ export function InstanceDangerZone({ checked }: { checked: boolean }) {
           unavailable: refused
             ? refused
             : !checked
-              ? "Check for updates on the card above first — this control does nothing when there is nothing newer."
+              ? "Check for updates on the Overview tab first — this control does nothing when there is nothing newer."
               : update.isFetching
                 ? "Still asking GitHub."
                 : checkFailed
                   ? `The update check did not complete, so there is nothing to update to: ${update.data?.error}`
                   : notInPlace
                     ? update.data?.upgradeCommand
-                      ? "This instance is not a Docker service, so there is nothing here to update. Run the upgrade command on the card above instead."
+                      ? "This instance is not a Docker service, so there is nothing here to update. Run the upgrade command on the Overview tab instead."
                       : available
                         ? "This instance is not a Docker service, so there is nothing here to update. The Hosted instance upgrades itself."
                         : "This instance is not a Docker service, so there is nothing here to update."

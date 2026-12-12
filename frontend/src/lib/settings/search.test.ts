@@ -6,12 +6,22 @@ import { describe, expect, it } from "vitest";
 
 import { SEARCHED_SLUGS, SETTINGS_CARDS, settingsSearchRows } from "./search";
 import { SETTINGS_SECTIONS } from "./sections";
+import { ACCOUNT_TABS, INSTANCE_TABS, TRAEFIK_TABS } from "./tabs";
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
 /** Where each section's cards are drawn, for the anchors it names. */
 const CARD_SOURCES: Record<string, string> = {
   account: "features/settings/account/account-section.tsx",
+  instance: "features/settings/platform/instance-section.tsx",
+  traefik: "features/settings/platform/traefik-section.tsx",
+};
+
+/** Each section's tab ids: an anchor that is one opens the tab itself. */
+const TAB_IDS: Record<string, readonly string[]> = {
+  account: Object.values(ACCOUNT_TABS),
+  instance: Object.values(INSTANCE_TABS),
+  traefik: Object.values(TRAEFIK_TABS),
 };
 
 describe("the settings search tables", () => {
@@ -26,6 +36,7 @@ describe("the settings search tables", () => {
     const missing = SETTINGS_CARDS.filter((card) => {
       const source = CARD_SOURCES[card.slug];
       if (!source) return true;
+      if (TAB_IDS[card.slug]?.includes(card.id)) return false;
       return !readFileSync(join(SRC, source), "utf8").includes(`id="${card.id}"`);
     }).map((card) => `${card.slug}#${card.id}`);
     expect(missing).toEqual([]);

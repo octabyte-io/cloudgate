@@ -57,7 +57,7 @@ describe("DnsHelper, for an sslip.io host", () => {
     // The exact host "Generate one for me" used to hand over.
     expect(document.body.textContent).toContain("carries no address");
     const link = screen.getByRole("link", { name: "Settings → Instance" });
-    expect(link.getAttribute("href")).toBe("/settings/instance");
+    expect(link.getAttribute("href")).toBe("/settings/instance#address");
   });
 
   it("points a Server's stack at Generate rather than at the instance setting", () => {
@@ -105,7 +105,7 @@ describe("DnsHelper, for a hostname with a record to create", () => {
       "this machine's public address",
     );
     const link = screen.getByRole("link", { name: "Settings → Instance" });
-    expect(link.getAttribute("href")).toBe("/settings/instance");
+    expect(link.getAttribute("href")).toBe("/settings/instance#address");
   });
 });
 

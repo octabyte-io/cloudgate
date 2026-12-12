@@ -1,7 +1,8 @@
 "use client";
 
+import { SectionTabs } from "@/components/console/section-tabs";
+import { ACCOUNT_TABS } from "@/lib/settings/tabs";
 import { useArrival } from "@/components/console/use-arrival";
-import { cn } from "@/lib/utils";
 
 import { SectionFailed, SectionPending } from "../section-states";
 
@@ -46,27 +47,49 @@ export function AccountSection() {
   }
 
   return (
-    <div className={cn("grid gap-5.5", arrival)}>
-      {/* Keyed on the stored address so a saved email remounts the form with
-          what the backend stored — lower-cased — rather than what was
-          typed, and clears the password it was saved with. */}
-      {/* Each card's id is the anchor ⌘K's settings rows land on
-          (`lib/settings/search.ts`). */}
-      <div id="profile" className="scroll-mt-5.5">
-        <ProfileCard key={profile.data.email} profile={profile.data} />
-      </div>
-      <div id="password" className="scroll-mt-5.5">
-        <PasswordCard />
-      </div>
-      <div id="two-factor" className="scroll-mt-5.5">
-        <TwoFactorCard profile={profile.data} />
-      </div>
-      <div id="sessions" className="scroll-mt-5.5">
-        <SessionsCard />
-      </div>
-      <div id="personal-keys" className="scroll-mt-5.5">
-        <ApiKeysCard />
-      </div>
+    <div className={arrival}>
+      <SectionTabs
+        label="Account settings"
+        tabs={[
+          {
+            id: ACCOUNT_TABS.profile,
+            label: "Profile",
+            icon: "user",
+            // Keyed on the stored address so a saved email remounts the form
+            // with what the backend stored — lower-cased — rather than what
+            // was typed, and clears the password it was saved with.
+            content: <ProfileCard key={profile.data.email} profile={profile.data} />,
+          },
+          {
+            id: ACCOUNT_TABS.security,
+            label: "Security",
+            icon: "lock",
+            // The cards ⌘K's settings rows may name (`lib/settings/search.ts`).
+            anchors: ["password", "two-factor", "sessions"],
+            lede: "Your password, a second factor, and where you are signed in.",
+            content: (
+              <>
+                {/* Each card's id is the anchor its ⌘K row lands on. */}
+                <div id="password" className="scroll-mt-5.5">
+                  <PasswordCard />
+                </div>
+                <div id="two-factor" className="scroll-mt-5.5">
+                  <TwoFactorCard profile={profile.data} />
+                </div>
+                <div id="sessions" className="scroll-mt-5.5">
+                  <SessionsCard />
+                </div>
+              </>
+            ),
+          },
+          {
+            id: ACCOUNT_TABS.personalKeys,
+            label: "Personal keys",
+            icon: "key",
+            content: <ApiKeysCard />,
+          },
+        ]}
+      />
     </div>
   );
 }

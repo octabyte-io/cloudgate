@@ -1,3 +1,4 @@
+import { settingsTabHref, INSTANCE_TABS } from "@/lib/settings/tabs";
 import type {
   GettingStarted,
   GettingStartedStepId,
@@ -67,7 +68,7 @@ const STEPS: Record<GettingStartedStepId, Omit<Step, "id">> = {
     title: "Set the console domain and HTTPS",
     line: "Reach this console at a name of your own instead of its IP address.",
     action: "Open Instance settings",
-    href: "/settings/instance",
+    href: settingsTabHref("instance", INSTANCE_TABS.address),
     icon: "shield",
   },
   email: {

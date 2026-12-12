@@ -229,7 +229,7 @@ describe("PreviewSettingsCard — DNS-01", () => {
   it("points at where the machine's DNS-01 setup lives", () => {
     mount({ allowed: true });
     const platform = within(dnsField()).getByRole("link");
-    expect(platform.getAttribute("href")).toBe("/settings/traefik");
+    expect(platform.getAttribute("href")).toBe("/settings/traefik#dns-challenge");
     cleanup();
 
     mount({

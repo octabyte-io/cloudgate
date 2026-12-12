@@ -4,7 +4,8 @@ import { useState } from "react";
 
 import { useWebServerSettings } from "@/lib/api/use-web-server-settings";
 import { useArrival } from "@/components/console/use-arrival";
-import { cn } from "@/lib/utils";
+import { SectionTabs } from "@/components/console/section-tabs";
+import { INSTANCE_TABS } from "@/lib/settings/tabs";
 
 import { SectionFailed, SectionPending } from "../section-states";
 import { CloudRunLimitsCard } from "./cloud-run-limits-card";
@@ -22,6 +23,9 @@ import { RuntimeCard } from "./instance-runtime-card";
 /**
  * This deployment of Cloudgate: what it is, where it is reached, whether its
  * dependencies are up, and the two controls that restart it.
+ *
+ * Eleven cards, so they sit under five tabs (`SectionTabs`); each tab's id is
+ * in `lib/settings/tabs.ts`, which is what links into this screen name.
  *
  * Every card is a sibling file, named for the card it draws. The public
  * address was the last inline one, until it learned to refuse an address this
@@ -56,46 +60,91 @@ export function InstanceSection() {
   const row = settings.data;
 
   return (
-    <div className={cn("grid gap-5.5", arrival)}>
-      <IdentityCard
-        checked={checkedUpdates}
-        onCheck={() => setCheckedUpdates(true)}
+    <div className={arrival}>
+      <SectionTabs
+        label="Instance settings"
+        tabs={[
+          {
+            id: INSTANCE_TABS.overview,
+            label: "Overview",
+            icon: "info",
+            lede: "Which Cloudgate this is, what its host runs, and whether its dependencies are up.",
+            content: (
+              <>
+                <IdentityCard
+                  checked={checkedUpdates}
+                  onCheck={() => setCheckedUpdates(true)}
+                />
+                {/*
+                  Directly under the identity card, because the two are the
+                  declared and the observed halves of one question and the
+                  identity card is the half that cannot answer it:
+                  `/settings/version` re-serves a constant this process was
+                  compiled with. On an instance with no `Server` rows this is
+                  the only screen in the console showing a reading off a real
+                  machine — every other one lives under a `[serverId]` route.
+                */}
+                <RuntimeCard />
+                <HealthCard />
+              </>
+            ),
+          },
+          {
+            id: INSTANCE_TABS.address,
+            label: "Address and domain",
+            icon: "globe",
+            lede: "Where this console is reached, and what Traefik made of it.",
+            content: (
+              <>
+                <PublicAddressCard value={row.serverIp} />
+                <AssignDomainCard
+                  host={row.host}
+                  https={row.https}
+                  certificateType={row.certificateType}
+                  letsEncryptEmail={row.letsEncryptEmail}
+                />
+                {/* Directly under the form that writes `dynamic/cloudgate.yml`,
+                    because what Traefik made of that file is the answer to the
+                    question the form raises — the card itself explains why the
+                    report can live inside the console it is about. */}
+                <ConsoleRouterCard />
+              </>
+            ),
+          },
+          {
+            id: INSTANCE_TABS.builds,
+            label: "Builds and previews",
+            icon: "layers",
+            lede: "How much work this instance takes on at once, and for how long.",
+            content: (
+              <>
+                <ConcurrentBuildsCard value={row.buildsConcurrency} />
+                <CloudRunLimitsCard
+                  concurrency={row.cloudRunsConcurrency}
+                  timeLimitMinutes={row.cloudRunTimeLimitMinutes}
+                />
+                <RequestedPreviewMaxTtlCard
+                  value={row.requestedPreviewMaxTtlMinutes}
+                />
+              </>
+            ),
+          },
+          {
+            id: INSTANCE_TABS.gpu,
+            label: "GPU",
+            icon: "cpu",
+            lede: "Whether the platform host can hand its cards to Applications.",
+            content: <GpuCard />,
+          },
+          {
+            id: INSTANCE_TABS.danger,
+            label: "Danger zone",
+            icon: "alert",
+            lede: "Updating, restarting, and emptying the build queue.",
+            content: <InstanceDangerZone checked={checkedUpdates} />,
+          },
+        ]}
       />
-      {/*
-        Directly under the identity card, because the two are the declared and
-        the observed halves of one question and the identity card is the half
-        that cannot answer it: `/settings/version` re-serves a constant this
-        process was compiled with. On an instance with no `Server` rows this is
-        the only screen in the console showing a reading off a real machine
-        — every other one lives under a `[serverId]` route.
-      */}
-      <RuntimeCard />
-      <HealthCard />
-
-      <PublicAddressCard value={row.serverIp} />
-
-      <ConcurrentBuildsCard value={row.buildsConcurrency} />
-      <CloudRunLimitsCard
-        concurrency={row.cloudRunsConcurrency}
-        timeLimitMinutes={row.cloudRunTimeLimitMinutes}
-      />
-      <RequestedPreviewMaxTtlCard value={row.requestedPreviewMaxTtlMinutes} />
-
-      <AssignDomainCard
-        host={row.host}
-        https={row.https}
-        certificateType={row.certificateType}
-        letsEncryptEmail={row.letsEncryptEmail}
-      />
-
-      {/* Directly under the form that writes `dynamic/cloudgate.yml`, because
-          what Traefik made of that file is the answer to the question the form
-          raises — the card itself explains why the report can live inside the
-          console it is about. */}
-      <ConsoleRouterCard />
-
-      <GpuCard />
-      <InstanceDangerZone checked={checkedUpdates} />
     </div>
   );
 }

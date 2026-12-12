@@ -1,6 +1,7 @@
 import type { IconName } from "@/lib/design/icons";
 
 import { settingsHref, type SettingsSection } from "./sections";
+import { ACCOUNT_TABS, INSTANCE_TABS, TRAEFIK_TABS } from "./tabs";
 
 /**
  * **What ⌘K finds under Settings**: every section the reader is shown, and
@@ -30,8 +31,8 @@ const SECTION_WORDS: Partial<Record<string, string>> = {
   destinations: "s3 bucket backup storage",
   notifications: "slack discord email telegram webhook alert",
   ai: "openai anthropic model llm provider key",
-  traefik: "ingress proxy dashboard ports access log",
-  instance: "version update restart upgrade domain console address ip builds concurrent previews gpu health",
+  traefik: "ingress proxy",
+  // Instance and Traefik have nothing here either: each tab has its row.
   maintenance: "disk docker space prune clean reclaim images",
   operator: "organizations owners plans",
   license: "enterprise activate key",
@@ -43,8 +44,10 @@ const SECTION_WORDS: Partial<Record<string, string>> = {
 };
 
 /**
- * A card with an anchor on its section's page. `id` is the anchor, and the
- * page's card carries the same id, which `settings-search.test.ts` holds.
+ * A card or a tab with an anchor on its section's page. `id` is the anchor:
+ * a tab's id from `tabs.ts`, which opens that tab, or a card's element id,
+ * which opens the tab holding it (its `anchors`) and scrolls to it.
+ * `search.test.ts` holds each one to its page.
  */
 export type SettingsCardEntry = {
   slug: string;
@@ -55,11 +58,21 @@ export type SettingsCardEntry = {
 };
 
 export const SETTINGS_CARDS: SettingsCardEntry[] = [
-  { slug: "account", id: "profile", label: "Profile", icon: "user", words: "name email avatar" },
-  { slug: "account", id: "password", label: "Password", icon: "lock", words: "change password" },
-  { slug: "account", id: "two-factor", label: "Two-factor", icon: "shield", words: "2fa mfa totp authenticator otp" },
-  { slug: "account", id: "sessions", label: "Sessions", icon: "monitor", words: "signed in devices sign out" },
-  { slug: "account", id: "personal-keys", label: "Personal keys", icon: "key", words: "api key token cli" },
+  { slug: "account", id: ACCOUNT_TABS.profile, label: "Profile", icon: "user", words: "name email avatar" },
+  { slug: "account", id: "password", label: "Password", icon: "lock", words: "change password security" },
+  { slug: "account", id: "two-factor", label: "Two-factor", icon: "shield", words: "2fa mfa totp authenticator otp security" },
+  { slug: "account", id: "sessions", label: "Sessions", icon: "monitor", words: "signed in devices sign out security" },
+  { slug: "account", id: ACCOUNT_TABS.personalKeys, label: "Personal keys", icon: "key", words: "api key token cli" },
+  { slug: "instance", id: INSTANCE_TABS.overview, label: "Overview", icon: "server", words: "version health runtime" },
+  { slug: "instance", id: INSTANCE_TABS.address, label: "Address and domain", icon: "globe", words: "console domain public address ip dns https routing" },
+  { slug: "instance", id: INSTANCE_TABS.builds, label: "Builds and previews", icon: "layers", words: "concurrent builds queue cloud runs preview lifetime" },
+  { slug: "instance", id: INSTANCE_TABS.gpu, label: "GPU", icon: "cpu", words: "nvidia cuda driver" },
+  { slug: "instance", id: INSTANCE_TABS.danger, label: "Danger zone", icon: "alert", words: "update restart upgrade queue" },
+  { slug: "traefik", id: TRAEFIK_TABS.files, label: "Files", icon: "route", words: "traefik config yml" },
+  { slug: "traefik", id: TRAEFIK_TABS.container, label: "Container", icon: "box", words: "traefik environment ports dashboard" },
+  { slug: "traefik", id: TRAEFIK_TABS.dnsChallenge, label: "DNS-01 certificates", icon: "shield", words: "dns challenge wildcard certificate lets encrypt" },
+  { slug: "traefik", id: TRAEFIK_TABS.requestMetrics, label: "Request metrics", icon: "activity", words: "access log rotate requests" },
+  { slug: "traefik", id: TRAEFIK_TABS.danger, label: "Danger zone", icon: "alert", words: "restart traefik" },
 ];
 
 export type SettingsSearchRow = {
