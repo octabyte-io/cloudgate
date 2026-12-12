@@ -64,6 +64,8 @@ export function AccountSection() {
             id: ACCOUNT_TABS.security,
             label: "Security",
             icon: "lock",
+            // The cards ⌘K's settings rows may name (`lib/settings/search.ts`).
+            anchors: ["password", "two-factor", "sessions"],
             lede: "Your password, a second factor, and where you are signed in.",
             content: (
               <>

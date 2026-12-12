@@ -6,7 +6,7 @@ import { SectionTabs, type SectionTab } from "./section-tabs";
 const TABS: SectionTab[] = [
   { id: "overview", label: "Overview", icon: "info", content: <p>Version card</p> },
   { id: "address", label: "Address and domain", icon: "globe", lede: "Where it is reached.", content: <p>Domain card</p> },
-  { id: "danger-zone", label: "Danger zone", icon: "alert", content: <p>Restart card</p> },
+  { id: "danger-zone", label: "Danger zone", icon: "alert", anchors: ["restart"], content: <p>Restart card</p> },
 ];
 
 afterEach(() => {
@@ -47,6 +47,13 @@ describe("SectionTabs", () => {
     expect(screen.getByRole("tab", { name: "Danger zone" }).getAttribute("aria-selected")).toBe("true");
     // Hidden, not unmounted: an unsaved edit on another tab survives.
     expect(screen.getByText("Version card", { selector: "p" })).toBeDefined();
+  });
+
+  it("opens the tab holding an anchor the hash names", () => {
+    window.history.replaceState(null, "", "#restart");
+    render(<SectionTabs label="Instance settings" tabs={TABS} />);
+
+    expect(screen.getByRole("tab", { name: "Danger zone" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("falls back to the first tab for a hash it does not know", () => {

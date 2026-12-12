@@ -21,6 +21,12 @@ export type SectionTab = {
   id: string;
   label: string;
   icon: IconName;
+  /**
+   * Ids of things inside this tab that a link may name instead of the tab, such
+   * as a card's anchor (`/settings/account#two-factor`): the hash opens this
+   * tab, and the page can then scroll to the card.
+   */
+  anchors?: readonly string[];
   /** One line under the strip, saying what the tab holds. */
   lede?: string;
   content: React.ReactNode;
@@ -47,7 +53,8 @@ const noHash = () => "";
  * - **The strip never scrolls sideways.** The tabs that do not fit its width
  *   go under **More**, at its end; the current tab is always on the strip.
  * - **The current tab is the URL's hash**, so a link can open one directly and
- *   a reload keeps it. An unknown or missing hash is the first tab.
+ *   a reload keeps it. A hash naming one of a tab's `anchors` opens that tab.
+ *   An unknown or missing hash is the first tab.
  * - **Every panel stays mounted**, so an unsaved edit survives a look at
  *   another tab.
  */
@@ -60,7 +67,11 @@ export function SectionTabs({
   tabs: SectionTab[];
 }) {
   const hash = useSyncExternalStore(subscribe, readHash, noHash);
-  const current = tabs.some((tab) => tab.id === hash) ? hash : tabs[0]?.id;
+  const current = (
+    tabs.find((tab) => tab.id === hash) ??
+    tabs.find((tab) => tab.anchors?.includes(hash)) ??
+    tabs[0]
+  )?.id;
 
   const choose = useCallback((id: string) => {
     window.history.replaceState(null, "", `#${id}`);
