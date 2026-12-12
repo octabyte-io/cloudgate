@@ -1,3 +1,4 @@
+import { TRAEFIK_TABS } from "@/lib/settings/tabs";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   cleanup,
@@ -43,6 +44,10 @@ function mount(node: ReactNode) {
   vi.spyOn(traefikApi, "readEnv").mockResolvedValue("");
   vi.spyOn(traefikApi, "ports").mockResolvedValue([]);
   vi.spyOn(traefikApi, "dashboardEnabled").mockResolvedValue(false);
+  // Settings → Traefik's restart is on its Danger zone tab, which the URL's
+  // hash opens; the other tabs' panels are hidden, so their buttons are not
+  // found by role.
+  window.history.replaceState(null, "", `#${TRAEFIK_TABS.danger}`);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });

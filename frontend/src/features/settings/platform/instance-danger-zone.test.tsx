@@ -52,7 +52,7 @@ describe("InstanceDangerZone: Update this instance", () => {
 
     expect(updateButton().getAttribute("aria-disabled")).toBe("true");
     expect(updateButton().getAttribute("title")).toMatch(
-      /not a Docker service.*upgrade command on the card above/,
+      /not a Docker service.*upgrade command on the Overview tab/,
     );
   });
 

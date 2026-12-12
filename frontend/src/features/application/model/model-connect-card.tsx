@@ -1,3 +1,4 @@
+import { settingsTabHref, INSTANCE_TABS } from "@/lib/settings/tabs";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -96,7 +97,7 @@ export function ModelConnectCard({
             No endpoint yet: this instance has no console domain or server IP,
             so there is no address a client could call. Set one in{" "}
             <Link
-              href="/settings/instance"
+              href={settingsTabHref("instance", INSTANCE_TABS.address)}
               className="font-medium text-brand-tx underline-offset-3 hover:underline focus-visible:underline"
             >
               Instance settings
