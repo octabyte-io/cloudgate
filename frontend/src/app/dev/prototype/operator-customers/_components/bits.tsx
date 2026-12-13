@@ -81,10 +81,17 @@ export function SignIn({ iso }: { iso: string | null }) {
 }
 
 export function RoleChip({ role }: { role: ProtoPerson["role"] }) {
-  return <Chip>{role === "owner" ? "Owner" : role === "admin" ? "Admin" : "Member"}</Chip>;
+  return (
+    <Chip>
+      {role === "owner" ? "Owner" : role === "admin" ? "Admin" : "Member"}
+    </Chip>
+  );
 }
 
-export function countOf(org: ProtoOrganization, c: { used: number; allowed: number }) {
+export function countOf(
+  org: ProtoOrganization,
+  c: { used: number; allowed: number },
+) {
   if (!org.plan) return `${c.used}`;
   return `${c.used} of ${c.allowed}`;
 }

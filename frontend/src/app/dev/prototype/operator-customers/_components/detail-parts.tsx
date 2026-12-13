@@ -7,7 +7,14 @@ import { Button } from "@/components/ui/button";
 import { formatDay } from "@/lib/api/endpoints/billing";
 import { usd } from "@/lib/format/money";
 
-import { countOf, planLabel, RoleChip, SignIn, StateValue, VerifiedMark } from "./bits";
+import {
+  countOf,
+  planLabel,
+  RoleChip,
+  SignIn,
+  StateValue,
+  VerifiedMark,
+} from "./bits";
 import type { ProtoOrganization, ProtoPerson } from "./fixtures";
 
 const day = (iso: string | null) => (iso ? formatDay(iso) : "None");
@@ -30,11 +37,17 @@ export function PeopleCard({ org }: { org: ProtoOrganization }) {
     { id: "role", head: "Role", cell: (p) => <RoleChip role={p.role} /> },
     { id: "email", head: "Email", cell: (p) => <VerifiedMark person={p} /> },
     { id: "method", head: "Sign-in", cell: (p) => p.method },
-    { id: "2fa", head: "2FA", cell: (p) => (p.twoFactor ? "On" : <span className="text-tx-3">Off</span>) },
+    {
+      id: "2fa",
+      head: "2FA",
+      cell: (p) =>
+        p.twoFactor ? "On" : <span className="text-tx-3">Off</span>,
+    },
     {
       id: "last",
       head: "Last sign-in",
-      compare: (a, b) => (a.lastSignInAt ?? "").localeCompare(b.lastSignInAt ?? ""),
+      compare: (a, b) =>
+        (a.lastSignInAt ?? "").localeCompare(b.lastSignInAt ?? ""),
       cell: (p) => <SignIn iso={p.lastSignInAt} />,
     },
     { id: "joined", head: "Joined", cell: (p) => <RowTime iso={p.joinedAt} /> },
@@ -59,7 +72,13 @@ export function PeopleCard({ org }: { org: ProtoOrganization }) {
   );
 }
 
-export function BillingCard({ org, hrefOf }: { org: ProtoOrganization; hrefOf: (id: string) => string }) {
+export function BillingCard({
+  org,
+  hrefOf,
+}: {
+  org: ProtoOrganization;
+  hrefOf: (id: string) => string;
+}) {
   return (
     <Card>
       <Card.Header
@@ -83,13 +102,22 @@ export function BillingCard({ org, hrefOf }: { org: ProtoOrganization; hrefOf: (
           <KVRow label="Plan" value={planLabel(org)} />
           <KVRow label="State" value={<StateValue state={org.state} />} />
           {org.paidBy ? (
-            <KVRow label="Paid by" value={<RowLink href={hrefOf(org.paidBy.id)}>{org.paidBy.name}</RowLink>} />
+            <KVRow
+              label="Paid by"
+              value={
+                <RowLink href={hrefOf(org.paidBy.id)}>
+                  {org.paidBy.name}
+                </RowLink>
+              }
+            />
           ) : null}
           {org.attached.length ? (
             <KVRow
               label="Pays for"
               value={org.attached.map((a) => (
-                <RowLink key={a.id} href={hrefOf(a.id)}>{a.name}</RowLink>
+                <RowLink key={a.id} href={hrefOf(a.id)}>
+                  {a.name}
+                </RowLink>
               ))}
             />
           ) : null}
@@ -105,7 +133,9 @@ export function BillingCard({ org, hrefOf }: { org: ProtoOrganization; hrefOf: (
           />
           <KVRow label="First paid" value={day(org.firstPaidAt)} />
           <KVRow label="Add-ons" value={org.addOns} />
-          {org.deletesOn ? <KVRow label="Deleted on" value={day(org.deletesOn)} /> : null}
+          {org.deletesOn ? (
+            <KVRow label="Deleted on" value={day(org.deletesOn)} />
+          ) : null}
         </KVList>
       </Card.Body>
     </Card>
@@ -119,7 +149,10 @@ export function UsageCard({ org }: { org: ProtoOrganization }) {
       <Card.Body>
         <KVList>
           <KVRow label="Servers" value={countOf(org, org.servers)} />
-          <KVRow label="Cloud Environments" value={countOf(org, org.cloudEnvironments)} />
+          <KVRow
+            label="Cloud Environments"
+            value={countOf(org, org.cloudEnvironments)}
+          />
           <KVRow label="Cloud accounts" value={org.cloudAccounts} />
           <KVRow label="Projects" value={org.projects} />
           <KVRow label="Created" value={day(org.createdAt)} />
@@ -129,10 +162,19 @@ export function UsageCard({ org }: { org: ProtoOrganization }) {
             <h3 className="mb-1.5 text-meta text-tx-3">Bought Servers</h3>
             <ul className="divide-y divide-line rounded-lg border border-line">
               {org.boughtServers.map((s) => (
-                <li key={s.id} className="flex flex-wrap items-center gap-x-3 px-3 py-2 text-ui">
-                  <span className="font-mono tracking-mono text-tx">{s.name}</span>
-                  <span className="text-tx-3">{s.size} · {s.location}</span>
-                  <span className="ml-auto text-tx num">{usd(s.monthly)}/mo</span>
+                <li
+                  key={s.id}
+                  className="flex flex-wrap items-center gap-x-3 px-3 py-2 text-ui"
+                >
+                  <span className="font-mono tracking-mono text-tx">
+                    {s.name}
+                  </span>
+                  <span className="text-tx-3">
+                    {s.size} · {s.location}
+                  </span>
+                  <span className="ml-auto text-tx num">
+                    {usd(s.monthly)}/mo
+                  </span>
                 </li>
               ))}
             </ul>
@@ -146,10 +188,16 @@ export function UsageCard({ org }: { org: ProtoOrganization }) {
 export function HistoryCard({ org }: { org: ProtoOrganization }) {
   return (
     <Card>
-      <Card.Header title="Operator history" sub="Every Operator act on this Organization, newest first." headingLevel={2} />
+      <Card.Header
+        title="Operator history"
+        sub="Every Operator act on this Organization, newest first."
+        headingLevel={2}
+      />
       <Card.Body flush>
         {org.history.length === 0 ? (
-          <p className="px-4 py-5 text-ui text-tx-3">No Operator has acted on this Organization.</p>
+          <p className="px-4 py-5 text-ui text-tx-3">
+            No Operator has acted on this Organization.
+          </p>
         ) : (
           <ol className="divide-y divide-line">
             {org.history.map((h) => (
@@ -160,7 +208,11 @@ export function HistoryCard({ org }: { org: ProtoOrganization }) {
                     {h.operator} · <RowTime iso={h.at} />
                   </span>
                 </div>
-                {h.detail ? <p className="mt-0.5 text-ui text-tx-2 wrap-anywhere">{h.detail}</p> : null}
+                {h.detail ? (
+                  <p className="mt-0.5 text-ui text-tx-2 wrap-anywhere">
+                    {h.detail}
+                  </p>
+                ) : null}
               </li>
             ))}
           </ol>
@@ -176,7 +228,9 @@ export function SuspensionBanner({ org }: { org: ProtoOrganization }) {
     <p className="flex flex-wrap items-center gap-2 rounded-lg border border-bad-line bg-bad-tint px-3 py-2 text-ui text-tx">
       <StatusPill mark={{ glyph: "⊘", tone: "bad", label: "Suspended" }} />
       <span className="min-w-0 wrap-anywhere">{org.suspension.reason}</span>
-      <span className="text-meta text-tx-3">Since {day(org.suspension.suspendedAt)}</span>
+      <span className="text-meta text-tx-3">
+        Since {day(org.suspension.suspendedAt)}
+      </span>
     </p>
   );
 }
@@ -184,12 +238,20 @@ export function SuspensionBanner({ org }: { org: ProtoOrganization }) {
 export function Actions({ org }: { org: ProtoOrganization }) {
   return (
     <>
-      <Button type="button" size="sm">Forward abuse report</Button>
-      <Button type="button" size="sm">Enterprise</Button>
+      <Button type="button" size="sm">
+        Forward abuse report
+      </Button>
+      <Button type="button" size="sm">
+        Enterprise
+      </Button>
       {org.suspension ? (
-        <Button type="button" size="sm">Lift suspension</Button>
+        <Button type="button" size="sm">
+          Lift suspension
+        </Button>
       ) : (
-        <Button type="button" size="sm" variant="dngr">Suspend</Button>
+        <Button type="button" size="sm" variant="dngr">
+          Suspend
+        </Button>
       )}
     </>
   );

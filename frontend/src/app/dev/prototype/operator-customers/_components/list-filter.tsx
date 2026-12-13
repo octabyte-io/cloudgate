@@ -16,14 +16,13 @@ export function useListFilter(organizations: ProtoOrganization[]) {
   const shown = useMemo(
     () =>
       organizations.filter((org) => {
+        const haystack = [
+          org.name,
+          ...org.people.flatMap((p) => [p.name, p.email]),
+        ];
         const matches =
           !needle ||
-          org.name.toLowerCase().includes(needle) ||
-          org.people.some(
-            (p) =>
-              p.email.toLowerCase().includes(needle) ||
-              p.name.toLowerCase().includes(needle),
-          );
+          haystack.some((text) => text.toLowerCase().includes(needle));
         if (!matches) return false;
         switch (filter) {
           case "all":

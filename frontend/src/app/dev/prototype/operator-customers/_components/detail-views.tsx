@@ -18,7 +18,10 @@ import { lastSignInOf, ownerOf, type ProtoOrganization } from "./fixtures";
 
 function Crumb({ href }: { href: string }) {
   return (
-    <Link href={href} className="mb-3 inline-block text-ui text-tx-2 hover:text-tx">
+    <Link
+      href={href}
+      className="mb-3 inline-block text-ui text-tx-2 hover:text-tx"
+    >
       ← Organizations
     </Link>
   );
@@ -48,7 +51,15 @@ function Header({ org }: { org: ProtoOrganization }) {
  * alive, how big), then People, then Billing and Usage side by side, then the
  * history. The writes sit in the header, where they are on every other page.
  */
-export function DetailStacked({ org, backHref, hrefOf }: { org: ProtoOrganization; backHref: string; hrefOf: (id: string) => string }) {
+export function DetailStacked({
+  org,
+  backHref,
+  hrefOf,
+}: {
+  org: ProtoOrganization;
+  backHref: string;
+  hrefOf: (id: string) => string;
+}) {
   return (
     <div className="flex flex-col gap-5">
       <div>
@@ -57,10 +68,17 @@ export function DetailStacked({ org, backHref, hrefOf }: { org: ProtoOrganizatio
       </div>
       <SuspensionBanner org={org} />
       <StatGrid>
-        <StatTile label="Last sign-in" value={<SignIn iso={lastSignInOf(org)} />} detail="Any person in it" />
+        <StatTile
+          label="Last sign-in"
+          value={<SignIn iso={lastSignInOf(org)} />}
+          detail="Any person in it"
+        />
         <StatTile label="People" value={org.people.length} />
         <StatTile label="Servers" value={countOf(org, org.servers)} />
-        <StatTile label="Cloud Environments" value={countOf(org, org.cloudEnvironments)} />
+        <StatTile
+          label="Cloud Environments"
+          value={countOf(org, org.cloudEnvironments)}
+        />
       </StatGrid>
       <PeopleCard org={org} />
       <div className="grid grid-cols-1 items-start gap-5 cols:grid-cols-2">
@@ -77,7 +95,15 @@ export function DetailStacked({ org, backHref, hrefOf }: { org: ProtoOrganizatio
  * lists) in the main column; the short account facts in the rail, so Plan and
  * State stay beside whatever the Operator is reading.
  */
-export function DetailRail({ org, backHref, hrefOf }: { org: ProtoOrganization; backHref: string; hrefOf: (id: string) => string }) {
+export function DetailRail({
+  org,
+  backHref,
+  hrefOf,
+}: {
+  org: ProtoOrganization;
+  backHref: string;
+  hrefOf: (id: string) => string;
+}) {
   return (
     <div className="flex flex-col gap-5">
       <div>

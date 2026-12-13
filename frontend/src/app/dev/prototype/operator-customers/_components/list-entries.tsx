@@ -24,7 +24,10 @@ export function ListEntries({ hrefOf }: { hrefOf: (id: string) => string }) {
       />
       <Card.Body flush>
         {bar}
-        <ul aria-label="Organizations on this instance" className="divide-y divide-line">
+        <ul
+          aria-label="Organizations on this instance"
+          className="divide-y divide-line"
+        >
           {shown.map((org) => {
             const owner = ownerOf(org);
             return (
@@ -38,8 +41,12 @@ export function ListEntries({ hrefOf }: { hrefOf: (id: string) => string }) {
                       <span className="text-body font-semibold text-tx group-hover:text-brand-tx">
                         {org.name}
                       </span>
-                      {org.enterprise ? <Chip variant="brand">Enterprise</Chip> : null}
-                      {org.paidBy ? <Chip>Paid by {org.paidBy.name}</Chip> : null}
+                      {org.enterprise ? (
+                        <Chip variant="brand">Enterprise</Chip>
+                      ) : null}
+                      {org.paidBy ? (
+                        <Chip>Paid by {org.paidBy.name}</Chip>
+                      ) : null}
                     </div>
                     <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-ui text-tx-2">
                       <span className="truncate">{owner.email}</span>

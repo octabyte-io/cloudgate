@@ -27,7 +27,8 @@ export function Prototype() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const view = (VIEWS.find((v) => v.id === params.get("view"))?.id ?? "list-a") as View;
+  const view = (VIEWS.find((v) => v.id === params.get("view"))?.id ??
+    "list-a") as View;
   const org =
     ORGANIZATIONS.find((o) => o.id === params.get("org")) ?? ORGANIZATIONS[0];
   const pair = view.endsWith("b") ? "b" : "a";
