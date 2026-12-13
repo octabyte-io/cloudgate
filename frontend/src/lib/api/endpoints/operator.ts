@@ -23,6 +23,15 @@ export type OperatorOrganization = {
   name: string;
   createdAt: string;
   ownerEmail: string;
+  /** The owner's first and last name; "" when they gave none. */
+  ownerName: string;
+  /** false: a Hosted sign-up nobody confirmed. */
+  ownerEmailVerified: boolean;
+  /**
+   * The Organization's **Last sign-in** (ADR-0100): the newest of its
+   * people's, never an Agent's; null when none is recorded yet.
+   */
+  lastSignInAt: string | null;
   /** People only; an Agent is not counted. */
   memberCount: number;
   /** The plan it holds now — Enterprise included — or null for None. */

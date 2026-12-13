@@ -95,6 +95,9 @@ const HOPPER: OperatorOrganization = {
   name: "Hopper Labs",
   createdAt: "2026-10-01T09:00:00.000Z",
   ownerEmail: "grace@example.com",
+  ownerName: "Grace Hopper",
+  ownerEmailVerified: true,
+  lastSignInAt: "2026-12-10T08:12:00.000Z",
   memberCount: 2,
   plan: "business",
   state: { kind: "payment-failing" },
@@ -112,6 +115,9 @@ const WU: OperatorOrganization = {
   name: "Wu Contracting",
   createdAt: "2026-10-02T09:00:00.000Z",
   ownerEmail: "lin@example.com",
+  ownerName: "Lin Wu",
+  ownerEmailVerified: true,
+  lastSignInAt: "2026-11-01T08:00:00.000Z",
   memberCount: 1,
   plan: "enterprise",
   state: { kind: "suspended" },
@@ -209,6 +215,51 @@ describe("OperatorSection", () => {
     expect(wu.getAllByText("Enterprise")).toHaveLength(3);
     expect(wu.getByText("0 of 10")).toBeDefined();
     expect(wu.getByText("Yes")).toBeDefined();
+  });
+
+  it('shows each Organization\'s Last sign-in, and "Not recorded yet" where it has none', async () => {
+    api.access.mockResolvedValue({ operator: true });
+    api.organizations.mockResolvedValue([
+      HOPPER,
+      { ...WU, lastSignInAt: null },
+    ]);
+
+    renderSection();
+
+    const list = await screen.findByRole("list", {
+      name: "Organizations on this instance",
+    });
+    const hopper = within(list).getByText("Hopper Labs").closest("li");
+    const signedIn = (hopper as HTMLElement).querySelector(
+      '[data-fact="Last sign-in"] time',
+    );
+    expect(signedIn?.getAttribute("dateTime")).toBe("2026-12-10T08:12:00.000Z");
+    const wu = within(list).getByText("Wu Contracting").closest("li");
+    expect(factOf(wu as HTMLElement, "Last sign-in")).toBe("Not recorded yet");
+  });
+
+  it("marks an owner whose email is not verified, and no other", async () => {
+    api.access.mockResolvedValue({ operator: true });
+    api.organizations.mockResolvedValue([
+      HOPPER,
+      { ...WU, ownerEmailVerified: false },
+    ]);
+
+    renderSection();
+
+    const list = await screen.findByRole("list", {
+      name: "Organizations on this instance",
+    });
+    const wu = within(
+      within(list).getByText("Wu Contracting").closest("li") as HTMLElement,
+    );
+    expect(wu.getByText("Lin Wu")).toBeDefined();
+    expect(wu.getByText("Email not verified")).toBeDefined();
+    const hopper = within(
+      within(list).getByText("Hopper Labs").closest("li") as HTMLElement,
+    );
+    expect(hopper.getByText("Grace Hopper")).toBeDefined();
+    expect(hopper.queryByText("Email not verified")).toBeNull();
   });
 
   it("is not found for a person who is not an Operator, and lists nothing", async () => {

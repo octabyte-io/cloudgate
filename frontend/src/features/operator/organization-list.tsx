@@ -117,10 +117,19 @@ function OrganizationEntry({
             </h3>
             {row.enterprise ? <Chip variant="brand">Enterprise</Chip> : null}
           </div>
-          <p className="mt-0.5 flex min-w-0 flex-wrap gap-x-1.5 text-ui text-tx-2">
+          <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-ui text-tx-2">
+            {row.ownerName ? (
+              <>
+                <span className="truncate text-tx">{row.ownerName}</span>
+                <span aria-hidden="true" className="text-tx-4">
+                  ·
+                </span>
+              </>
+            ) : null}
             <span className="truncate" title={row.ownerEmail}>
               {row.ownerEmail}
             </span>
+            {row.ownerEmailVerified ? null : <StatusPill mark={NOT_VERIFIED} />}
             <span aria-hidden="true" className="text-tx-4">
               ·
             </span>
@@ -145,6 +154,13 @@ function OrganizationEntry({
           <StateValue state={row.state} />
         </Fact>
         <Fact term="Trial used">{row.trialUsed ? "Yes" : "No"}</Fact>
+        <Fact term="Last sign-in">
+          {row.lastSignInAt ? (
+            <RowTime iso={row.lastSignInAt} />
+          ) : (
+            <span className="text-tx-3">Not recorded yet</span>
+          )}
+        </Fact>
         <Fact term="Members" num>
           {row.memberCount}
         </Fact>
@@ -229,6 +245,17 @@ function Actions({
 }
 
 const SUSPENDED: Mark = { glyph: "⊘", tone: "bad", label: "Suspended" };
+
+/**
+ * An owner who never confirmed their address: on the Hosted instance, an
+ * abandoned sign-up rather than a customer (ADR-0100). Only the exception is
+ * marked; a verified owner carries nothing.
+ */
+const NOT_VERIFIED: Mark = {
+  glyph: "○",
+  tone: "warn",
+  label: "Email not verified",
+};
 
 /** The State as a pill in its plain words; "None" stays a plain word. */
 function StateValue({ state }: { state: OperatorState }) {
