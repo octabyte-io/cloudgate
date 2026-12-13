@@ -105,6 +105,42 @@ const HOPPER: OperatorOrganizationDetail = {
       },
     ],
   },
+  // Out of order on purpose: the card sorts by last sign-in itself.
+  people: [
+    {
+      id: "u-ada",
+      name: "Ada Lovelace",
+      email: "ada@example.com",
+      role: "member",
+      emailVerified: true,
+      twoFactorEnabled: false,
+      signInMethods: ["sso"],
+      joinedAt: "2026-11-05T09:00:00.000Z",
+      lastSignInAt: null,
+    },
+    {
+      id: "u-grace",
+      name: "Grace Hopper",
+      email: "grace@example.com",
+      role: "owner",
+      emailVerified: true,
+      twoFactorEnabled: true,
+      signInMethods: ["password", "sso"],
+      joinedAt: "2026-10-01T09:00:00.000Z",
+      lastSignInAt: "2026-12-10T08:12:00.000Z",
+    },
+    {
+      id: "u-ida",
+      name: "Ida Rhodes",
+      email: "ida@example.com",
+      role: "admin",
+      emailVerified: false,
+      twoFactorEnabled: false,
+      signInMethods: ["password"],
+      joinedAt: "2026-11-02T09:00:00.000Z",
+      lastSignInAt: "2026-12-12T15:21:00.000Z",
+    },
+  ],
 };
 
 const WU: OperatorOrganizationDetail = {
@@ -331,6 +367,64 @@ describe("OrganizationDetail", () => {
     expect(bought.textContent).toContain("web-1");
     expect(bought.textContent).toContain("cpx22 · hel1");
     expect(bought.textContent).toContain("$17.99/mo");
+  });
+
+  it("lists its people by last sign-in, newest first, with role, email verified, sign-in method, 2FA and join date", async () => {
+    asOperatorOn(HOPPER);
+    renderDetail("org-hopper");
+
+    const people = await screen.findByRole("region", { name: "People" });
+    expect(
+      within(people).getByText("3 people. Agents are not listed."),
+    ).toBeDefined();
+    const table = within(people).getByRole("table", {
+      name: "People in this Organization",
+    });
+    const rows = within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) =>
+        within(row)
+          .getAllByRole("cell")
+          .map((cell) => {
+            const copy = cell.cloneNode(true) as HTMLElement;
+            copy
+              .querySelectorAll('[aria-hidden="true"]')
+              .forEach((mark) => mark.remove());
+            return copy.textContent;
+          }),
+      );
+    expect(rows.map((cells) => cells.slice(0, 5))).toEqual([
+      [
+        "Ida Rhodesida@example.com",
+        "admin",
+        "Email not verified",
+        "Password",
+        "Off",
+      ],
+      [
+        "Grace Hoppergrace@example.com",
+        "owner",
+        "Verified",
+        "Password and SSO",
+        "On",
+      ],
+      ["Ada Lovelaceada@example.com", "member", "Verified", "SSO", "Off"],
+    ]);
+    expect(rows[2][5]).toBe("Not recorded yet");
+    const unverified = within(table).getByText("Email not verified", {
+      selector: "[data-slot='status-pill']",
+    });
+    expect(unverified.className).toContain("text-warn");
+    const graceRow = within(table)
+      .getByText("Grace Hopper")
+      .closest("tr") as HTMLElement;
+    for (const iso of [
+      "2026-12-10T08:12:00.000Z",
+      "2026-10-01T09:00:00.000Z",
+    ]) {
+      expect(graceRow.querySelector(`time[datetime="${iso}"]`)).not.toBeNull();
+    }
   });
 
   it("is not found for a person who is not an Operator, and reads nothing", async () => {

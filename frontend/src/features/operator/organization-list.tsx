@@ -8,6 +8,7 @@ import { StatusPill } from "@/components/console/status-pill";
 import type { OperatorOrganization } from "@/lib/api/endpoints/operator";
 
 import {
+  LastSignIn,
   NOT_VERIFIED,
   organizationHref,
   planCellOf,
@@ -142,11 +143,7 @@ function OrganizationEntry({ row }: { row: OperatorOrganization }) {
         </Fact>
         <Fact term="Trial used">{row.trialUsed ? "Yes" : "No"}</Fact>
         <Fact term="Last sign-in">
-          {row.lastSignInAt ? (
-            <RowTime iso={row.lastSignInAt} />
-          ) : (
-            <span className="text-tx-3">Not recorded yet</span>
-          )}
+          <LastSignIn iso={row.lastSignInAt} />
         </Fact>
         <Fact term="Members" num>
           {row.memberCount}

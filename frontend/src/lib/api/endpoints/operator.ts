@@ -67,6 +67,8 @@ export type OperatorOrganization = {
 export type OperatorOrganizationDetail = OperatorOrganization & {
   billing: OperatorBilling;
   usage: OperatorUsage;
+  /** Every person member, never an Agent; newest last sign-in first. */
+  people: OperatorOrganizationPerson[];
 };
 
 /** Its billing dates and its Stripe customer. */
@@ -102,6 +104,27 @@ export type OperatorOrganizationBoughtServer = {
   location: string;
   /** Every line's current price together, US cents a month. */
   monthlyCents: number;
+};
+
+/** How a person signs in, read from their account rows. */
+export type OperatorSignInMethod = "password" | "sso";
+
+/** One person member of the Organization, as the People card lists them. */
+export type OperatorOrganizationPerson = {
+  id: string;
+  /** First and last name; '' when they gave none. */
+  name: string;
+  email: string;
+  /** Their role in the Organization: owner, admin, member or a custom one. */
+  role: string;
+  emailVerified: boolean;
+  twoFactorEnabled: boolean;
+  /** Password first; empty for a person with no way to sign in. */
+  signInMethods: OperatorSignInMethod[];
+  /** When they joined the Organization. */
+  joinedAt: string;
+  /** Their Last sign-in; null reads "Not recorded yet". */
+  lastSignInAt: string | null;
 };
 
 /** Another Organization a row names. */

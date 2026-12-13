@@ -1,3 +1,4 @@
+import { RowTime } from "@/components/console/rows/cells";
 import { StatusPill } from "@/components/console/status-pill";
 import { formatDay, PLAN_LABELS } from "@/lib/api/endpoints/billing";
 import type {
@@ -30,6 +31,19 @@ export const NOT_VERIFIED: Mark = {
   tone: "warn",
   label: "Email not verified",
 };
+
+/**
+ * A **Last sign-in**, a person's or an Organization's (ADR-0100): none is
+ * "Not recorded yet", never "Never", since sign-ins before it shipped were
+ * not kept.
+ */
+export function LastSignIn({ iso }: { iso: string | null }) {
+  return iso ? (
+    <RowTime iso={iso} />
+  ) : (
+    <span className="text-tx-3">Not recorded yet</span>
+  );
+}
 
 /** The State as a pill in its plain words; "None" stays a plain word. */
 export function StateValue({ state }: { state: OperatorState }) {

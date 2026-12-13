@@ -23,6 +23,7 @@ import {
   UsageCard,
 } from "./organization-detail-cards";
 import { StateValue } from "./organization-facts";
+import { PeopleCard } from "./organization-people-card";
 import {
   LiftSuspensionModal,
   SuspendOrganizationModal,
@@ -154,7 +155,7 @@ function Detail({
           </>
         }
       >
-        {null}
+        <PeopleCard organization={organization} />
       </Cols>
 
       {acting === "suspend" ? (
