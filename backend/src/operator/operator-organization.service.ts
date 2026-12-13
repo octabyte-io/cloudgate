@@ -11,19 +11,20 @@ import {
   notInArray,
   sql,
 } from 'drizzle-orm';
-import { account, user } from '../auth/auth.schema';
-import { subscription } from '../cloud/billing/billing.schema';
 import { deletionDueAt } from '../cloud/billing/lapse-clock';
 import {
+  account,
   auditLog,
   boughtServer,
   boughtServerLine,
   cloudAccount,
+  member,
   project,
+  subscription,
+  user,
 } from '../db/schema';
 import { DRIZZLE } from '../db/drizzle.module';
 import type { DrizzleDB } from '../db/drizzle.module';
-import { member } from '../organizations/organizations.schema';
 import { OCTABYTE_MARK, OperatorService } from './operator.service';
 import type { OperatorCtx, OperatorOrganizationView } from './operator.service';
 import { stripeCustomerUrlOf } from './stripe-dashboard';
@@ -146,6 +147,13 @@ export class OperatorOrganization {
     private readonly config: ConfigService,
   ) {}
 
+  /**
+   * Reads one Organization for its detail page: the list's facts, then its
+   * billing, usage, person members and Operator history. Operator-scoped
+   * through `OperatorService.organizationView`, which refuses a non-Operator
+   * (403), a Self-hosted instance (404) and an unknown Organization (404)
+   * before anything else is read.
+   */
   async read(
     ctx: OperatorCtx,
     organizationId: string,
