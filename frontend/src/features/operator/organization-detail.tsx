@@ -6,12 +6,15 @@ import { useState } from "react";
 
 import { Chip } from "@/components/console/chip";
 import { Cols } from "@/components/console/cols";
+import { LinkButton } from "@/components/console/link-button";
+import { Outcome } from "@/components/console/outcome";
 import { Page } from "@/components/console/page";
 import { PageHeader } from "@/components/console/page-header";
 import { useArrival } from "@/components/console/use-arrival";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/api-error";
 import type { OperatorOrganizationDetail } from "@/lib/api/endpoints/operator";
+import { personName } from "@/lib/format/person";
 import { cn } from "@/lib/utils";
 
 import { SectionFailed, SectionPending } from "../settings/section-states";
@@ -42,8 +45,9 @@ type Acting = "suspend" | "lift" | "enterprise" | "abuse";
  * lists, People and Operator history.
  *
  * Account facts only, as the list (ADR-0050). Like the Operator page it is
- * the console's not-found screen for anybody but an Operator, on a
- * Self-hosted instance, and for an Organization that does not exist.
+ * the console's not-found screen for anybody but an Operator and on a
+ * Self-hosted instance. An Organization id that names nothing is a bad id,
+ * which the design system answers with `Outcome` in place, not `notFound()`.
  */
 export function OrganizationDetail({
   organizationId,
@@ -56,10 +60,10 @@ export function OrganizationDetail({
 
   if (pending) return <Pending />;
   if (!operator) notFound();
-  if (detail.isPending) return <Pending />;
+  // error → isPending (§3.5): a refusal is never painted as loading.
   if (detail.error) {
     if (detail.error instanceof ApiError && detail.error.status === 404) {
-      notFound();
+      return <OrganizationNotFound />;
     }
     return (
       <Page>
@@ -72,6 +76,7 @@ export function OrganizationDetail({
       </Page>
     );
   }
+  if (detail.isPending) return <Pending />;
 
   return (
     <Page className={cn("flex flex-col gap-5", arrival)}>
@@ -87,9 +92,10 @@ function Detail({
 }) {
   const [acting, setActing] = useState<Acting | null>(null);
   const close = (open: boolean) => !open && setActing(null);
-  const owner = organization.ownerName
-    ? `${organization.ownerName}, ${organization.ownerEmail}`
-    : organization.ownerEmail;
+  const owner = personName({
+    name: organization.ownerName,
+    email: organization.ownerEmail,
+  });
 
   return (
     <>
@@ -107,7 +113,7 @@ function Detail({
               ) : null}
             </>
           }
-          lede={`Owned by ${owner}.`}
+          lede={`Account facts, people and Operator history for the Organization ${owner} owns.`}
           actions={
             <>
               <Button
@@ -200,6 +206,25 @@ function BackLink() {
     >
       <span aria-hidden="true">← </span>Organizations
     </Link>
+  );
+}
+
+/** An Organization id that names nothing: deleted, or mistyped. */
+function OrganizationNotFound() {
+  return (
+    <Outcome
+      tone="info"
+      icon="search"
+      title="That Organization is not here."
+      action={
+        <LinkButton href="/settings/operator" variant="pri">
+          Go to Organizations
+        </LinkButton>
+      }
+    >
+      It may have been deleted, or the address may be mistyped. Organizations
+      lists every one there is.
+    </Outcome>
   );
 }
 

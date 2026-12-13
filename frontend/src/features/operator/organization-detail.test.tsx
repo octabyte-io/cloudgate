@@ -248,7 +248,11 @@ describe("OrganizationDetail", () => {
     expect(
       top.getByText("Enterprise", { selector: "[data-slot='chip']" }),
     ).toBeDefined();
-    expect(top.getByText("Owned by Lin Wu, lin@example.com.")).toBeDefined();
+    expect(
+      top.getByText(
+        "Account facts, people and Operator history for the Organization Lin Wu owns.",
+      ),
+    ).toBeDefined();
     for (const name of [
       "Forward abuse report",
       "Enterprise",
@@ -468,7 +472,7 @@ describe("OrganizationDetail", () => {
     expect(api.organization).not.toHaveBeenCalled();
   });
 
-  it("is not found for an Organization that does not exist", async () => {
+  it("says in place that an Organization that does not exist is not here, with a way back to the list", async () => {
     api.access.mockResolvedValue({ operator: true });
     api.organization.mockRejectedValue(
       new ApiError(404, "Organization not found"),
@@ -476,7 +480,26 @@ describe("OrganizationDetail", () => {
 
     const page = renderDetail("org-gone");
 
-    await waitFor(() => expect(page.notFound()).toBe(true));
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe(
+      "That Organization is not here.",
+    );
+    expect(
+      screen
+        .getByRole("link", { name: "Go to Organizations" })
+        .getAttribute("href"),
+    ).toBe("/settings/operator");
+    expect(page.notFound()).toBe(false);
+  });
+
+  it("names the owner by their address when they gave no name", async () => {
+    asOperatorOn({ ...WU, ownerName: "" });
+    renderDetail("org-wu");
+
+    expect(
+      (await header()).getByText(
+        "Account facts, people and Operator history for the Organization lin@example.com owns.",
+      ),
+    ).toBeDefined();
   });
 });
 
