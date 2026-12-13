@@ -55,6 +55,7 @@ const LISTED_FIELDS = [
   'ownerEmailVerified',
   'ownerName',
   'paidBy',
+  'people',
   'plan',
   'servers',
   'state',
@@ -80,6 +81,7 @@ interface Listed {
   suspension: { reason: string; suspendedAt: string } | null;
   paidBy: { id: string; name: string } | null;
   attached: Array<{ id: string; name: string }>;
+  people: Array<{ name: string; email: string }>;
 }
 
 /**
@@ -288,6 +290,10 @@ describe('The Operator page (e2e)', () => {
         suspension: null,
         paidBy: null,
         attached: [],
+        people: [
+          { name: 'Ida Rhodes', email: 'ida@example.com' },
+          { name: 'Grace Hopper', email: 'grace@example.com' },
+        ],
       });
       expect(wu).toMatchObject({
         id: lin.organizationId,
@@ -398,6 +404,33 @@ describe('The Operator page (e2e)', () => {
       expect((await hopperRow())?.lastSignInAt).toBe(
         await lastSignInOf(grace.id),
       );
+    });
+
+    it("lists every person member's name and email for the search, newest Last sign-in first, never an Agent's", async () => {
+      await signUpMember(http, grace.cookie, {
+        email: 'ida@example.com',
+        name: 'Ida Rhodes',
+      });
+      const agent = await request(http)
+        .post('/agents')
+        .set('Cookie', grace.cookie)
+        .send({ name: 'deploy-bot' });
+      expect(agent.status).toBe(201);
+
+      const rows = (await list(staffCookie)).body as Listed[];
+
+      expect(
+        rows.find((row) => row.id === grace.organizationId)?.people,
+      ).toEqual([
+        { name: 'Ida Rhodes', email: 'ida@example.com' },
+        { name: 'Grace Hopper', email: 'grace@example.com' },
+      ]);
+      expect(rows.find((row) => row.id === lin.organizationId)?.people).toEqual(
+        [{ name: 'Lin Wu', email: 'lin@example.com' }],
+      );
+      expect(
+        JSON.stringify(rows.find((row) => row.id === grace.organizationId)),
+      ).not.toContain('deploy-bot');
     });
 
     it('lists an unconfirmed sign-up with its owner unverified and no Last sign-in', async () => {

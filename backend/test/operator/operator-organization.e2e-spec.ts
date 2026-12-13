@@ -43,7 +43,11 @@ const DAY = 24 * 60 * 60 * 1000;
 const OPERATOR_REFUSAL =
   'Only an owner or admin of the Instance organization can use the Operator page';
 
-/** What the detail adds to the list's facts, in groups later tickets add to. */
+/**
+ * What the detail adds to the list's facts, in groups later tickets add to.
+ * `people` is on the list too, as names and emails for its search; the
+ * detail gives each person in full.
+ */
 const DETAIL_GROUPS = ['billing', 'usage', 'people', 'history'];
 
 const BILLING_FIELDS = [
@@ -287,7 +291,7 @@ describe('The Operator Organization detail (e2e)', () => {
       expect(res.status).toBe(200);
       const body = res.body as Detail;
       expect(Object.keys(body).sort()).toEqual(
-        [...Object.keys(listed!), ...DETAIL_GROUPS].sort(),
+        [...new Set([...Object.keys(listed!), ...DETAIL_GROUPS])].sort(),
       );
       expect(body).toMatchObject(listed!);
       expect(Object.keys(body.billing).sort()).toEqual(BILLING_FIELDS);

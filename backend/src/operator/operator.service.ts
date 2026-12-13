@@ -107,6 +107,13 @@ export interface CountView {
   allowed: number;
 }
 
+/** A person member as the list carries them: only what the search matches. */
+export interface OperatorListedPerson {
+  /** First and last name; '' when they gave none. */
+  name: string;
+  email: string;
+}
+
 /**
  * One Organization as the Operator page lists it — its account facts and
  * nothing from inside a Project (ADR-0050): no Service, env value, log,
@@ -132,6 +139,11 @@ export interface OperatorOrganizationView {
   lastSignInAt: Date | null;
   /** People only: an Agent's member row is not counted. */
   memberCount: number;
+  /**
+   * Every person member's name and email, what the list's search matches
+   * (spec #249): newest Last sign-in first, never an Agent.
+   */
+  people: OperatorListedPerson[];
   /**
    * Starter, Business or Enterprise as it holds one now, or null for None:
    * never Stripe's status verbatim.
@@ -194,6 +206,13 @@ function organizationRows(db: DrizzleDB, where?: SQL) {
       organizationId: member.organizationId,
       count: count().as('people_count'),
       lastSignInAt: max(user.lastSignInAt).as('people_last_sign_in_at'),
+      // The detail read's order, so its richer `people` matches this one.
+      people: sql<OperatorListedPerson[]>`json_agg(json_build_object(
+        'name', trim(${user.firstName} || ' ' || ${user.lastName}),
+        'email', ${user.email}
+      ) order by ${user.lastSignInAt} desc nulls last, ${member.createdAt}, ${user.id})`.as(
+        'people_people',
+      ),
     })
     .from(member)
     .innerJoin(user, eq(user.id, member.userId))
@@ -211,6 +230,7 @@ function organizationRows(db: DrizzleDB, where?: SQL) {
       ownerEmailVerified: user.emailVerified,
       lastSignInAt: people.lastSignInAt,
       memberCount: people.count,
+      people: people.people,
       payingId: payingOrganizationIdSql,
       paidBy: organization.paidByOrganizationId,
       billed: subscription.organizationId,
@@ -270,6 +290,7 @@ function viewOf(
     ownerEmailVerified: row.ownerEmailVerified,
     lastSignInAt: row.lastSignInAt ?? null,
     memberCount: row.memberCount ?? 0,
+    people: row.people ?? [],
     plan: operatorPlanOf(factsOf(payer ?? row)),
     state: row.paidBy
       ? attachedStateOf(factsOf(row), payer ? factsOf(payer) : null)
