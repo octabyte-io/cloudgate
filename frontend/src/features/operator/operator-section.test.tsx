@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   cleanup,
-  fireEvent,
   render,
   screen,
   waitFor,
@@ -10,7 +9,6 @@ import {
 import { Component } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError } from "@/lib/api/api-error";
 import { formatDay } from "@/lib/api/endpoints/billing";
 import type { OperatorOrganization } from "@/lib/api/endpoints/operator";
 
@@ -20,9 +18,6 @@ const mode = vi.hoisted(() => ({
 const api = vi.hoisted(() => ({
   access: vi.fn(),
   organizations: vi.fn(),
-  suspend: vi.fn(),
-  lift: vi.fn(),
-  setEnterprise: vi.fn(),
   // The Bought Servers section under the list; its own tests are
   // `bought-servers-section.test.tsx`.
   boughtServers: vi.fn(() =>
@@ -43,9 +38,9 @@ const api = vi.hoisted(() => ({
     }),
   ),
 }));
-// The abuse actions (#1401): the open reports between the two sections, and
-// Forward abuse report on each row. The reports' own tests are
-// `abuse-reports.test.tsx`.
+// The open abuse reports (#1401) between the two sections; their own tests
+// are `abuse-reports.test.tsx`, and Forward abuse report is on the detail
+// page (`organization-detail.test.tsx`).
 const abuseApi = vi.hoisted(() => ({
   reports: vi.fn(() => Promise.resolve([])),
   forward: vi.fn(),
@@ -82,10 +77,6 @@ afterEach(() => {
   cleanup();
   api.access.mockReset();
   api.organizations.mockReset();
-  api.suspend.mockReset();
-  api.lift.mockReset();
-  api.setEnterprise.mockReset();
-  abuseApi.forward.mockReset();
   invalidated.mockReset();
   mode.current = { data: "hosted", isPending: false };
 });
@@ -211,8 +202,8 @@ describe("OperatorSection", () => {
     const wu = within(
       within(table).getByText("Wu Contracting").closest("li") as HTMLElement,
     );
-    // The chip by its name, its Plan, and the button.
-    expect(wu.getAllByText("Enterprise")).toHaveLength(3);
+    // The chip by its name, and its Plan.
+    expect(wu.getAllByText("Enterprise")).toHaveLength(2);
     expect(wu.getByText("0 of 10")).toBeDefined();
     expect(wu.getByText("Yes")).toBeDefined();
   });
@@ -363,13 +354,39 @@ describe("OperatorSection: Plan, State and Trial used", () => {
   );
 });
 
-describe("OperatorSection: suspend and lift", () => {
+describe("OperatorSection: a row opens its detail page", () => {
   async function rowOf(name: string) {
     const table = await screen.findByRole("list", {
       name: "Organizations on this instance",
     });
     return within(within(table).getByText(name).closest("li") as HTMLElement);
   }
+
+  it("links each Organization's name to its detail page", async () => {
+    api.access.mockResolvedValue({ operator: true });
+    api.organizations.mockResolvedValue([HOPPER, WU]);
+    renderSection();
+
+    const hopper = await rowOf("Hopper Labs");
+    expect(
+      hopper.getByRole("link", { name: "Hopper Labs" }).getAttribute("href"),
+    ).toBe("/settings/operator/organizations/org-hopper");
+    const wu = await rowOf("Wu Contracting");
+    expect(
+      wu.getByRole("link", { name: "Wu Contracting" }).getAttribute("href"),
+    ).toBe("/settings/operator/organizations/org-wu");
+  });
+
+  it("offers no write on any row: Suspend, Lift, Enterprise and Forward abuse report are on the detail page", async () => {
+    api.access.mockResolvedValue({ operator: true });
+    api.organizations.mockResolvedValue([HOPPER, WU]);
+    renderSection();
+
+    const table = await screen.findByRole("list", {
+      name: "Organizations on this instance",
+    });
+    expect(within(table).queryAllByRole("button")).toHaveLength(0);
+  });
 
   it("shows a suspension and its reason on the row", async () => {
     api.access.mockResolvedValue({ operator: true });
@@ -380,287 +397,8 @@ describe("OperatorSection: suspend and lift", () => {
     // The State, and the chip beside the reason.
     expect(wu.getAllByText("Suspended")).toHaveLength(2);
     expect(wu.getByText("Crypto mining against the terms")).toBeDefined();
-    expect(wu.getByRole("button", { name: "Lift suspension" })).toBeDefined();
     const hopper = await rowOf("Hopper Labs");
     expect(hopper.queryByText("Suspended")).toBeNull();
-    expect(
-      hopper.queryByRole("button", { name: "Lift suspension" }),
-    ).toBeNull();
-  });
-
-  it("suspends with the reason typed, and asks for one first", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([HOPPER, WU]);
-    api.suspend.mockResolvedValue({
-      reason: "Phishing pages",
-      suspendedAt: "2026-11-04T09:00:00.000Z",
-    });
-    renderSection();
-
-    fireEvent.click(
-      (await rowOf("Hopper Labs")).getByRole("button", { name: "Suspend" }),
-    );
-    const dialog = await screen.findByRole("dialog");
-    const confirm = within(dialog).getByRole("button", {
-      name: "Suspend Organization",
-    });
-    fireEvent.click(confirm);
-    expect(
-      await within(dialog).findByText("Give the reason the customer will see"),
-    ).toBeDefined();
-    expect(api.suspend).not.toHaveBeenCalled();
-
-    fireEvent.change(within(dialog).getByLabelText(/Reason/), {
-      target: { value: "  Phishing pages " },
-    });
-    fireEvent.click(confirm);
-
-    await waitFor(() =>
-      expect(api.suspend).toHaveBeenCalledWith("org-hopper", "Phishing pages"),
-    );
-    await waitFor(() => expect(invalidated).toHaveBeenCalled());
-  });
-
-  it("shows the backend's refusal in the dialog", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([HOPPER]);
-    api.suspend.mockRejectedValue(
-      new ApiError(409, "The Instance organization cannot be suspended"),
-    );
-    renderSection();
-
-    fireEvent.click(
-      (await rowOf("Hopper Labs")).getByRole("button", { name: "Suspend" }),
-    );
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText(/Reason/), {
-      target: { value: "Abuse" },
-    });
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "Suspend Organization" }),
-    );
-
-    expect(
-      await within(dialog).findByText(
-        /The Instance organization cannot be suspended/,
-      ),
-    ).toBeDefined();
-  });
-
-  it("lifts a suspension", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([WU]);
-    api.lift.mockResolvedValue(undefined);
-    renderSection();
-
-    fireEvent.click(
-      (await rowOf("Wu Contracting")).getByRole("button", {
-        name: "Lift suspension",
-      }),
-    );
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "Lift suspension" }),
-    );
-
-    await waitFor(() => expect(api.lift).toHaveBeenCalledWith("org-wu"));
-  });
-});
-
-describe("OperatorSection: Forward abuse report", () => {
-  async function rowOf(name: string) {
-    const table = await screen.findByRole("list", {
-      name: "Organizations on this instance",
-    });
-    return within(within(table).getByText(name).closest("li") as HTMLElement);
-  }
-
-  it("forwards the report typed to the row's Organization, and asks for one first", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([HOPPER]);
-    abuseApi.forward.mockResolvedValue({});
-    renderSection();
-
-    fireEvent.click(
-      (await rowOf("Hopper Labs")).getByRole("button", {
-        name: "Forward abuse report",
-      }),
-    );
-    const dialog = await screen.findByRole("dialog");
-    expect(dialog.textContent).toContain("24 hours to answer");
-    const confirm = within(dialog).getByRole("button", {
-      name: "Forward report",
-    });
-    fireEvent.click(confirm);
-    expect(
-      await within(dialog).findByText(
-        "Paste the report the customer should answer",
-      ),
-    ).toBeDefined();
-    expect(abuseApi.forward).not.toHaveBeenCalled();
-
-    fireEvent.change(within(dialog).getByLabelText(/Report/), {
-      target: { value: " Port scan from your Server. " },
-    });
-    fireEvent.click(confirm);
-
-    await waitFor(() =>
-      expect(abuseApi.forward).toHaveBeenCalledWith(
-        "org-hopper",
-        "Port scan from your Server.",
-      ),
-    );
-    await waitFor(() => expect(invalidated).toHaveBeenCalled());
-  });
-});
-
-describe("OperatorSection: Enterprise and its counts", () => {
-  async function openEnterprise(name: string) {
-    const table = await screen.findByRole("list", {
-      name: "Organizations on this instance",
-    });
-    const row = within(
-      within(table).getByText(name).closest("li") as HTMLElement,
-    );
-    fireEvent.click(row.getByRole("button", { name: "Enterprise" }));
-    return screen.findByRole("dialog");
-  }
-
-  it("switches Enterprise on with the counts typed", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([HOPPER]);
-    api.setEnterprise.mockResolvedValue({
-      enterprise: true,
-      servers: 8,
-      cloudEnvironments: 1,
-    });
-    renderSection();
-
-    const dialog = await openEnterprise("Hopper Labs");
-    const toggle = within(dialog).getByRole("switch", { name: /Enterprise/ });
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
-    expect(within(dialog).queryByLabelText("Servers")).toBeNull();
-
-    fireEvent.click(toggle);
-    const servers = within(dialog).getByLabelText("Servers");
-    const clouds = within(dialog).getByLabelText("Cloud Environments");
-    // Starts from what it already uses.
-    expect((servers as HTMLInputElement).value).toBe("2");
-    expect((clouds as HTMLInputElement).value).toBe("1");
-    fireEvent.change(servers, { target: { value: "8" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-
-    await waitFor(() =>
-      expect(api.setEnterprise).toHaveBeenCalledWith("org-hopper", {
-        enterprise: true,
-        servers: 8,
-        cloudEnvironments: 1,
-      }),
-    );
-    await waitFor(() => expect(invalidated).toHaveBeenCalled());
-  });
-
-  it("starts an Enterprise Organization from its agreement's counts and switches it off", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([WU]);
-    api.setEnterprise.mockResolvedValue({
-      enterprise: false,
-      servers: 0,
-      cloudEnvironments: 0,
-    });
-    renderSection();
-
-    const dialog = await openEnterprise("Wu Contracting");
-    expect(
-      (within(dialog).getByLabelText("Servers") as HTMLInputElement).value,
-    ).toBe("10");
-    expect(
-      (within(dialog).getByLabelText("Cloud Environments") as HTMLInputElement)
-        .value,
-    ).toBe("5");
-
-    fireEvent.click(within(dialog).getByRole("switch", { name: /Enterprise/ }));
-    expect(within(dialog).queryByLabelText("Servers")).toBeNull();
-    // Off is a lapse, and the switch says so before it is saved.
-    expect(
-      within(dialog).getByText(
-        "Switching it off ends the agreement: the Organization is frozen, its owners and admins are emailed, and it is deleted in 30 days unless it pays for a plan.",
-      ),
-    ).toBeDefined();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-
-    await waitFor(() =>
-      expect(api.setEnterprise).toHaveBeenCalledWith("org-wu", {
-        enterprise: false,
-      }),
-    );
-  });
-
-  it("asks for whole counts before sending anything", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([WU]);
-    renderSection();
-
-    const dialog = await openEnterprise("Wu Contracting");
-    fireEvent.change(within(dialog).getByLabelText("Servers"), {
-      target: { value: "" },
-    });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-
-    expect(
-      await within(dialog).findByText("A whole number, 0 or more"),
-    ).toBeDefined();
-    expect(api.setEnterprise).not.toHaveBeenCalled();
-  });
-
-  it("says before saving that a free trial refuses Enterprise, and shows the refusal", async () => {
-    const endsAt = "2026-12-05T09:00:00.000Z";
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([
-      { ...HOPPER, state: { kind: "trial", endsAt } },
-    ]);
-    api.setEnterprise.mockRejectedValue(
-      new ApiError(
-        409,
-        "Hopper Labs is on a free trial, which charges its card when the trial ends. The trial must end before the Organization can be Enterprise, so it is not billed twice",
-      ),
-    );
-    renderSection();
-
-    const dialog = await openEnterprise("Hopper Labs");
-    fireEvent.click(within(dialog).getByRole("switch", { name: /Enterprise/ }));
-    expect(
-      within(dialog).getByText(
-        `Refused while it is on a free trial: the trial charges its card on ${formatDay(endsAt)}, so it must end first, or the Organization would be billed twice.`,
-      ),
-    ).toBeDefined();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-
-    expect(
-      await within(dialog).findByText(
-        /is on a free trial, which charges its card/,
-      ),
-    ).toBeDefined();
-  });
-
-  it("shows the refusal over an active Stripe subscription in the dialog", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([HOPPER]);
-    api.setEnterprise.mockRejectedValue(
-      new ApiError(
-        409,
-        "Hopper Labs has an active Stripe subscription, which must end before the Organization can be Enterprise so it is not billed twice",
-      ),
-    );
-    renderSection();
-
-    const dialog = await openEnterprise("Hopper Labs");
-    fireEvent.click(within(dialog).getByRole("switch", { name: /Enterprise/ }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-
-    expect(
-      await within(dialog).findByText(/has an active Stripe subscription/),
-    ).toBeDefined();
   });
 });
 
@@ -716,17 +454,6 @@ describe("OperatorSection: Paying and Attached Organizations", () => {
     return (term: string) => factOf(row, term);
   }
 
-  async function open(name: string, button: string) {
-    const table = await screen.findByRole("list", {
-      name: "Organizations on this instance",
-    });
-    const row = within(
-      within(table).getByText(name).closest("li") as HTMLElement,
-    );
-    fireEvent.click(row.getByRole("button", { name: button }));
-    return screen.findByRole("dialog");
-  }
-
   it("keeps the list flat, a Paying row with the whole pool and Attached rows with their share", async () => {
     api.access.mockResolvedValue({ operator: true });
     api.organizations.mockResolvedValue([ACME, TURING, BABBAGE]);
@@ -754,118 +481,6 @@ describe("OperatorSection: Paying and Attached Organizations", () => {
     expect(babbage("Plan")).toBe("Paid by Acme");
     expect(babbage("State")).toBe("Suspended");
     expect(babbage("Servers")).toBe("1 of Acme's 10");
-  });
-
-  it("offers only its own writes on every row: nothing attaches, detaches or re-points", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([ACME, TURING, BABBAGE]);
-    renderSection();
-
-    const table = await screen.findByRole("list", {
-      name: "Organizations on this instance",
-    });
-    const names = within(table)
-      .getAllByRole("button")
-      .map((button) => button.textContent)
-      .filter(
-        (name) =>
-          ![
-            "Forward abuse report",
-            "Enterprise",
-            "Suspend",
-            "Lift suspension",
-          ].includes(name ?? ""),
-      );
-    // Nothing else is a button on a row.
-    for (const name of names) {
-      expect(name).not.toMatch(/attach|detach|paid by|pays for|move/i);
-    }
-  });
-
-  it("names every Attached Organization that freezes when Enterprise is turned off, with the same button", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([
-      {
-        ...ACME,
-        plan: "enterprise",
-        enterprise: true,
-        servers: { used: 5, allowed: 8 },
-      },
-    ]);
-    api.setEnterprise.mockResolvedValue({
-      enterprise: false,
-      servers: 0,
-      cloudEnvironments: 0,
-    });
-    renderSection();
-
-    const dialog = await open("Acme", "Enterprise");
-    fireEvent.click(within(dialog).getByRole("switch", { name: /Enterprise/ }));
-    expect(
-      within(dialog).getByText(
-        /Its Attached Organizations freeze with it: Turing Works and Babbage & Co\./,
-      ),
-    ).toBeDefined();
-    expect(within(dialog).queryByRole("textbox")).toBeNull();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-
-    await waitFor(() =>
-      expect(api.setEnterprise).toHaveBeenCalledWith("org-acme", {
-        enterprise: false,
-      }),
-    );
-  });
-
-  it("measures Enterprise counts against the whole pool", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([{ ...ACME, plan: null }]);
-    renderSection();
-
-    const dialog = await open("Acme", "Enterprise");
-    fireEvent.click(within(dialog).getByRole("switch", { name: /Enterprise/ }));
-
-    expect(
-      (within(dialog).getByLabelText("Servers") as HTMLInputElement).value,
-    ).toBe("5");
-    expect(
-      within(dialog).getByText(
-        "It and the 2 Organizations it pays for have 5 together. Fewer refuses only the next one in any of them; nothing stops.",
-      ),
-    ).toBeDefined();
-  });
-
-  it("says suspending a Paying Organization leaves its Attached Organizations running", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([
-      ACME,
-      { ...ACME, id: "org-solo", name: "Solo", attached: [] },
-      {
-        ...ACME,
-        id: "org-one",
-        name: "One Client",
-        attached: [{ id: "org-turing", name: "Turing Works" }],
-      },
-    ]);
-    renderSection();
-
-    let dialog = await open("Acme", "Suspend");
-    expect(
-      within(dialog).getByText(
-        "Its 2 Attached Organizations are not suspended.",
-      ),
-    ).toBeDefined();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-
-    dialog = await open("One Client", "Suspend");
-    expect(
-      within(dialog).getByText("Its 1 Attached Organization is not suspended."),
-    ).toBeDefined();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-
-    dialog = await open("Solo", "Suspend");
-    expect(within(dialog).queryByText(/Attached Organization/)).toBeNull();
   });
 });
 

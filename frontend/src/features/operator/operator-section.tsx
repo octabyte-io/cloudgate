@@ -1,7 +1,6 @@
 "use client";
 
 import { notFound } from "next/navigation";
-import { useState } from "react";
 
 import { Card } from "@/components/console/card";
 import type { OperatorOrganization } from "@/lib/api/endpoints/operator";
@@ -9,15 +8,10 @@ import { useArrival } from "@/components/console/use-arrival";
 import { cn } from "@/lib/utils";
 
 import { SectionFailed, SectionPending } from "../settings/section-states";
-import { AbuseReportsCard, ForwardAbuseReportModal } from "./abuse-reports";
+import { AbuseReportsCard } from "./abuse-reports";
 import { BoughtServersSection } from "./bought-servers-section";
-import { EnterpriseModal } from "./enterprise-modal";
-import { OrganizationList, type Acting } from "./organization-list";
+import { OrganizationList } from "./organization-list";
 import { OrphanMachinesSection } from "./orphan-machines-section";
-import {
-  LiftSuspensionModal,
-  SuspendOrganizationModal,
-} from "./suspension-modals";
 import { useIsOperator, useOperatorOrganizations } from "./use-operator";
 
 /**
@@ -27,8 +21,9 @@ import { useIsOperator, useOperatorOrganizations } from "./use-operator";
  * Environments used against its counts, and Enterprise. The list stays flat
  * (ADR-0059): an Attached Organization is a row of its own, "Paid by" its
  * Paying Organization, and nothing here attaches, detaches or re-points one. Nothing from inside a Project, because the API sends nothing
- * from there. Each row can be suspended with a reason, or lifted,
- * and switched to Enterprise with its counts, or back.
+ * from there. Each name opens the Organization's detail page
+ * (`OrganizationDetail`), where it can be suspended with a reason, or lifted,
+ * switched to Enterprise with its counts, or back, and sent an abuse report.
  *
  * **There is no such page for anybody else.** Self-hosted, or for a person
  * who is not an Operator, it is the console's not-found screen, the same as
@@ -37,13 +32,12 @@ import { useIsOperator, useOperatorOrganizations } from "./use-operator";
  * Under the Organizations, the **Bought Servers** section (#1399): the Server
  * markup and margin floor, and every Bought Server with its real margin.
  *
- * Each row can also be sent an abuse report (#1401), and the open ones
- * are listed with their deadlines between the two.
+ * The open abuse reports (#1401) are listed with their deadlines between the
+ * two.
  */
 export function OperatorSection() {
   const { operator, pending } = useIsOperator();
   const organizations = useOperatorOrganizations(operator);
-  const [acting, setActing] = useState<Acting | null>(null);
 
   const arrival = useArrival(pending || organizations.isPending);
   if (pending) return <SectionPending title="Organizations" rows={4} />;
@@ -64,11 +58,7 @@ export function OperatorSection() {
 
   return (
     <div className={cn("grid gap-5.5", arrival)}>
-      <OrganizationsCard
-        organizations={organizations.data}
-        acting={acting}
-        setActing={setActing}
-      />
+      <OrganizationsCard organizations={organizations.data} />
       <AbuseReportsCard />
       <BoughtServersSection />
       <OrphanMachinesSection />
@@ -78,12 +68,8 @@ export function OperatorSection() {
 
 function OrganizationsCard({
   organizations,
-  acting,
-  setActing,
 }: {
   organizations: OperatorOrganization[];
-  acting: Acting | null;
-  setActing: (acting: Acting | null) => void;
 }) {
   return (
     <Card>
@@ -93,36 +79,8 @@ function OrganizationsCard({
         headingLevel={2}
       />
       <Card.Body flush>
-        <OrganizationList organizations={organizations} act={setActing} />
+        <OrganizationList organizations={organizations} />
       </Card.Body>
-      {acting?.kind === "suspend" ? (
-        <SuspendOrganizationModal
-          organization={acting.organization}
-          open
-          onOpenChange={(open) => !open && setActing(null)}
-        />
-      ) : null}
-      {acting?.kind === "enterprise" ? (
-        <EnterpriseModal
-          organization={acting.organization}
-          open
-          onOpenChange={(open) => !open && setActing(null)}
-        />
-      ) : null}
-      {acting?.kind === "abuse" ? (
-        <ForwardAbuseReportModal
-          organization={acting.organization}
-          open
-          onOpenChange={(open) => !open && setActing(null)}
-        />
-      ) : null}
-      {acting?.kind === "lift" ? (
-        <LiftSuspensionModal
-          organization={acting.organization}
-          open
-          onOpenChange={(open) => !open && setActing(null)}
-        />
-      ) : null}
     </Card>
   );
 }

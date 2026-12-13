@@ -869,7 +869,7 @@ export function useInvalidate() {
 
       /**
        * An Operator suspended or lifted an Organization: the Operator
-       * page's list, and the billing standing — the frozen banner — in case
+       * page's list and each detail page (one prefix), and the billing standing — the frozen banner — in case
        * the Operator's own active Organization is the one they acted on.
        */
       operatorOrganizations: () =>

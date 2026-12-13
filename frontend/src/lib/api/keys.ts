@@ -109,6 +109,9 @@ export const keys = {
   operatorAccess: () => [...account, "operator", "access"] as const,
   operatorOrganizations: () =>
     [...account, "operator", "organizations"] as const,
+  /** One Organization's detail, under the list's prefix: a write refreshes both. */
+  operatorOrganization: (organizationId: string) =>
+    [...account, "operator", "organizations", organizationId] as const,
   /** The Operator page's Bought Servers: the list, and the settings under it. */
   operatorBoughtServers: () =>
     [...account, "operator", "bought-servers"] as const,

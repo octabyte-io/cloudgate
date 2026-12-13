@@ -59,6 +59,51 @@ export type OperatorOrganization = {
   attached: OperatorNamedOrganization[];
 };
 
+/**
+ * `operator-organization.service.ts` — one Organization as its detail page
+ * reads it (ADR-0100): the list's facts, then one group per card. Account
+ * facts only.
+ */
+export type OperatorOrganizationDetail = OperatorOrganization & {
+  billing: OperatorBilling;
+  usage: OperatorUsage;
+};
+
+/** Its billing dates and its Stripe customer. */
+export type OperatorBilling = {
+  /** When its one free trial began; null when it had none. */
+  trialStartedAt: string | null;
+  trialEndsAt: string | null;
+  /** When its first Stripe subscription began, a trial included. */
+  firstSubscribedAt: string | null;
+  addOns: number;
+  /** The day a lapsed Organization is deleted; null otherwise, and while suspended. */
+  deletesOn: string | null;
+  stripeCustomerId: string | null;
+  /** Read-only, to the customer in Stripe's dashboard; test mode for a test key. */
+  stripeCustomerUrl: string | null;
+};
+
+/** How big it is, in counts only. */
+export type OperatorUsage = {
+  cloudAccounts: number;
+  projects: number;
+  /** Oldest first; deleted ones are not listed. */
+  boughtServers: OperatorOrganizationBoughtServer[];
+};
+
+/** One of its Bought Servers, as the Usage card lists it. */
+export type OperatorOrganizationBoughtServer = {
+  id: string;
+  name: string;
+  /** The provider's size code, `cpx22`. */
+  size: string;
+  /** The provider's Location code, `hel1`. */
+  location: string;
+  /** Every line's current price together, US cents a month. */
+  monthlyCents: number;
+};
+
 /** Another Organization a row names. */
 export type OperatorNamedOrganization = { id: string; name: string };
 
@@ -207,6 +252,12 @@ export const operatorApi = {
 
   organizations: () =>
     api.get<OperatorOrganization[]>("/operator/organizations"),
+
+  /** One Organization's detail page; 404 for one that does not exist. */
+  organization: (organizationId: string) =>
+    api.get<OperatorOrganizationDetail>(
+      `/operator/organizations/${organizationId}`,
+    ),
 
   /**
    * Suspends the Organization: it is frozen with "Suspended. Contact

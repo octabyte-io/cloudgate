@@ -2,28 +2,24 @@ import { useMemo, useState } from "react";
 
 import { Chip } from "@/components/console/chip";
 import { EmptyState } from "@/components/console/empty-state";
-import { RowTime } from "@/components/console/rows/cells";
+import { RowLink, RowTime } from "@/components/console/rows/cells";
 import { SearchInput } from "@/components/console/search-input";
 import { StatusPill } from "@/components/console/status-pill";
-import { Button } from "@/components/ui/button";
-import { formatDay, PLAN_LABELS } from "@/lib/api/endpoints/billing";
-import type {
-  OperatorCount,
-  OperatorOrganization,
-  OperatorPlan,
-  OperatorState,
-} from "@/lib/api/endpoints/operator";
-import type { Mark } from "@/lib/design/status";
+import type { OperatorOrganization } from "@/lib/api/endpoints/operator";
 
-/** Which write the Operator opened, on which Organization. */
-export type Acting = {
-  kind: "suspend" | "lift" | "enterprise" | "abuse";
-  organization: OperatorOrganization;
-};
+import {
+  NOT_VERIFIED,
+  organizationHref,
+  planCellOf,
+  StateValue,
+  SUSPENDED,
+  usedOf,
+} from "./organization-facts";
 
 /**
  * Every Organization as one entry: who it is and its standing on the first
- * line, its counts on the second, its writes on the right.
+ * line, its counts on the second. Its name opens its detail page, where the
+ * writes are (ADR-0100); a row has none of its own.
  *
  * It used to be a twelve-column `DataTable`, which never fitted its card at
  * any width a laptop has, so every row stacked into twelve label and value
@@ -35,10 +31,8 @@ export type Acting = {
  */
 export function OrganizationList({
   organizations,
-  act,
 }: {
   organizations: OperatorOrganization[];
-  act: (acting: Acting) => void;
 }) {
   const [query, setQuery] = useState("");
   const ordered = useMemo(
@@ -89,7 +83,7 @@ export function OrganizationList({
           className="divide-y divide-line"
         >
           {shown.map((row) => (
-            <OrganizationEntry key={row.id} row={row} act={act} />
+            <OrganizationEntry key={row.id} row={row} />
           ))}
         </ul>
       )}
@@ -97,13 +91,7 @@ export function OrganizationList({
   );
 }
 
-function OrganizationEntry({
-  row,
-  act,
-}: {
-  row: OperatorOrganization;
-  act: (acting: Acting) => void;
-}) {
+function OrganizationEntry({ row }: { row: OperatorOrganization }) {
   return (
     <li
       aria-label={row.name}
@@ -112,8 +100,8 @@ function OrganizationEntry({
       <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
         <div className="min-w-0 grow basis-60">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-body font-semibold wrap-anywhere text-tx">
-              {row.name}
+            <h3 className="text-body font-semibold wrap-anywhere">
+              <RowLink href={organizationHref(row.id)}>{row.name}</RowLink>
             </h3>
             {row.enterprise ? <Chip variant="brand">Enterprise</Chip> : null}
           </div>
@@ -138,7 +126,6 @@ function OrganizationEntry({
             </span>
           </p>
         </div>
-        <Actions row={row} act={act} />
       </div>
 
       {row.suspension ? (
@@ -197,140 +184,4 @@ function Fact({
       </dd>
     </div>
   );
-}
-
-function Actions({
-  row,
-  act,
-}: {
-  row: OperatorOrganization;
-  act: (acting: Acting) => void;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <Button
-        type="button"
-        size="sm"
-        onClick={() => act({ kind: "abuse", organization: row })}
-      >
-        Forward abuse report
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        onClick={() => act({ kind: "enterprise", organization: row })}
-      >
-        Enterprise
-      </Button>
-      {row.suspension ? (
-        <Button
-          type="button"
-          size="sm"
-          onClick={() => act({ kind: "lift", organization: row })}
-        >
-          Lift suspension
-        </Button>
-      ) : (
-        <Button
-          type="button"
-          size="sm"
-          variant="dngr"
-          onClick={() => act({ kind: "suspend", organization: row })}
-        >
-          Suspend
-        </Button>
-      )}
-    </div>
-  );
-}
-
-const SUSPENDED: Mark = { glyph: "⊘", tone: "bad", label: "Suspended" };
-
-/**
- * An owner who never confirmed their address: on the Hosted instance, an
- * abandoned sign-up rather than a customer (ADR-0100). Only the exception is
- * marked; a verified owner carries nothing.
- */
-const NOT_VERIFIED: Mark = {
-  glyph: "○",
-  tone: "warn",
-  label: "Email not verified",
-};
-
-/** The State as a pill in its plain words; "None" stays a plain word. */
-function StateValue({ state }: { state: OperatorState }) {
-  const mark = stateMarkOf(state);
-  return mark ? <StatusPill mark={mark} /> : <>{stateLabelOf(state)}</>;
-}
-
-function stateMarkOf(state: OperatorState): Mark | null {
-  const label = stateLabelOf(state);
-  switch (state.kind) {
-    case "paid":
-      return { glyph: "●", tone: "ok", label };
-    case "trial":
-      return { glyph: "●", tone: "info", label };
-    case "ends":
-    case "moves-to-starter":
-      return { glyph: "○", tone: "warn", label };
-    case "payment-failing":
-      return { glyph: "✕", tone: "bad", label };
-    case "suspended":
-      return SUSPENDED;
-    case "lapsed":
-      return { glyph: "⊘", tone: "mute", label };
-    case "none":
-      return null;
-  }
-}
-
-/**
- * The Plan (ADR-0059): "Paid by <Paying Organization>" for an Attached
- * Organization, "Business, pays for N" for a Paying one, else its plan.
- */
-function planCellOf(row: OperatorOrganization): string {
-  if (row.paidBy) return `Paid by ${row.paidBy.name}`;
-  const plan = planLabelOf(row.plan);
-  return row.attached.length > 0
-    ? `${plan}, pays for ${row.attached.length}`
-    : plan;
-}
-
-/** Starter, Business, Enterprise, or None. */
-function planLabelOf(plan: OperatorPlan | null): string {
-  if (!plan) return "None";
-  return plan === "enterprise" ? "Enterprise" : PLAN_LABELS[plan];
-}
-
-/** The State in plain words, never a Stripe status. */
-function stateLabelOf(state: OperatorState): string {
-  switch (state.kind) {
-    case "trial":
-      return `Trial, ends ${formatDay(state.endsAt)}`;
-    case "ends":
-      return `Ends on ${formatDay(state.endsAt)}`;
-    case "moves-to-starter":
-      return `Moves to Starter on ${formatDay(state.on)}`;
-    case "paid":
-      return "Paid";
-    case "payment-failing":
-      return "Payment failing";
-    case "lapsed":
-      return "Lapsed";
-    case "suspended":
-      return "Suspended";
-    case "none":
-      return "None";
-  }
-}
-
-/**
- * What it holds against what it may hold. An Attached Organization's is its
- * own share against its Paying Organization's whole pool, "2 of Acme's 10";
- * a Paying Organization's counts are already the whole pool's.
- */
-function usedOf(row: OperatorOrganization, count: OperatorCount): string {
-  return row.paidBy
-    ? `${count.used} of ${row.paidBy.name}'s ${count.allowed}`
-    : `${count.used} of ${count.allowed}`;
 }
