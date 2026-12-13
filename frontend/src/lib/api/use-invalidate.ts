@@ -32,6 +32,15 @@ export function useInvalidate() {
       queryClient.invalidateQueries({ queryKey });
 
     /**
+     * Every Organization's detail page on the Operator page (#253): each
+     * Operator write is recorded in an Organization's audit log, so it shows
+     * in that one's Operator history, and a write that knows only a report,
+     * a Bought Server or a setting cannot name it. The detail pages sit
+     * under the list's prefix, so the list is read again too.
+     */
+    const operatorHistory = () => invalidate(keys.operatorOrganizations());
+
+    /**
      * Every Project config this Organization has read: a console Save
      * on a Cloudgate-kept config rewrites its text, and a Service write knows
      * its Service, not its Project.
@@ -879,14 +888,17 @@ export function useInvalidate() {
         ]),
 
       /**
-       * An Operator changed the Server markup or the margin floor: the
-       * Bought Servers section, its settings and flags (one prefix), and
-       * the buy page's prices, which the markup makes.
+       * An Operator changed the Server markup or the margin floor, repriced
+       * Bought Servers or deleted a machine nothing owns: the Bought Servers
+       * section, its settings and flags (one prefix), the buy page's prices,
+       * which the markup makes, and the Operator history of whichever
+       * Organization it was recorded on.
        */
       operatorBoughtServers: () =>
         Promise.all([
           invalidate(keys.operatorBoughtServers()),
           invalidate(keys.boughtServers.catalogue(organizationId)),
+          operatorHistory(),
         ]),
 
       /**
@@ -897,17 +909,26 @@ export function useInvalidate() {
       operatorOrganization: (id: string) =>
         invalidate(keys.operatorOrganization(id)),
 
-      /** An Operator forwarded or closed an abuse report (#1401). */
-      operatorAbuseReports: () => invalidate(keys.operatorAbuseReports()),
+      /**
+       * An Operator forwarded or closed an abuse report (#1401): the open
+       * reports, and the Operator history of the Organization it names.
+       */
+      operatorAbuseReports: () =>
+        Promise.all([
+          invalidate(keys.operatorAbuseReports()),
+          operatorHistory(),
+        ]),
 
       /**
        * An Operator powered a Bought Server off or on (#1401): the Bought
-       * Servers section, and the Servers in case it is the Operator's own.
+       * Servers section, the Servers in case it is the Operator's own, and
+       * the Operator history of the Organization that owns it.
        */
       operatorPower: () =>
         Promise.all([
           invalidate(keys.operatorBoughtServers()),
           invalidate(keys.servers.all(organizationId)),
+          operatorHistory(),
         ]),
     };
   }, [queryClient, organizationId]);
