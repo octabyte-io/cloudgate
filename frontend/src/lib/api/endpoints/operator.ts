@@ -69,6 +69,20 @@ export type OperatorOrganizationDetail = OperatorOrganization & {
   usage: OperatorUsage;
   /** Every person member, never an Agent; newest last sign-in first. */
   people: OperatorOrganizationPerson[];
+  /** Every Operator write on it, newest first. */
+  history: OperatorHistoryEntry[];
+};
+
+/** One Operator write on the Organization, from its own audit log. */
+export type OperatorHistoryEntry = {
+  id: string;
+  at: string;
+  /** The Operator's sign-in address when they wrote it. */
+  operatorEmail: string;
+  /** The write: `suspendOrganization`, `liftSuspension`, `setEnterprise`… */
+  type: string;
+  /** What the write carried (a reason, counts, a report). */
+  detail: Record<string, unknown>;
 };
 
 /** Its billing dates and its Stripe customer. */

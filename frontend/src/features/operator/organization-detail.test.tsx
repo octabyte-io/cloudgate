@@ -141,6 +141,7 @@ const HOPPER: OperatorOrganizationDetail = {
       lastSignInAt: "2026-12-12T15:21:00.000Z",
     },
   ],
+  history: [],
 };
 
 const WU: OperatorOrganizationDetail = {
@@ -717,5 +718,94 @@ describe("OrganizationDetail: Enterprise and its counts", () => {
         "It and the 2 Organizations it pays for have 5 together. Fewer refuses only the next one in any of them; nothing stops.",
       ),
     ).toBeDefined();
+  });
+});
+
+describe("OrganizationDetail: Operator history", () => {
+  /** Each entry of the history card: what was done, then by whom and the reason. */
+  async function historyEntries(): Promise<string[]> {
+    const card = await screen.findByRole("region", {
+      name: "Operator history",
+    });
+    return within(card)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent ?? "");
+  }
+
+  it("lists every Operator write newest first, with the Operator, when, and the reason or detail", async () => {
+    asOperatorOn({
+      ...HOPPER,
+      history: [
+        {
+          id: "h4",
+          at: "2026-12-09T10:00:00.000Z",
+          operatorEmail: "sam@octabyte.example",
+          type: "liftSuspension",
+          detail: {},
+        },
+        {
+          id: "h3",
+          at: "2026-12-08T09:00:00.000Z",
+          operatorEmail: "ops@octabyte.example",
+          type: "suspendOrganization",
+          detail: { reason: "Crypto mining after two warnings." },
+        },
+        {
+          id: "h2",
+          at: "2026-12-07T18:20:00.000Z",
+          operatorEmail: "ops@octabyte.example",
+          type: "powerOffBoughtServer",
+          detail: {
+            serverId: "bs-1",
+            serverName: "web-1",
+            reason: "Mining traffic reported by the provider.",
+          },
+        },
+        {
+          id: "h1",
+          at: "2026-01-04T12:00:00.000Z",
+          operatorEmail: "sam@octabyte.example",
+          type: "setEnterprise",
+          detail: { enterprise: true, servers: 25, cloudEnvironments: 15 },
+        },
+      ],
+    });
+    renderDetail("org-hopper");
+
+    const entries = await historyEntries();
+    expect(entries).toHaveLength(4);
+    expect(entries[0]).toContain("Lifted the suspension");
+    expect(entries[0]).toContain("sam@octabyte.example");
+    expect(entries[1]).toContain("Suspended");
+    expect(entries[1]).toContain("ops@octabyte.example");
+    expect(entries[1]).toContain("Crypto mining after two warnings.");
+    expect(entries[2]).toContain("Powered off a Bought Server");
+    expect(entries[2]).toContain(
+      "web-1 · Mining traffic reported by the provider.",
+    );
+    expect(entries[3]).toContain("Set Enterprise");
+    expect(entries[3]).toContain("25 Servers · 15 Cloud Environments");
+    const when = within(
+      await screen.findByRole("region", { name: "Operator history" }),
+    ).getAllByRole("time");
+    expect(when.map((t) => t.getAttribute("datetime"))).toEqual([
+      "2026-12-09T10:00:00.000Z",
+      "2026-12-08T09:00:00.000Z",
+      "2026-12-07T18:20:00.000Z",
+      "2026-01-04T12:00:00.000Z",
+    ]);
+  });
+
+  it("says no Operator has acted on an Organization none has", async () => {
+    asOperatorOn(HOPPER);
+    renderDetail("org-hopper");
+
+    const card = await screen.findByRole("region", {
+      name: "Operator history",
+    });
+    expect(
+      within(card).getByText("No Operator has acted on this Organization."),
+    ).toBeDefined();
+    expect(within(card).queryByRole("listitem")).toBeNull();
   });
 });
