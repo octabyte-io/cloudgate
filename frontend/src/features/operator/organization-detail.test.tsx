@@ -796,6 +796,76 @@ describe("OrganizationDetail: Operator history", () => {
     ]);
   });
 
+  it("words every Operator write, the Instance organization's pricing and machine writes included", async () => {
+    const entry = (
+      id: string,
+      type: string,
+      detail: Record<string, unknown>,
+    ) => ({
+      id,
+      at: "2026-12-09T10:00:00.000Z",
+      operatorEmail: "ops@octabyte.example",
+      type,
+      detail,
+    });
+    asOperatorOn({
+      ...HOPPER,
+      history: [
+        entry("h1", "setServerMarkup", { from: 20, to: 25 }),
+        entry("h2", "setMarginFloor", { from: 10, to: 15 }),
+        entry("h3", "deleteOrphanMachine", {
+          providerServerId: 4711,
+          name: "cg-web-1",
+          location: "hel1",
+          labels: {},
+          machineDeleted: true,
+          volumeIds: [],
+          primaryIpIds: [],
+        }),
+        entry("h4", "closeAbuseReport", { abuseReportId: "ar-1" }),
+        entry("h5", "powerOnBoughtServer", {
+          serverId: "bs-1",
+          serverName: "web-1",
+        }),
+        entry("h6", "repriceBoughtServers", {
+          servers: [
+            {
+              id: "bs-1",
+              name: "web-1",
+              fromMonthlyCents: 1499,
+              toMonthlyCents: 1599,
+            },
+          ],
+        }),
+        entry("h7", "forwardAbuseReport", { report: "Port scanning." }),
+      ],
+    });
+    renderDetail("org-hopper");
+
+    const entries = await historyEntries();
+    expect(entries[0]).toContain("Changed the Server markup");
+    expect(entries[0]).toContain("20% → 25%");
+    expect(entries[1]).toContain("Changed the margin floor");
+    expect(entries[1]).toContain("10% → 15%");
+    expect(entries[2]).toContain("Deleted a machine nothing owns");
+    expect(entries[2]).toContain("cg-web-1 · hel1");
+    expect(entries[3]).toContain("Closed an abuse report");
+    expect(entries[4]).toContain("Powered on a Bought Server");
+    expect(entries[5]).toContain("Repriced Bought Servers");
+    expect(entries[6]).toContain("Forwarded an abuse report");
+    for (const raw of [
+      "setServerMarkup",
+      "setMarginFloor",
+      "deleteOrphanMachine",
+      "closeAbuseReport",
+      "powerOnBoughtServer",
+      "repriceBoughtServers",
+      "forwardAbuseReport",
+    ]) {
+      expect(entries.join("\n")).not.toContain(raw);
+    }
+  });
+
   it("says no Operator has acted on an Organization none has", async () => {
     asOperatorOn(HOPPER);
     renderDetail("org-hopper");

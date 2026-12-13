@@ -13,14 +13,18 @@ type HistoryLine = { act: string; detail: string | null };
 const text = (value: unknown): string | null =>
   typeof value === "string" && value.trim() !== "" ? value : null;
 
+const percent = (value: unknown): string => `${Number(value)}%`;
+
 const joined = (...parts: Array<string | null>): string | null =>
   parts.filter((part) => part !== null).join(" · ") || null;
 
 /**
  * The write as an Operator reads it. The types and the detail each carries
- * are `OperatorService.recordWrite`'s callers' (suspend, lift, Enterprise,
- * abuse report, power off and on, reprice); one this does not know reads as
- * its type, so a new write still shows up rather than vanishing.
+ * are every `OperatorService.recordWrite` caller's: suspend, lift,
+ * Enterprise, abuse report, power off and on, reprice, and the Instance
+ * organization's own (Server markup, margin floor, deleting a machine
+ * nothing owns). A type added later without words here still reads as its
+ * type, so it shows up rather than vanishing.
  */
 export function historyLine({
   type,
@@ -65,6 +69,21 @@ export function historyLine({
               `${text(server.name) ?? "A Bought Server"} ${formatMoney(Number(server.fromMonthlyCents), "usd")} → ${formatMoney(Number(server.toMonthlyCents), "usd")}/mo`,
           ),
         ),
+      };
+    case "setServerMarkup":
+      return {
+        act: "Changed the Server markup",
+        detail: `${percent(detail.from)} → ${percent(detail.to)}`,
+      };
+    case "setMarginFloor":
+      return {
+        act: "Changed the margin floor",
+        detail: `${percent(detail.from)} → ${percent(detail.to)}`,
+      };
+    case "deleteOrphanMachine":
+      return {
+        act: "Deleted a machine nothing owns",
+        detail: joined(text(detail.name), text(detail.location)),
       };
     default:
       return { act: type, detail: null };
