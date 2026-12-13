@@ -6,7 +6,17 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { addDays } from 'date-fns';
-import { and, asc, count, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  eq,
+  inArray,
+  isNull,
+  max,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { user } from '../auth/auth.schema';
 import { assertNotPaidByAnother } from '../cloud/billing/attached-refusals';
 import { allowanceOf } from '../cloud/billing/billing-allowance';
@@ -107,6 +117,18 @@ export interface OperatorOrganizationView {
   createdAt: Date;
   /** The owner's sign-in address. */
   ownerEmail: string;
+  /** The owner's first and last name; '' when they gave none. */
+  ownerName: string;
+  /**
+   * Whether the owner confirmed their address: false is a Hosted sign-up
+   * nobody confirmed, which tells an abandoned sign-up from a customer.
+   */
+  ownerEmailVerified: boolean;
+  /**
+   * The Organization's **Last sign-in** (ADR-0100): the newest of its
+   * people's, never an Agent's; null when none of them has one recorded.
+   */
+  lastSignInAt: Date | null;
   /** People only: an Agent's member row is not counted. */
   memberCount: number;
   /**
@@ -203,6 +225,7 @@ export class OperatorService {
       .select({
         organizationId: member.organizationId,
         count: count().as('people_count'),
+        lastSignInAt: max(user.lastSignInAt).as('people_last_sign_in_at'),
       })
       .from(member)
       .innerJoin(user, eq(user.id, member.userId))
@@ -216,6 +239,9 @@ export class OperatorService {
         name: organization.name,
         createdAt: organization.createdAt,
         ownerEmail: user.email,
+        ownerName: sql<string>`trim(${user.firstName} || ' ' || ${user.lastName})`,
+        ownerEmailVerified: user.emailVerified,
+        lastSignInAt: people.lastSignInAt,
         memberCount: people.count,
         payingId: payingOrganizationIdSql,
         paidBy: organization.paidByOrganizationId,
@@ -273,6 +299,9 @@ export class OperatorService {
         name: row.name,
         createdAt: row.createdAt,
         ownerEmail: row.ownerEmail,
+        ownerName: row.ownerName,
+        ownerEmailVerified: row.ownerEmailVerified,
+        lastSignInAt: row.lastSignInAt ?? null,
         memberCount: row.memberCount ?? 0,
         plan: operatorPlanOf(factsOf(payer ?? row)),
         state: row.paidBy
