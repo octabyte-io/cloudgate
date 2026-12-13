@@ -73,11 +73,11 @@ function stateMarkOf(state: OperatorState): Mark | null {
 }
 
 /**
- * The Plan (ADR-0059): "Paid by <Paying Organization>" for an Attached
- * Organization, "Business, pays for N" for a Paying one, else its plan.
+ * The Plan (ADR-0059): "Business, pays for N" for a Paying Organization,
+ * else its plan; an Attached one's is its payer's, and the list's "Paid by"
+ * chip by its name says whose.
  */
 export function planCellOf(row: OperatorOrganization): string {
-  if (row.paidBy) return `Paid by ${row.paidBy.name}`;
   const plan = planLabelOf(row.plan);
   return row.attached.length > 0
     ? `${plan}, pays for ${row.attached.length}`

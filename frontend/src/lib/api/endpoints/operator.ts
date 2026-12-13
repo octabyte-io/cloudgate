@@ -34,6 +34,11 @@ export type OperatorOrganization = {
   lastSignInAt: string | null;
   /** People only; an Agent is not counted. */
   memberCount: number;
+  /**
+   * Every person member's name and email, what the list's search matches;
+   * newest Last sign-in first, never an Agent.
+   */
+  people: OperatorListedPerson[];
   /** The plan it holds now — Enterprise included — or null for None. */
   plan: OperatorPlan | null;
   /** Where it stands, from Cloudgate's own records, never a Stripe status. */
@@ -59,12 +64,19 @@ export type OperatorOrganization = {
   attached: OperatorNamedOrganization[];
 };
 
+/** A person member as the list carries them: only what its search matches. */
+export type OperatorListedPerson = {
+  /** First and last name; "" when they gave none. */
+  name: string;
+  email: string;
+};
+
 /**
  * `operator-organization.service.ts` — one Organization as its detail page
- * reads it (ADR-0100): the list's facts, then one group per card. Account
- * facts only.
+ * reads it (ADR-0100): the list's facts, then one group per card, its people
+ * in full. Account facts only.
  */
-export type OperatorOrganizationDetail = OperatorOrganization & {
+export type OperatorOrganizationDetail = Omit<OperatorOrganization, "people"> & {
   billing: OperatorBilling;
   usage: OperatorUsage;
   /** Every person member, never an Agent; newest last sign-in first. */
