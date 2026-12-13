@@ -1451,7 +1451,18 @@ const createAuthWith = (
           // post-transaction, so on sign-up this executes after the owner
           // bootstrap above (a before-hook would still see an empty member
           // table).
+          //
+          // It is also where the person's **Last sign-in** is written
+          // (ADR-0100): every sign-in method (password, SSO, the confirmation
+          // link) ends in a new session, and an ordinary request never makes
+          // one, so this is the one write. An Agent never reaches it: `before`
+          // refuses it the session.
           after: async (createdSession) => {
+            await db
+              .update(schema.user)
+              .set({ lastSignInAt: createdSession.createdAt })
+              .where(eq(schema.user.id, createdSession.userId));
+
             const memberships = await db
               .select({
                 organizationId: schema.member.organizationId,

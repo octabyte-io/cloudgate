@@ -49,6 +49,11 @@ export const user = pgTable('user', {
   trustedOrigins: text('trustedOrigins').array(),
   // A person or an Agent — see `userKind` above.
   kind: userKind('kind').notNull().default('human'),
+  // When their newest session started (ADR-0100), written by the
+  // `session.create.after` hook in auth.config.ts and never on an ordinary
+  // request. Null until they first sign in after it shipped, and always for
+  // an Agent, which is refused every session.
+  lastSignInAt: timestamp('last_sign_in_at', { precision: 3 }),
 });
 
 export const account = pgTable('account', {
