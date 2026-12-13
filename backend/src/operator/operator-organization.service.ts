@@ -53,7 +53,10 @@ export interface OperatorBillingView {
    */
   deletesOn: Date | null;
   stripeCustomerId: string | null;
-  /** The read-only link to that customer in Stripe's dashboard, or null. */
+  /**
+   * The read-only link to that customer in Stripe's dashboard; null without
+   * one, and always for an Enterprise or Attached Organization.
+   */
   stripeCustomerUrl: string | null;
 }
 
@@ -160,7 +163,7 @@ export class OperatorOrganization {
   ): Promise<OperatorOrganizationDetail> {
     const view = await this.operator.organizationView(ctx, organizationId);
     const [billing, usage, people, history] = await Promise.all([
-      this.billingOf(organizationId),
+      this.billingOf(view),
       this.usageOf(organizationId),
       this.peopleOf(organizationId),
       this.historyOf(organizationId),
@@ -224,8 +227,13 @@ export class OperatorOrganization {
     }));
   }
 
+  /**
+   * Its billing dates and Stripe customer. No Stripe link for an Enterprise
+   * or an Attached Organization, which Stripe does not bill, even when a
+   * `stripeCustomerId` is left from a subscription it held before.
+   */
   private async billingOf(
-    organizationId: string,
+    view: OperatorOrganizationView,
   ): Promise<OperatorBillingView> {
     const [row] = await this.db
       .select({
@@ -241,9 +249,10 @@ export class OperatorOrganization {
         suspendedAt: subscription.suspendedAt,
       })
       .from(subscription)
-      .where(eq(subscription.organizationId, organizationId))
+      .where(eq(subscription.organizationId, view.id))
       .limit(1);
     const stripeCustomerId = row?.stripeCustomerId ?? null;
+    const billedByStripe = !view.enterprise && view.paidBy === null;
     return {
       trialStartedAt: row?.trialEndsAt ? row.firstSubscribedAt : null,
       trialEndsAt: row?.trialEndsAt ?? null,
@@ -251,10 +260,12 @@ export class OperatorOrganization {
       addOns: row?.addOns ?? 0,
       deletesOn: row && !row.suspendedAt ? deletionDueAt(row) : null,
       stripeCustomerId,
-      stripeCustomerUrl: stripeCustomerUrlOf(
-        this.config.get<string>('STRIPE_SECRET_KEY'),
-        stripeCustomerId,
-      ),
+      stripeCustomerUrl: billedByStripe
+        ? stripeCustomerUrlOf(
+            this.config.get<string>('STRIPE_SECRET_KEY'),
+            stripeCustomerId,
+          )
+        : null,
     };
   }
 

@@ -94,6 +94,7 @@ interface Detail {
     joinedAt: string;
     lastSignInAt: string | null;
   }>;
+  enterprise: boolean;
   paidBy: { id: string; name: string } | null;
   attached: Array<{ id: string; name: string }>;
   [fact: string]: unknown;
@@ -353,6 +354,39 @@ describe('The Operator Organization detail (e2e)', () => {
         stripeCustomerId: null,
         stripeCustomerUrl: null,
       });
+    });
+
+    it('gives no Stripe link to an Enterprise Organization, even with a Stripe customer left from before', async () => {
+      await ctx.db.insert(subscription).values({
+        organizationId: grace.organizationId,
+        stripeCustomerId: 'cus_before_enterprise',
+        enterprise: true,
+        enterpriseServers: 10,
+        enterpriseCloudEnvironments: 5,
+        firstEnterpriseAt: new Date(),
+      });
+
+      const { billing, enterprise } = await detailOf(grace.organizationId);
+
+      expect(enterprise).toBe(true);
+      expect(billing.stripeCustomerUrl).toBeNull();
+    });
+
+    it('gives no Stripe link to an Attached Organization, even with a Stripe customer left from before', async () => {
+      await ctx.db
+        .update(organization)
+        .set({ paidByOrganizationId: grace.organizationId })
+        .where(eq(organization.id, lin.organizationId));
+      await ctx.db.insert(subscription).values({
+        organizationId: lin.organizationId,
+        stripeCustomerId: 'cus_before_attached',
+        firstAttachedAt: new Date(),
+      });
+
+      const { billing, paidBy } = await detailOf(lin.organizationId);
+
+      expect(paidBy).toMatchObject({ id: grace.organizationId });
+      expect(billing.stripeCustomerUrl).toBeNull();
     });
 
     it('gives a lapsed Organization the day it is deleted, and none while it is suspended', async () => {
