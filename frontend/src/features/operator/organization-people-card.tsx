@@ -91,7 +91,9 @@ export function PeopleCard({
     <Card aria-label="People">
       <Card.Header
         title="People"
-        sub={`${people.length} ${people.length === 1 ? "person" : "people"}. Agents are not listed.`}
+        // Person members only: an Agent is a member too, but has no
+        // email, sign-in or 2FA to show, so it is left out (ADR-0100).
+        sub={`${people.length} ${people.length === 1 ? "person" : "people"} in this Organization.`}
         headingLevel={2}
       />
       <Card.Body flush>

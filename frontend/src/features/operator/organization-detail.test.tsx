@@ -397,7 +397,7 @@ describe("OrganizationDetail", () => {
 
     const people = await screen.findByRole("region", { name: "People" });
     expect(
-      within(people).getByText("3 people. Agents are not listed."),
+      within(people).getByText("3 people in this Organization."),
     ).toBeDefined();
     const table = within(people).getByRole("table", {
       name: "People in this Organization",
