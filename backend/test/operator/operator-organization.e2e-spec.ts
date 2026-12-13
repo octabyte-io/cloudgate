@@ -3,10 +3,11 @@
 import { useHostedMode } from '../utils/hosted-mode';
 useHostedMode();
 
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import request from 'supertest';
 import { App } from 'supertest/types';
 
+import { account, user } from '../../src/auth/auth.schema';
 import {
   boughtServer,
   boughtServerLine,
@@ -20,7 +21,10 @@ import {
 } from '../../src/db/schema';
 import { InstanceMode } from '../../src/instance-mode/instance-mode.service';
 import { MailService } from '../../src/mail/mail.service';
-import { organization } from '../../src/organizations/organizations.schema';
+import {
+  member,
+  organization,
+} from '../../src/organizations/organizations.schema';
 import { fakeStripe } from '../utils/fake-stripe';
 import {
   HOSTED_STAFF,
@@ -40,7 +44,7 @@ const OPERATOR_REFUSAL =
   'Only an owner or admin of the Instance organization can use the Operator page';
 
 /** What the detail adds to the list's facts, in groups later tickets add to. */
-const DETAIL_GROUPS = ['billing', 'usage'];
+const DETAIL_GROUPS = ['billing', 'usage', 'people'];
 
 const BILLING_FIELDS = [
   'addOns',
@@ -75,6 +79,17 @@ interface Detail {
       monthlyCents: number;
     }>;
   };
+  people: Array<{
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    emailVerified: boolean;
+    twoFactorEnabled: boolean;
+    signInMethods: string[];
+    joinedAt: string;
+    lastSignInAt: string | null;
+  }>;
   paidBy: { id: string; name: string } | null;
   attached: Array<{ id: string; name: string }>;
   [fact: string]: unknown;
@@ -377,6 +392,134 @@ describe('The Operator Organization detail (e2e)', () => {
         paidBy: null,
         attached: [{ id: lin.organizationId, name: 'Wu Contracting' }],
       });
+    });
+
+    it('lists every person with their role, email verified, sign-in method, 2FA, join date and last sign-in, newest sign-in first, and never an Agent', async () => {
+      const ida = await signUpMember(http, grace.cookie, {
+        email: 'ida@example.com',
+        name: 'Ida Rhodes',
+        role: 'admin',
+      });
+      const agent = await request(http)
+        .post('/agents')
+        .set('Cookie', grace.cookie)
+        .send({ name: 'deploy-bot' });
+      expect(agent.status).toBe(201);
+      const agentId = (agent.body as { agent: { id: string } }).agent.id;
+      // Arrangement only: fixed facts to read back, and an Agent row that
+      // somehow carries the newest sign-in of all.
+      await ctx.db
+        .update(user)
+        .set({ lastSignInAt: new Date('2026-12-10T08:12:00.000Z') })
+        .where(eq(user.id, grace.id));
+      await ctx.db
+        .update(user)
+        .set({
+          lastSignInAt: new Date('2026-12-12T15:21:00.000Z'),
+          twoFactorEnabled: true,
+          emailVerified: false,
+        })
+        .where(eq(user.id, ida.id));
+      await ctx.db
+        .update(user)
+        .set({ lastSignInAt: new Date('2026-12-13T06:58:00.000Z') })
+        .where(eq(user.id, agentId));
+      await ctx.db
+        .update(member)
+        .set({ createdAt: new Date('2026-10-01T09:00:00.000Z') })
+        .where(eq(member.userId, grace.id));
+      await ctx.db
+        .update(member)
+        .set({ createdAt: new Date('2026-11-02T09:00:00.000Z') })
+        .where(
+          and(
+            eq(member.userId, ida.id),
+            eq(member.organizationId, grace.organizationId),
+          ),
+        );
+
+      const { people } = await detailOf(grace.organizationId);
+
+      expect(people).toEqual([
+        {
+          id: ida.id,
+          name: 'Ida Rhodes',
+          email: 'ida@example.com',
+          role: 'admin',
+          emailVerified: false,
+          twoFactorEnabled: true,
+          signInMethods: ['password'],
+          joinedAt: '2026-11-02T09:00:00.000Z',
+          lastSignInAt: '2026-12-12T15:21:00.000Z',
+        },
+        {
+          id: grace.id,
+          name: 'Grace Hopper',
+          email: 'grace@example.com',
+          role: 'owner',
+          emailVerified: true,
+          twoFactorEnabled: false,
+          signInMethods: ['password'],
+          joinedAt: '2026-10-01T09:00:00.000Z',
+          lastSignInAt: '2026-12-10T08:12:00.000Z',
+        },
+      ]);
+      expect(JSON.stringify(people)).not.toContain(agentId);
+    });
+
+    it("reads a person's sign-in method from their account rows, and lists one who never signed in last", async () => {
+      // Arrangement only: a person who signs in through their Organization's
+      // SSO provider and has no password, and one with both.
+      const [ada] = await ctx.db
+        .insert(user)
+        .values({
+          firstName: 'Ada',
+          lastName: 'Lovelace',
+          email: 'ada@example.com',
+          emailVerified: true,
+          updatedAt: new Date(),
+        })
+        .returning({ id: user.id });
+      await ctx.db.insert(member).values({
+        organizationId: grace.organizationId,
+        userId: ada.id,
+        role: 'member',
+        createdAt: new Date('2026-11-05T09:00:00.000Z'),
+      });
+      const now = new Date();
+      await ctx.db.insert(account).values([
+        {
+          providerId: 'hopper-okta',
+          accountId: 'okta|ada',
+          userId: ada.id,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          providerId: 'hopper-okta',
+          accountId: 'okta|grace',
+          userId: grace.id,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ]);
+
+      const { people } = await detailOf(grace.organizationId);
+
+      expect(
+        people.map(({ email, signInMethods, lastSignInAt }) => ({
+          email,
+          signInMethods,
+          signedIn: lastSignInAt !== null,
+        })),
+      ).toEqual([
+        {
+          email: 'grace@example.com',
+          signInMethods: ['password', 'sso'],
+          signedIn: true,
+        },
+        { email: 'ada@example.com', signInMethods: ['sso'], signedIn: false },
+      ]);
     });
 
     it('shows nothing from inside a Project: no Server address, Project, Environment or Cloud account', async () => {

@@ -1,6 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { and, asc, count, eq, notInArray, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  notInArray,
+  sql,
+} from 'drizzle-orm';
+import { account, user } from '../auth/auth.schema';
 import { subscription } from '../cloud/billing/billing.schema';
 import { deletionDueAt } from '../cloud/billing/lapse-clock';
 import {
@@ -11,6 +21,7 @@ import {
 } from '../db/schema';
 import { DRIZZLE } from '../db/drizzle.module';
 import type { DrizzleDB } from '../db/drizzle.module';
+import { member } from '../organizations/organizations.schema';
 import { OperatorService } from './operator.service';
 import type { OperatorCtx, OperatorOrganizationView } from './operator.service';
 import { stripeCustomerUrlOf } from './stripe-dashboard';
@@ -64,12 +75,42 @@ export interface OperatorUsageView {
 }
 
 /**
+ * How a person signs in, from their `account` rows: `password` for
+ * better-auth's own credential row, `sso` for a row an SSO provider made.
+ */
+export type OperatorSignInMethod = 'password' | 'sso';
+
+/** better-auth's `providerId` on the account row that holds a password. */
+const PASSWORD_PROVIDER = 'credential';
+
+/** One person member, never an Agent: account facts only (ADR-0100). */
+export interface OperatorOrganizationPerson {
+  /** Their `user.id`. */
+  id: string;
+  /** First and last name; '' when they gave none. */
+  name: string;
+  email: string;
+  /** Their role in this Organization: owner, admin, member or a custom one. */
+  role: string;
+  emailVerified: boolean;
+  twoFactorEnabled: boolean;
+  /** Password first; empty for a person with no way to sign in. */
+  signInMethods: OperatorSignInMethod[];
+  /** When they became a member of this Organization. */
+  joinedAt: Date;
+  /** Their **Last sign-in**, or null: "Not recorded yet". */
+  lastSignInAt: Date | null;
+}
+
+/**
  * One Organization as its detail page reads it (ADR-0100): the list's facts,
  * then one group per card. Account facts only.
  */
 export interface OperatorOrganizationDetail extends OperatorOrganizationView {
   billing: OperatorBillingView;
   usage: OperatorUsageView;
+  /** Newest Last sign-in first, those with none last. */
+  people: OperatorOrganizationPerson[];
 }
 
 /**
@@ -91,11 +132,68 @@ export class OperatorOrganization {
     organizationId: string,
   ): Promise<OperatorOrganizationDetail> {
     const view = await this.operator.organizationView(ctx, organizationId);
-    const [billing, usage] = await Promise.all([
+    const [billing, usage, people] = await Promise.all([
       this.billingOf(organizationId),
       this.usageOf(organizationId),
+      this.peopleOf(organizationId),
     ]);
-    return { ...view, billing, usage };
+    return { ...view, billing, usage, people };
+  }
+
+  private async peopleOf(
+    organizationId: string,
+  ): Promise<OperatorOrganizationPerson[]> {
+    const rows = await this.db
+      .select({
+        id: user.id,
+        name: sql<string>`trim(${user.firstName} || ' ' || ${user.lastName})`,
+        email: user.email,
+        role: member.role,
+        emailVerified: user.emailVerified,
+        twoFactorEnabled: user.twoFactorEnabled,
+        joinedAt: member.createdAt,
+        lastSignInAt: user.lastSignInAt,
+      })
+      .from(member)
+      .innerJoin(user, eq(user.id, member.userId))
+      .where(
+        and(eq(member.organizationId, organizationId), eq(user.kind, 'human')),
+      )
+      .orderBy(
+        sql`${desc(user.lastSignInAt)} nulls last`,
+        asc(member.createdAt),
+        asc(user.id),
+      );
+    if (rows.length === 0) return [];
+
+    const accounts = await this.db
+      .selectDistinct({
+        userId: account.userId,
+        providerId: account.providerId,
+      })
+      .from(account)
+      .where(
+        inArray(
+          account.userId,
+          rows.map((row) => row.id),
+        ),
+      );
+    const methodsOf = (userId: string): OperatorSignInMethod[] => {
+      const held = accounts.filter((row) => row.userId === userId);
+      const methods: OperatorSignInMethod[] = [];
+      if (held.some((row) => row.providerId === PASSWORD_PROVIDER)) {
+        methods.push('password');
+      }
+      if (held.some((row) => row.providerId !== PASSWORD_PROVIDER)) {
+        methods.push('sso');
+      }
+      return methods;
+    };
+    return rows.map((row) => ({
+      ...row,
+      twoFactorEnabled: row.twoFactorEnabled ?? false,
+      signInMethods: methodsOf(row.id),
+    }));
   }
 
   private async billingOf(
