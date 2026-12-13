@@ -6,7 +6,18 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { addDays } from 'date-fns';
-import { and, asc, count, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  eq,
+  inArray,
+  isNull,
+  max,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { user } from '../auth/auth.schema';
 import { assertNotPaidByAnother } from '../cloud/billing/attached-refusals';
 import { allowanceOf } from '../cloud/billing/billing-allowance';
@@ -96,6 +107,13 @@ export interface CountView {
   allowed: number;
 }
 
+/** A person member as the list carries them: only what the search matches. */
+export interface OperatorListedPerson {
+  /** First and last name; '' when they gave none. */
+  name: string;
+  email: string;
+}
+
 /**
  * One Organization as the Operator page lists it — its account facts and
  * nothing from inside a Project (ADR-0050): no Service, env value, log,
@@ -107,8 +125,25 @@ export interface OperatorOrganizationView {
   createdAt: Date;
   /** The owner's sign-in address. */
   ownerEmail: string;
+  /** The owner's first and last name; '' when they gave none. */
+  ownerName: string;
+  /**
+   * Whether the owner confirmed their address: false is a Hosted sign-up
+   * nobody confirmed, which tells an abandoned sign-up from a customer.
+   */
+  ownerEmailVerified: boolean;
+  /**
+   * The Organization's **Last sign-in** (ADR-0100): the newest of its
+   * people's, never an Agent's; null when none of them has one recorded.
+   */
+  lastSignInAt: Date | null;
   /** People only: an Agent's member row is not counted. */
   memberCount: number;
+  /**
+   * Every person member's name and email, what the list's search matches
+   * (spec #249): newest Last sign-in first, never an Agent.
+   */
+  people: OperatorListedPerson[];
   /**
    * Starter, Business or Enterprise as it holds one now, or null for None:
    * never Stripe's status verbatim.
@@ -164,6 +199,121 @@ function factsOf(
   };
 }
 
+/** The joined rows the list facts are made from, oldest first. */
+function organizationRows(db: DrizzleDB, where?: SQL) {
+  const people = db
+    .select({
+      organizationId: member.organizationId,
+      count: count().as('people_count'),
+      lastSignInAt: max(user.lastSignInAt).as('people_last_sign_in_at'),
+      // The detail read's order, so its richer `people` matches this one.
+      people: sql<OperatorListedPerson[]>`json_agg(json_build_object(
+        'name', trim(${user.firstName} || ' ' || ${user.lastName}),
+        'email', ${user.email}
+      ) order by ${user.lastSignInAt} desc nulls last, ${member.createdAt}, ${user.id})`.as(
+        'people_people',
+      ),
+    })
+    .from(member)
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(eq(user.kind, 'human'))
+    .groupBy(member.organizationId)
+    .as('people');
+
+  return db
+    .select({
+      id: organization.id,
+      name: organization.name,
+      createdAt: organization.createdAt,
+      ownerEmail: user.email,
+      ownerName: sql<string>`trim(${user.firstName} || ' ' || ${user.lastName})`,
+      ownerEmailVerified: user.emailVerified,
+      lastSignInAt: people.lastSignInAt,
+      memberCount: people.count,
+      people: people.people,
+      payingId: payingOrganizationIdSql,
+      paidBy: organization.paidByOrganizationId,
+      billed: subscription.organizationId,
+      plan: subscription.plan,
+      status: subscription.status,
+      stripeSubscriptionId: subscription.stripeSubscriptionId,
+      trialEndsAt: subscription.trialEndsAt,
+      cancelAt: subscription.cancelAt,
+      stripeScheduleId: subscription.stripeScheduleId,
+      downgradeAt: subscription.downgradeAt,
+      lapsedAt: subscription.lapsedAt,
+      firstSubscribedAt: subscription.firstSubscribedAt,
+      firstEnterpriseAt: subscription.firstEnterpriseAt,
+      firstAttachedAt: subscription.firstAttachedAt,
+      enterprise: subscription.enterprise,
+      suspendedAt: subscription.suspendedAt,
+      suspendedReason: subscription.suspendedReason,
+    })
+    .from(organization)
+    .innerJoin(user, eq(user.id, organization.ownerId))
+    .leftJoin(people, eq(people.organizationId, organization.id))
+    .leftJoin(subscription, eq(subscription.organizationId, organization.id))
+    .where(where)
+    .orderBy(asc(organization.createdAt), asc(organization.id));
+}
+
+type OrganizationRow = Awaited<ReturnType<typeof organizationRows>>[number];
+
+/**
+ * One row's list facts. `pool` is its Paying Organization's, and `byId`
+ * holds at least the rows it names: its payer, and whom it pays for.
+ */
+function viewOf(
+  row: OrganizationRow,
+  pool: Pool | undefined,
+  byId: ReadonlyMap<string, OrganizationRow>,
+): OperatorOrganizationView {
+  const named = (id: string): NamedOrganization => ({
+    id,
+    name: byId.get(id)?.name ?? '',
+  });
+  const allowance = pool?.allowance ?? allowanceOf(null);
+  const payer = row.paidBy ? byId.get(row.paidBy) : undefined;
+  // An Attached row counts its own share against the whole pool's
+  // allowance; a Paying row, or one paying for itself, the whole pool.
+  const usage = !pool
+    ? NO_USAGE
+    : row.paidBy
+      ? shareOf(pool, row.id)
+      : pool.usage;
+  return {
+    id: row.id,
+    name: row.name,
+    createdAt: row.createdAt,
+    ownerEmail: row.ownerEmail,
+    ownerName: row.ownerName,
+    ownerEmailVerified: row.ownerEmailVerified,
+    lastSignInAt: row.lastSignInAt ?? null,
+    memberCount: row.memberCount ?? 0,
+    people: row.people ?? [],
+    plan: operatorPlanOf(factsOf(payer ?? row)),
+    state: row.paidBy
+      ? attachedStateOf(factsOf(row), payer ? factsOf(payer) : null)
+      : operatorStateOf(factsOf(row)),
+    trialUsed: row.paidBy !== null || trialUsedOf(row),
+    servers: { used: usage.servers, allowed: allowance.servers },
+    cloudEnvironments: {
+      used: usage.cloudEnvironments,
+      allowed: allowance.cloudEnvironments,
+    },
+    enterprise: row.enterprise ?? false,
+    suspension: row.suspendedAt
+      ? { reason: row.suspendedReason ?? '', suspendedAt: row.suspendedAt }
+      : null,
+    paidBy: row.paidBy ? named(row.paidBy) : null,
+    attached: row.paidBy
+      ? []
+      : (pool?.shares ?? [])
+          .filter((share) => share.organizationId !== row.id)
+          .map((share) => named(share.organizationId)),
+  };
+}
+
 /**
  * The Operator page's reads (ADR-0050). Hosted only: on a Self-hosted
  * instance every route here answers 404, as if it did not exist. An Operator
@@ -198,48 +348,7 @@ export class OperatorService {
     ctx: OperatorCtx,
   ): Promise<OperatorOrganizationView[]> {
     await this.assertOperator(ctx);
-
-    const people = this.db
-      .select({
-        organizationId: member.organizationId,
-        count: count().as('people_count'),
-      })
-      .from(member)
-      .innerJoin(user, eq(user.id, member.userId))
-      .where(eq(user.kind, 'human'))
-      .groupBy(member.organizationId)
-      .as('people');
-
-    const rows = await this.db
-      .select({
-        id: organization.id,
-        name: organization.name,
-        createdAt: organization.createdAt,
-        ownerEmail: user.email,
-        memberCount: people.count,
-        payingId: payingOrganizationIdSql,
-        paidBy: organization.paidByOrganizationId,
-        billed: subscription.organizationId,
-        plan: subscription.plan,
-        status: subscription.status,
-        stripeSubscriptionId: subscription.stripeSubscriptionId,
-        trialEndsAt: subscription.trialEndsAt,
-        cancelAt: subscription.cancelAt,
-        stripeScheduleId: subscription.stripeScheduleId,
-        downgradeAt: subscription.downgradeAt,
-        lapsedAt: subscription.lapsedAt,
-        firstSubscribedAt: subscription.firstSubscribedAt,
-        firstEnterpriseAt: subscription.firstEnterpriseAt,
-        firstAttachedAt: subscription.firstAttachedAt,
-        enterprise: subscription.enterprise,
-        suspendedAt: subscription.suspendedAt,
-        suspendedReason: subscription.suspendedReason,
-      })
-      .from(organization)
-      .innerJoin(user, eq(user.id, organization.ownerId))
-      .leftJoin(people, eq(people.organizationId, organization.id))
-      .leftJoin(subscription, eq(subscription.organizationId, organization.id))
-      .orderBy(asc(organization.createdAt), asc(organization.id));
+    const rows = await organizationRows(this.db);
 
     // One pool per Paying Organization, read once however many Organizations
     // are on it: the counts the page shows are the counts check's own.
@@ -252,53 +361,38 @@ export class OperatorService {
       ),
     );
     const byId = new Map(rows.map((row) => [row.id, row]));
-    const named = (id: string): NamedOrganization => ({
-      id,
-      name: byId.get(id)?.name ?? '',
-    });
+    return rows.map((row) => viewOf(row, pools.get(row.payingId), byId));
+  }
 
-    return rows.map((row) => {
-      const pool = pools.get(row.payingId);
-      const allowance = pool?.allowance ?? allowanceOf(null);
-      const payer = row.paidBy ? byId.get(row.paidBy) : undefined;
-      // An Attached row counts its own share against the whole pool's
-      // allowance; a Paying row, or one paying for itself, the whole pool.
-      const usage = !pool
-        ? NO_USAGE
-        : row.paidBy
-          ? shareOf(pool, row.id)
-          : pool.usage;
-      return {
-        id: row.id,
-        name: row.name,
-        createdAt: row.createdAt,
-        ownerEmail: row.ownerEmail,
-        memberCount: row.memberCount ?? 0,
-        plan: operatorPlanOf(factsOf(payer ?? row)),
-        state: row.paidBy
-          ? attachedStateOf(factsOf(row), payer ? factsOf(payer) : null)
-          : operatorStateOf(factsOf(row)),
-        trialUsed: row.paidBy !== null || trialUsedOf(row),
-        servers: { used: usage.servers, allowed: allowance.servers },
-        cloudEnvironments: {
-          used: usage.cloudEnvironments,
-          allowed: allowance.cloudEnvironments,
-        },
-        enterprise: row.enterprise ?? false,
-        suspension: row.suspendedAt
-          ? {
-              reason: row.suspendedReason ?? '',
-              suspendedAt: row.suspendedAt,
-            }
-          : null,
-        paidBy: row.paidBy ? named(row.paidBy) : null,
-        attached: row.paidBy
-          ? []
-          : (pool?.shares ?? [])
-              .filter((share) => share.organizationId !== row.id)
-              .map((share) => named(share.organizationId)),
-      };
-    });
+  /**
+   * One Organization's list facts, exactly as {@link listOrganizations} gives
+   * its row, or 404: what the detail page starts from. Reads only its own
+   * row, its pool, and the rows of the Organizations it names.
+   */
+  async organizationView(
+    ctx: OperatorCtx,
+    organizationId: string,
+  ): Promise<OperatorOrganizationView> {
+    await this.assertOperator(ctx);
+    const [row] = await organizationRows(
+      this.db,
+      eq(organization.id, organizationId),
+    );
+    if (!row) throw new NotFoundException('Organization not found');
+
+    const pool = await poolOf(this.db, row.payingId);
+    const named = [
+      ...new Set([
+        ...(row.paidBy ? [row.paidBy] : []),
+        ...pool.shares.map((share) => share.organizationId),
+      ]),
+    ].filter((id) => id !== row.id);
+    const others =
+      named.length > 0
+        ? await organizationRows(this.db, inArray(organization.id, named))
+        : [];
+    const byId = new Map([row, ...others].map((each) => [each.id, each]));
+    return viewOf(row, pool, byId);
   }
 
   /**

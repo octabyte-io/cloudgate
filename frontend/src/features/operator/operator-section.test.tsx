@@ -10,7 +10,6 @@ import {
 import { Component } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError } from "@/lib/api/api-error";
 import { formatDay } from "@/lib/api/endpoints/billing";
 import type { OperatorOrganization } from "@/lib/api/endpoints/operator";
 
@@ -20,9 +19,6 @@ const mode = vi.hoisted(() => ({
 const api = vi.hoisted(() => ({
   access: vi.fn(),
   organizations: vi.fn(),
-  suspend: vi.fn(),
-  lift: vi.fn(),
-  setEnterprise: vi.fn(),
   // The Bought Servers section under the list; its own tests are
   // `bought-servers-section.test.tsx`.
   boughtServers: vi.fn(() =>
@@ -43,9 +39,9 @@ const api = vi.hoisted(() => ({
     }),
   ),
 }));
-// The abuse actions (#1401): the open reports between the two sections, and
-// Forward abuse report on each row. The reports' own tests are
-// `abuse-reports.test.tsx`.
+// The open abuse reports (#1401) between the two sections; their own tests
+// are `abuse-reports.test.tsx`, and Forward abuse report is on the detail
+// page (`organization-detail.test.tsx`).
 const abuseApi = vi.hoisted(() => ({
   reports: vi.fn(() => Promise.resolve([])),
   forward: vi.fn(),
@@ -82,10 +78,6 @@ afterEach(() => {
   cleanup();
   api.access.mockReset();
   api.organizations.mockReset();
-  api.suspend.mockReset();
-  api.lift.mockReset();
-  api.setEnterprise.mockReset();
-  abuseApi.forward.mockReset();
   invalidated.mockReset();
   mode.current = { data: "hosted", isPending: false };
 });
@@ -95,7 +87,14 @@ const HOPPER: OperatorOrganization = {
   name: "Hopper Labs",
   createdAt: "2026-10-01T09:00:00.000Z",
   ownerEmail: "grace@example.com",
+  ownerName: "Grace Hopper",
+  ownerEmailVerified: true,
+  lastSignInAt: "2026-12-10T08:12:00.000Z",
   memberCount: 2,
+  people: [
+    { name: "Ida Rhodes", email: "ida@hopper.test" },
+    { name: "Grace Hopper", email: "grace@example.com" },
+  ],
   plan: "business",
   state: { kind: "payment-failing" },
   trialUsed: true,
@@ -112,7 +111,11 @@ const WU: OperatorOrganization = {
   name: "Wu Contracting",
   createdAt: "2026-10-02T09:00:00.000Z",
   ownerEmail: "lin@example.com",
+  ownerName: "Lin Wu",
+  ownerEmailVerified: true,
+  lastSignInAt: "2026-11-01T08:00:00.000Z",
   memberCount: 1,
+  people: [{ name: "Lin Wu", email: "lin@example.com" }],
   plan: "enterprise",
   state: { kind: "suspended" },
   trialUsed: true,
@@ -126,6 +129,13 @@ const WU: OperatorOrganization = {
   paidBy: null,
   attached: [],
 };
+
+function org(
+  name: string,
+  fields: Partial<OperatorOrganization> = {},
+): OperatorOrganization {
+  return { ...HOPPER, id: `org-${name}`, name, ...fields };
+}
 
 function wrapper({ children }: { children: React.ReactNode }) {
   const client = new QueryClient({
@@ -162,17 +172,57 @@ function renderSection(): { notFound: () => boolean } {
   return { notFound: () => thrown };
 }
 
-/** The value under an account fact's name, on one Organization's entry. */
-function factOf(row: HTMLElement, term: string): string | undefined {
-  const value = row.querySelector(`[data-fact="${term}"] dd`);
-  if (!value) return undefined;
-  // A State pill's glyph is decoration (aria-hidden); the word is the State.
-  const copy = value.cloneNode(true) as HTMLElement;
+/** Lists these Organizations to an Operator and waits for the table. */
+async function listed(...organizations: OperatorOrganization[]) {
+  api.access.mockResolvedValue({ operator: true });
+  api.organizations.mockResolvedValue(organizations);
+  renderSection();
+  return screen.findByRole("table", { name: "Organizations on this instance" });
+}
+
+/** The words a cell reads, without a pill's decorative glyph. */
+function wordsOf(cell: Element): string {
+  const copy = cell.cloneNode(true) as HTMLElement;
   copy
     .querySelectorAll('[aria-hidden="true"]')
     .forEach((mark) => mark.remove());
-  return copy.textContent ?? undefined;
+  return copy.textContent ?? "";
 }
+
+/** The Organizations' names, top to bottom, as the table orders them. */
+function namesIn(table: HTMLElement): string[] {
+  return within(table)
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => within(row).getAllByRole("link")[0].textContent ?? "");
+}
+
+/** One Organization's cell under a column's head. */
+function cellOf(table: HTMLElement, name: string, head: string): Element {
+  const heads = within(table)
+    .getAllByRole("columnheader")
+    .map((th) => th.textContent);
+  const column = heads.indexOf(head);
+  expect(column, `no "${head}" column`).toBeGreaterThanOrEqual(0);
+  const row = within(table).getByRole("link", { name }).closest("tr");
+  expect(row).not.toBeNull();
+  return within(row as HTMLElement).getAllByRole("cell")[column];
+}
+
+const sortBy = (head: string) =>
+  fireEvent.click(screen.getByRole("button", { name: head }));
+
+const search = (text: string) =>
+  fireEvent.change(screen.getByLabelText("Search Organizations"), {
+    target: { value: text },
+  });
+
+const show = (filter: RegExp | string) =>
+  fireEvent.click(
+    within(screen.getByRole("group", { name: "Show" })).getByRole("button", {
+      name: filter,
+    }),
+  );
 
 /**
  * The Operator page in the console (ADR-0050): only on the Hosted
@@ -180,35 +230,71 @@ function factOf(row: HTMLElement, term: string): string | undefined {
  * and a Self-hosted console never even asks.
  */
 describe("OperatorSection", () => {
-  it("lists every Organization's account facts for an Operator", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([HOPPER, WU]);
+  it("lists every Organization's account facts in a table for an Operator", async () => {
+    const table = await listed(HOPPER, WU);
 
-    renderSection();
-
-    const table = await screen.findByRole("list", {
-      name: "Organizations on this instance",
-    });
-    const hopper = within(table).getByText("Hopper Labs").closest("li");
-    expect(hopper).not.toBeNull();
-    const cells = within(hopper as HTMLElement);
-    expect(cells.getByText("grace@example.com")).toBeDefined();
-    expect(cells.getByText("Business")).toBeDefined();
-    expect(cells.getByText("Payment failing")).toBeDefined();
-    expect(cells.getByText("2 of 4")).toBeDefined();
-    expect(cells.getByText("1 of 4")).toBeDefined();
-    // Not Enterprise: no chip by its name.
     expect(
-      (hopper as HTMLElement).querySelector('[data-slot="chip"]'),
-    ).toBeNull();
-
-    const wu = within(
-      within(table).getByText("Wu Contracting").closest("li") as HTMLElement,
+      within(table)
+        .getAllByRole("columnheader")
+        .map((th) => th.textContent),
+    ).toEqual([
+      "Organization",
+      "State",
+      "Plan",
+      "Owner email",
+      "Last sign-in",
+      "Servers",
+      "Created",
+    ]);
+    const hopper = cellOf(table, "Hopper Labs", "Organization");
+    expect(
+      within(hopper as HTMLElement).getByText("grace@example.com"),
+    ).toBeDefined();
+    // Not Enterprise, not Attached: no chip by its name.
+    expect(hopper.querySelector('[data-slot="chip"]')).toBeNull();
+    expect(wordsOf(cellOf(table, "Hopper Labs", "State"))).toBe(
+      "Payment failing",
     );
-    // The chip by its name, its Plan, and the button.
-    expect(wu.getAllByText("Enterprise")).toHaveLength(3);
-    expect(wu.getByText("0 of 10")).toBeDefined();
-    expect(wu.getByText("Yes")).toBeDefined();
+    expect(wordsOf(cellOf(table, "Hopper Labs", "Plan"))).toBe("Business");
+    expect(wordsOf(cellOf(table, "Hopper Labs", "Owner email"))).toBe(
+      "Verified",
+    );
+    expect(wordsOf(cellOf(table, "Hopper Labs", "Servers"))).toBe("2 of 4");
+    expect(
+      cellOf(table, "Hopper Labs", "Created")
+        .querySelector("time")
+        ?.getAttribute("dateTime"),
+    ).toBe("2026-10-01T09:00:00.000Z");
+
+    const wu = cellOf(table, "Wu Contracting", "Organization");
+    expect(within(wu as HTMLElement).getByText("Enterprise")).toBeDefined();
+    expect(wordsOf(cellOf(table, "Wu Contracting", "Plan"))).toBe("Enterprise");
+    expect(wordsOf(cellOf(table, "Wu Contracting", "State"))).toBe("Suspended");
+    expect(wordsOf(cellOf(table, "Wu Contracting", "Servers"))).toBe("0 of 10");
+  });
+
+  it('shows each Organization\'s Last sign-in, and "Not recorded yet" where it has none', async () => {
+    const table = await listed(HOPPER, { ...WU, lastSignInAt: null });
+
+    expect(
+      cellOf(table, "Hopper Labs", "Last sign-in")
+        .querySelector("time")
+        ?.getAttribute("dateTime"),
+    ).toBe("2026-12-10T08:12:00.000Z");
+    expect(wordsOf(cellOf(table, "Wu Contracting", "Last sign-in"))).toBe(
+      "Not recorded yet",
+    );
+  });
+
+  it("marks an owner whose email is not verified, and no other", async () => {
+    const table = await listed(HOPPER, { ...WU, ownerEmailVerified: false });
+
+    expect(wordsOf(cellOf(table, "Wu Contracting", "Owner email"))).toBe(
+      "Email not verified",
+    );
+    expect(wordsOf(cellOf(table, "Hopper Labs", "Owner email"))).toBe(
+      "Verified",
+    );
   });
 
   it("is not found for a person who is not an Operator, and lists nothing", async () => {
@@ -229,592 +315,361 @@ describe("OperatorSection", () => {
     expect(api.access).not.toHaveBeenCalled();
     expect(api.organizations).not.toHaveBeenCalled();
   });
+
+  it("stacks each Organization into label and value rows on a phone", async () => {
+    // jsdom lays nothing out, so the table container reports what a phone
+    // did: a table wider than its card (`data-table.test.tsx`).
+    const at = (scroll: number, client: number) => ({
+      scrollWidth: scroll,
+      clientWidth: client,
+    });
+    for (const key of ["scrollWidth", "clientWidth"] as const) {
+      Object.defineProperty(HTMLElement.prototype, key, {
+        configurable: true,
+        get(this: HTMLElement) {
+          return this.dataset.slot === "table-container"
+            ? at(900, 358)[key]
+            : 0;
+        },
+      });
+    }
+    try {
+      api.access.mockResolvedValue({ operator: true });
+      api.organizations.mockResolvedValue([HOPPER]);
+      renderSection();
+
+      const stack = await screen.findByRole("list", {
+        name: "Organizations on this instance",
+      });
+      expect(screen.queryByRole("table")).toBeNull();
+      const item = stack.querySelector("li") as HTMLElement;
+      expect(
+        within(item).getByRole("link", { name: "Hopper Labs" }),
+      ).toBeDefined();
+      expect(
+        [...item.querySelectorAll("dt")].map((dt) => dt.textContent),
+      ).toEqual([
+        "State",
+        "Plan",
+        "Owner email",
+        "Last sign-in",
+        "Servers",
+        "Created",
+      ]);
+    } finally {
+      // The widths are `Element.prototype`'s, so the override is the only
+      // own property here: dropping it puts jsdom's back.
+      for (const key of ["scrollWidth", "clientWidth"]) {
+        Reflect.deleteProperty(HTMLElement.prototype, key);
+      }
+    }
+  });
 });
 
-describe("OperatorSection: Plan, State and Trial used", () => {
+describe("OperatorSection: sort", () => {
+  const ADA = org("Ada Corp", {
+    lastSignInAt: "2026-12-01T10:00:00.000Z",
+    servers: { used: 3, allowed: 4 },
+    createdAt: "2026-09-01T09:00:00.000Z",
+  });
+  const CERN = org("Cern Group", {
+    lastSignInAt: null,
+    servers: { used: 1, allowed: 4 },
+    createdAt: "2026-11-01T09:00:00.000Z",
+  });
+  const BYTE = org("Byte Works", {
+    lastSignInAt: "2026-12-12T10:00:00.000Z",
+    servers: { used: 7, allowed: 10 },
+    createdAt: "2026-10-01T09:00:00.000Z",
+  });
+
+  it("orders by Last sign-in, newest first, with none recorded last", async () => {
+    const table = await listed(ADA, CERN, BYTE);
+
+    expect(namesIn(table)).toEqual(["Byte Works", "Ada Corp", "Cern Group"]);
+    expect(
+      within(table)
+        .getByRole("columnheader", { name: "Last sign-in" })
+        .getAttribute("aria-sort"),
+    ).toBe("descending");
+  });
+
+  it("sorts by name", async () => {
+    const table = await listed(CERN, ADA, BYTE);
+
+    sortBy("Organization");
+    expect(namesIn(table)).toEqual(["Ada Corp", "Byte Works", "Cern Group"]);
+    sortBy("Organization");
+    expect(namesIn(table)).toEqual(["Cern Group", "Byte Works", "Ada Corp"]);
+  });
+
+  it("sorts by Servers", async () => {
+    const table = await listed(ADA, CERN, BYTE);
+
+    sortBy("Servers");
+    expect(namesIn(table)).toEqual(["Cern Group", "Ada Corp", "Byte Works"]);
+  });
+
+  it("sorts by Created", async () => {
+    const table = await listed(CERN, BYTE, ADA);
+
+    sortBy("Created");
+    expect(namesIn(table)).toEqual(["Ada Corp", "Byte Works", "Cern Group"]);
+  });
+
+  it("sorts by Last sign-in, oldest first, on a second click", async () => {
+    const table = await listed(ADA, CERN, BYTE);
+
+    sortBy("Last sign-in");
+    expect(namesIn(table)).toEqual(["Cern Group", "Ada Corp", "Byte Works"]);
+  });
+});
+
+describe("OperatorSection: search", () => {
+  it("finds an Organization by a person's email who is not its owner", async () => {
+    const table = await listed(HOPPER, WU);
+
+    search("ida@hopper");
+
+    expect(namesIn(table)).toEqual(["Hopper Labs"]);
+    expect(screen.getByText("1 of 2")).toBeDefined();
+  });
+
+  it("finds an Organization by a person's name, its own name, or its owner's email", async () => {
+    const table = await listed(HOPPER, WU);
+
+    search("ida rhodes");
+    expect(namesIn(table)).toEqual(["Hopper Labs"]);
+    search("WU CONTR");
+    expect(namesIn(table)).toEqual(["Wu Contracting"]);
+    search("lin@example");
+    expect(namesIn(table)).toEqual(["Wu Contracting"]);
+    search("");
+    expect(namesIn(table)).toEqual(["Hopper Labs", "Wu Contracting"]);
+    expect(screen.getByText("2 Organizations")).toBeDefined();
+  });
+
+  it("says so when no Organization matches", async () => {
+    await listed(HOPPER, WU);
+
+    search("nobody@nowhere.test");
+
+    expect(
+      screen.getByText(
+        "No Organization or person in one matches “nobody@nowhere.test”.",
+      ),
+    ).toBeDefined();
+  });
+});
+
+describe("OperatorSection: filter", () => {
+  const TRIALING = org("Trialing", {
+    state: { kind: "trial", endsAt: "2026-12-20T09:00:00.000Z" },
+  });
+  const PAYING = org("Paying", { state: { kind: "paid" } });
+  const ENDING = org("Ending", {
+    state: { kind: "ends", endsAt: "2026-12-20T09:00:00.000Z" },
+  });
+  const FAILING = org("Failing", { state: { kind: "payment-failing" } });
+  const LAPSED = org("Lapsed", { plan: null, state: { kind: "lapsed" } });
+  const SUSPENDED = org("Suspended", { state: { kind: "suspended" } });
+  const UNVERIFIED = org("Unverified", {
+    plan: null,
+    state: { kind: "none" },
+    ownerEmailVerified: false,
+  });
+  const ALL = [
+    TRIALING,
+    PAYING,
+    ENDING,
+    FAILING,
+    LAPSED,
+    SUSPENDED,
+    UNVERIFIED,
+  ];
+  const sorted = (names: string[]) => [...names].sort();
+
+  it("shows all of them at first", async () => {
+    const table = await listed(...ALL);
+
+    expect(sorted(namesIn(table))).toEqual(sorted(ALL.map((o) => o.name)));
+    expect(
+      within(screen.getByRole("group", { name: "Show" }))
+        .getByRole("button", { name: "All" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+  });
+
+  it("narrows to the Organizations on a free trial", async () => {
+    const table = await listed(...ALL);
+
+    show("Trial");
+
+    expect(namesIn(table)).toEqual(["Trialing"]);
+  });
+
+  it("narrows to the Organizations paying for their plan", async () => {
+    const table = await listed(...ALL);
+
+    show("Paid");
+
+    expect(sorted(namesIn(table))).toEqual(["Ending", "Paying"]);
+  });
+
+  it("counts and narrows to those needing attention: payment failing, lapsed, suspended, or an unverified owner", async () => {
+    const table = await listed(...ALL);
+
+    expect(
+      within(screen.getByRole("group", { name: "Show" })).getByRole("button", {
+        name: "Needs attention (4)",
+      }),
+    ).toBeDefined();
+    show(/Needs attention/);
+
+    expect(sorted(namesIn(table))).toEqual([
+      "Failing",
+      "Lapsed",
+      "Suspended",
+      "Unverified",
+    ]);
+  });
+
+  it("applies the search within the filter", async () => {
+    const table = await listed(
+      ...ALL,
+      org("Quiet Trial", {
+        state: { kind: "trial", endsAt: "2026-12-20T09:00:00.000Z" },
+        people: [{ name: "Alan Turing", email: "alan@quiet.test" }],
+      }),
+    );
+
+    show("Trial");
+    search("alan@");
+
+    expect(namesIn(table)).toEqual(["Quiet Trial"]);
+  });
+});
+
+describe("OperatorSection: Plan and State in plain words", () => {
   const ENDS = "2026-12-05T09:00:00.000Z";
   const day = formatDay(ENDS);
 
-  function org(
-    name: string,
-    fields: Partial<OperatorOrganization>,
-  ): OperatorOrganization {
-    return { ...HOPPER, id: `org-${name}`, name, ...fields };
-  }
-
-  it.each<[string, Partial<OperatorOrganization>, string, string, string]>([
-    [
-      "Fresh",
-      { plan: null, state: { kind: "none" }, trialUsed: false },
-      "None",
-      "None",
-      "No",
-    ],
+  it.each<[string, Partial<OperatorOrganization>, string, string]>([
+    ["Fresh", { plan: null, state: { kind: "none" } }, "None", "None"],
     [
       "Trialing",
       { state: { kind: "trial", endsAt: ENDS } },
       "Business",
       `Trial, ends ${day}`,
-      "Yes",
     ],
-    [
-      "Paying",
-      { plan: "starter", state: { kind: "paid" } },
-      "Starter",
-      "Paid",
-      "Yes",
-    ],
+    ["Paying", { plan: "starter", state: { kind: "paid" } }, "Starter", "Paid"],
     [
       "Failing",
       { state: { kind: "payment-failing" } },
       "Business",
       "Payment failing",
-      "Yes",
     ],
     [
       "Ending",
       { state: { kind: "ends", endsAt: ENDS } },
       "Business",
       `Ends on ${day}`,
-      "Yes",
     ],
     [
       "Moving",
       { state: { kind: "moves-to-starter", on: ENDS } },
       "Business",
       `Moves to Starter on ${day}`,
-      "Yes",
     ],
-    [
-      "Gone",
-      { plan: null, state: { kind: "lapsed" } },
-      "None",
-      "Lapsed",
-      "Yes",
-    ],
-  ])(
-    "shows %s in plain words",
-    async (name, fields, plan, state, trialUsed) => {
-      api.access.mockResolvedValue({ operator: true });
-      api.organizations.mockResolvedValue([org(name, fields)]);
-      renderSection();
+    ["Gone", { plan: null, state: { kind: "lapsed" } }, "None", "Lapsed"],
+  ])("shows %s in plain words", async (name, fields, plan, state) => {
+    const table = await listed(org(name, fields));
 
-      const list = await screen.findByRole("list", {
-        name: "Organizations on this instance",
-      });
-      const row = within(list).getByText(name).closest("li") as HTMLElement;
-      const cellUnder = (term: string) => factOf(row, term);
-      expect(cellUnder("Plan")).toBe(plan);
-      expect(cellUnder("State")).toBe(state);
-      expect(cellUnder("Trial used")).toBe(trialUsed);
-      expect(row.textContent).not.toMatch(/past_due|trialing|canceled/);
-    },
-  );
-});
-
-describe("OperatorSection: suspend and lift", () => {
-  async function rowOf(name: string) {
-    const table = await screen.findByRole("list", {
-      name: "Organizations on this instance",
-    });
-    return within(within(table).getByText(name).closest("li") as HTMLElement);
-  }
-
-  it("shows a suspension and its reason on the row", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([HOPPER, WU]);
-    renderSection();
-
-    const wu = await rowOf("Wu Contracting");
-    // The State, and the chip beside the reason.
-    expect(wu.getAllByText("Suspended")).toHaveLength(2);
-    expect(wu.getByText("Crypto mining against the terms")).toBeDefined();
-    expect(wu.getByRole("button", { name: "Lift suspension" })).toBeDefined();
-    const hopper = await rowOf("Hopper Labs");
-    expect(hopper.queryByText("Suspended")).toBeNull();
-    expect(
-      hopper.queryByRole("button", { name: "Lift suspension" }),
-    ).toBeNull();
-  });
-
-  it("suspends with the reason typed, and asks for one first", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([HOPPER, WU]);
-    api.suspend.mockResolvedValue({
-      reason: "Phishing pages",
-      suspendedAt: "2026-11-04T09:00:00.000Z",
-    });
-    renderSection();
-
-    fireEvent.click(
-      (await rowOf("Hopper Labs")).getByRole("button", { name: "Suspend" }),
-    );
-    const dialog = await screen.findByRole("dialog");
-    const confirm = within(dialog).getByRole("button", {
-      name: "Suspend Organization",
-    });
-    fireEvent.click(confirm);
-    expect(
-      await within(dialog).findByText("Give the reason the customer will see"),
-    ).toBeDefined();
-    expect(api.suspend).not.toHaveBeenCalled();
-
-    fireEvent.change(within(dialog).getByLabelText(/Reason/), {
-      target: { value: "  Phishing pages " },
-    });
-    fireEvent.click(confirm);
-
-    await waitFor(() =>
-      expect(api.suspend).toHaveBeenCalledWith("org-hopper", "Phishing pages"),
-    );
-    await waitFor(() => expect(invalidated).toHaveBeenCalled());
-  });
-
-  it("shows the backend's refusal in the dialog", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([HOPPER]);
-    api.suspend.mockRejectedValue(
-      new ApiError(409, "The Instance organization cannot be suspended"),
-    );
-    renderSection();
-
-    fireEvent.click(
-      (await rowOf("Hopper Labs")).getByRole("button", { name: "Suspend" }),
-    );
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText(/Reason/), {
-      target: { value: "Abuse" },
-    });
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "Suspend Organization" }),
-    );
-
-    expect(
-      await within(dialog).findByText(
-        /The Instance organization cannot be suspended/,
-      ),
-    ).toBeDefined();
-  });
-
-  it("lifts a suspension", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([WU]);
-    api.lift.mockResolvedValue(undefined);
-    renderSection();
-
-    fireEvent.click(
-      (await rowOf("Wu Contracting")).getByRole("button", {
-        name: "Lift suspension",
-      }),
-    );
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "Lift suspension" }),
-    );
-
-    await waitFor(() => expect(api.lift).toHaveBeenCalledWith("org-wu"));
+    expect(wordsOf(cellOf(table, name, "Plan"))).toBe(plan);
+    expect(wordsOf(cellOf(table, name, "State"))).toBe(state);
+    expect(table.textContent).not.toMatch(/past_due|trialing|canceled/);
   });
 });
 
-describe("OperatorSection: Forward abuse report", () => {
-  async function rowOf(name: string) {
-    const table = await screen.findByRole("list", {
-      name: "Organizations on this instance",
-    });
-    return within(within(table).getByText(name).closest("li") as HTMLElement);
-  }
+describe("OperatorSection: a row opens its detail page", () => {
+  it("links each Organization's name to its detail page", async () => {
+    const table = await listed(HOPPER, WU);
 
-  it("forwards the report typed to the row's Organization, and asks for one first", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([HOPPER]);
-    abuseApi.forward.mockResolvedValue({});
-    renderSection();
-
-    fireEvent.click(
-      (await rowOf("Hopper Labs")).getByRole("button", {
-        name: "Forward abuse report",
-      }),
-    );
-    const dialog = await screen.findByRole("dialog");
-    expect(dialog.textContent).toContain("24 hours to answer");
-    const confirm = within(dialog).getByRole("button", {
-      name: "Forward report",
-    });
-    fireEvent.click(confirm);
     expect(
-      await within(dialog).findByText(
-        "Paste the report the customer should answer",
-      ),
-    ).toBeDefined();
-    expect(abuseApi.forward).not.toHaveBeenCalled();
-
-    fireEvent.change(within(dialog).getByLabelText(/Report/), {
-      target: { value: " Port scan from your Server. " },
-    });
-    fireEvent.click(confirm);
-
-    await waitFor(() =>
-      expect(abuseApi.forward).toHaveBeenCalledWith(
-        "org-hopper",
-        "Port scan from your Server.",
-      ),
-    );
-    await waitFor(() => expect(invalidated).toHaveBeenCalled());
-  });
-});
-
-describe("OperatorSection: Enterprise and its counts", () => {
-  async function openEnterprise(name: string) {
-    const table = await screen.findByRole("list", {
-      name: "Organizations on this instance",
-    });
-    const row = within(
-      within(table).getByText(name).closest("li") as HTMLElement,
-    );
-    fireEvent.click(row.getByRole("button", { name: "Enterprise" }));
-    return screen.findByRole("dialog");
-  }
-
-  it("switches Enterprise on with the counts typed", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([HOPPER]);
-    api.setEnterprise.mockResolvedValue({
-      enterprise: true,
-      servers: 8,
-      cloudEnvironments: 1,
-    });
-    renderSection();
-
-    const dialog = await openEnterprise("Hopper Labs");
-    const toggle = within(dialog).getByRole("switch", { name: /Enterprise/ });
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
-    expect(within(dialog).queryByLabelText("Servers")).toBeNull();
-
-    fireEvent.click(toggle);
-    const servers = within(dialog).getByLabelText("Servers");
-    const clouds = within(dialog).getByLabelText("Cloud Environments");
-    // Starts from what it already uses.
-    expect((servers as HTMLInputElement).value).toBe("2");
-    expect((clouds as HTMLInputElement).value).toBe("1");
-    fireEvent.change(servers, { target: { value: "8" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-
-    await waitFor(() =>
-      expect(api.setEnterprise).toHaveBeenCalledWith("org-hopper", {
-        enterprise: true,
-        servers: 8,
-        cloudEnvironments: 1,
-      }),
-    );
-    await waitFor(() => expect(invalidated).toHaveBeenCalled());
+      within(table)
+        .getByRole("link", { name: "Hopper Labs" })
+        .getAttribute("href"),
+    ).toBe("/settings/operator/organizations/org-hopper");
+    expect(
+      within(table)
+        .getByRole("link", { name: "Wu Contracting" })
+        .getAttribute("href"),
+    ).toBe("/settings/operator/organizations/org-wu");
   });
 
-  it("starts an Enterprise Organization from its agreement's counts and switches it off", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([WU]);
-    api.setEnterprise.mockResolvedValue({
-      enterprise: false,
-      servers: 0,
-      cloudEnvironments: 0,
-    });
-    renderSection();
+  it("offers no write on any row: Suspend, Lift, Enterprise and Forward abuse report are on the detail page", async () => {
+    const table = await listed(HOPPER, WU);
 
-    const dialog = await openEnterprise("Wu Contracting");
-    expect(
-      (within(dialog).getByLabelText("Servers") as HTMLInputElement).value,
-    ).toBe("10");
-    expect(
-      (within(dialog).getByLabelText("Cloud Environments") as HTMLInputElement)
-        .value,
-    ).toBe("5");
-
-    fireEvent.click(within(dialog).getByRole("switch", { name: /Enterprise/ }));
-    expect(within(dialog).queryByLabelText("Servers")).toBeNull();
-    // Off is a lapse, and the switch says so before it is saved.
-    expect(
-      within(dialog).getByText(
-        "Switching it off ends the agreement: the Organization is frozen, its owners and admins are emailed, and it is deleted in 30 days unless it pays for a plan.",
-      ),
-    ).toBeDefined();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-
-    await waitFor(() =>
-      expect(api.setEnterprise).toHaveBeenCalledWith("org-wu", {
-        enterprise: false,
-      }),
-    );
-  });
-
-  it("asks for whole counts before sending anything", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([WU]);
-    renderSection();
-
-    const dialog = await openEnterprise("Wu Contracting");
-    fireEvent.change(within(dialog).getByLabelText("Servers"), {
-      target: { value: "" },
-    });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-
-    expect(
-      await within(dialog).findByText("A whole number, 0 or more"),
-    ).toBeDefined();
-    expect(api.setEnterprise).not.toHaveBeenCalled();
-  });
-
-  it("says before saving that a free trial refuses Enterprise, and shows the refusal", async () => {
-    const endsAt = "2026-12-05T09:00:00.000Z";
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([
-      { ...HOPPER, state: { kind: "trial", endsAt } },
-    ]);
-    api.setEnterprise.mockRejectedValue(
-      new ApiError(
-        409,
-        "Hopper Labs is on a free trial, which charges its card when the trial ends. The trial must end before the Organization can be Enterprise, so it is not billed twice",
-      ),
-    );
-    renderSection();
-
-    const dialog = await openEnterprise("Hopper Labs");
-    fireEvent.click(within(dialog).getByRole("switch", { name: /Enterprise/ }));
-    expect(
-      within(dialog).getByText(
-        `Refused while it is on a free trial: the trial charges its card on ${formatDay(endsAt)}, so it must end first, or the Organization would be billed twice.`,
-      ),
-    ).toBeDefined();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-
-    expect(
-      await within(dialog).findByText(
-        /is on a free trial, which charges its card/,
-      ),
-    ).toBeDefined();
-  });
-
-  it("shows the refusal over an active Stripe subscription in the dialog", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([HOPPER]);
-    api.setEnterprise.mockRejectedValue(
-      new ApiError(
-        409,
-        "Hopper Labs has an active Stripe subscription, which must end before the Organization can be Enterprise so it is not billed twice",
-      ),
-    );
-    renderSection();
-
-    const dialog = await openEnterprise("Hopper Labs");
-    fireEvent.click(within(dialog).getByRole("switch", { name: /Enterprise/ }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-
-    expect(
-      await within(dialog).findByText(/has an active Stripe subscription/),
-    ).toBeDefined();
+    for (const row of within(table).getAllByRole("row").slice(1)) {
+      expect(within(row).queryAllByRole("button")).toHaveLength(0);
+    }
   });
 });
 
 /**
  * Paying and Attached Organizations (ADR-0059): the list stays flat; an
- * Attached row reads "Paid by" with its share of the pool, a Paying row the
- * whole pool and how many it pays for, and the Enterprise and suspension
- * boxes name or count the Attached Organizations. Nothing on the page
+ * Attached row is marked "Paid by" by its name with its share of the pool, a
+ * Paying row the whole pool and how many it pays for. Nothing on the page
  * attaches, detaches or re-points one.
  */
 describe("OperatorSection: Paying and Attached Organizations", () => {
-  const ACME: OperatorOrganization = {
-    ...HOPPER,
-    id: "org-acme",
-    name: "Acme",
+  const ACME = org("Acme", {
     plan: "business",
     state: { kind: "paid" },
     servers: { used: 5, allowed: 10 },
-    cloudEnvironments: { used: 3, allowed: 10 },
     attached: [
       { id: "org-turing", name: "Turing Works" },
       { id: "org-babbage", name: "Babbage & Co" },
     ],
-  };
-  const TURING: OperatorOrganization = {
-    ...HOPPER,
+  });
+  const TURING = org("Turing Works", {
     id: "org-turing",
-    name: "Turing Works",
     plan: "business",
     state: { kind: "paid" },
-    trialUsed: true,
     servers: { used: 2, allowed: 10 },
-    cloudEnvironments: { used: 0, allowed: 10 },
     paidBy: { id: "org-acme", name: "Acme" },
-  };
-  const BABBAGE: OperatorOrganization = {
+  });
+  const BABBAGE = org("Babbage & Co", {
     ...TURING,
     id: "org-babbage",
     name: "Babbage & Co",
     state: { kind: "suspended" },
     servers: { used: 1, allowed: 10 },
-    suspension: {
-      reason: "Spam relay",
-      suspendedAt: "2026-11-01T09:00:00.000Z",
-    },
-  };
-
-  async function cellsOf(name: string) {
-    const list = await screen.findByRole("list", {
-      name: "Organizations on this instance",
-    });
-    const row = within(list).getByText(name).closest("li") as HTMLElement;
-    return (term: string) => factOf(row, term);
-  }
-
-  async function open(name: string, button: string) {
-    const table = await screen.findByRole("list", {
-      name: "Organizations on this instance",
-    });
-    const row = within(
-      within(table).getByText(name).closest("li") as HTMLElement,
-    );
-    fireEvent.click(row.getByRole("button", { name: button }));
-    return screen.findByRole("dialog");
-  }
+  });
 
   it("keeps the list flat, a Paying row with the whole pool and Attached rows with their share", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([ACME, TURING, BABBAGE]);
-    renderSection();
+    const table = await listed(ACME, TURING, BABBAGE);
 
-    const table = await screen.findByRole("list", {
-      name: "Organizations on this instance",
-    });
     // One row each, none nested under another.
-    expect(within(table).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(table).getAllByRole("row")).toHaveLength(4);
 
-    const acme = await cellsOf("Acme");
-    expect(acme("Plan")).toBe("Business, pays for 2");
-    expect(acme("Servers")).toBe("5 of 10");
-    expect(acme("Cloud Environments")).toBe("3 of 10");
+    expect(wordsOf(cellOf(table, "Acme", "Plan"))).toBe("Business, pays for 2");
+    expect(wordsOf(cellOf(table, "Acme", "Servers"))).toBe("5 of 10");
 
-    const turing = await cellsOf("Turing Works");
-    expect(turing("Plan")).toBe("Paid by Acme");
-    expect(turing("State")).toBe("Paid");
-    expect(turing("Trial used")).toBe("Yes");
-    expect(turing("Servers")).toBe("2 of Acme's 10");
-    expect(turing("Cloud Environments")).toBe("0 of Acme's 10");
-
-    const babbage = await cellsOf("Babbage & Co");
-    expect(babbage("Plan")).toBe("Paid by Acme");
-    expect(babbage("State")).toBe("Suspended");
-    expect(babbage("Servers")).toBe("1 of Acme's 10");
-  });
-
-  it("offers only its own writes on every row: nothing attaches, detaches or re-points", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([ACME, TURING, BABBAGE]);
-    renderSection();
-
-    const table = await screen.findByRole("list", {
-      name: "Organizations on this instance",
-    });
-    const names = within(table)
-      .getAllByRole("button")
-      .map((button) => button.textContent)
-      .filter(
-        (name) =>
-          ![
-            "Forward abuse report",
-            "Enterprise",
-            "Suspend",
-            "Lift suspension",
-          ].includes(name ?? ""),
-      );
-    // Nothing else is a button on a row.
-    for (const name of names) {
-      expect(name).not.toMatch(/attach|detach|paid by|pays for|move/i);
-    }
-  });
-
-  it("names every Attached Organization that freezes when Enterprise is turned off, with the same button", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([
-      {
-        ...ACME,
-        plan: "enterprise",
-        enterprise: true,
-        servers: { used: 5, allowed: 8 },
-      },
-    ]);
-    api.setEnterprise.mockResolvedValue({
-      enterprise: false,
-      servers: 0,
-      cloudEnvironments: 0,
-    });
-    renderSection();
-
-    const dialog = await open("Acme", "Enterprise");
-    fireEvent.click(within(dialog).getByRole("switch", { name: /Enterprise/ }));
     expect(
-      within(dialog).getByText(
-        /Its Attached Organizations freeze with it: Turing Works and Babbage & Co\./,
-      ),
+      within(
+        cellOf(table, "Turing Works", "Organization") as HTMLElement,
+      ).getByText("Paid by Acme"),
     ).toBeDefined();
-    expect(within(dialog).queryByRole("textbox")).toBeNull();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-
-    await waitFor(() =>
-      expect(api.setEnterprise).toHaveBeenCalledWith("org-acme", {
-        enterprise: false,
-      }),
+    expect(wordsOf(cellOf(table, "Turing Works", "Plan"))).toBe("Business");
+    expect(wordsOf(cellOf(table, "Turing Works", "State"))).toBe("Paid");
+    expect(wordsOf(cellOf(table, "Turing Works", "Servers"))).toBe(
+      "2 of Acme's 10",
     );
-  });
-
-  it("measures Enterprise counts against the whole pool", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([{ ...ACME, plan: null }]);
-    renderSection();
-
-    const dialog = await open("Acme", "Enterprise");
-    fireEvent.click(within(dialog).getByRole("switch", { name: /Enterprise/ }));
-
-    expect(
-      (within(dialog).getByLabelText("Servers") as HTMLInputElement).value,
-    ).toBe("5");
-    expect(
-      within(dialog).getByText(
-        "It and the 2 Organizations it pays for have 5 together. Fewer refuses only the next one in any of them; nothing stops.",
-      ),
-    ).toBeDefined();
-  });
-
-  it("says suspending a Paying Organization leaves its Attached Organizations running", async () => {
-    api.access.mockResolvedValue({ operator: true });
-    api.organizations.mockResolvedValue([
-      ACME,
-      { ...ACME, id: "org-solo", name: "Solo", attached: [] },
-      {
-        ...ACME,
-        id: "org-one",
-        name: "One Client",
-        attached: [{ id: "org-turing", name: "Turing Works" }],
-      },
-    ]);
-    renderSection();
-
-    let dialog = await open("Acme", "Suspend");
-    expect(
-      within(dialog).getByText(
-        "Its 2 Attached Organizations are not suspended.",
-      ),
-    ).toBeDefined();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-
-    dialog = await open("One Client", "Suspend");
-    expect(
-      within(dialog).getByText("Its 1 Attached Organization is not suspended."),
-    ).toBeDefined();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-
-    dialog = await open("Solo", "Suspend");
-    expect(within(dialog).queryByText(/Attached Organization/)).toBeNull();
+    expect(wordsOf(cellOf(table, "Babbage & Co", "State"))).toBe("Suspended");
+    expect(wordsOf(cellOf(table, "Babbage & Co", "Servers"))).toBe(
+      "1 of Acme's 10",
+    );
   });
 });
 

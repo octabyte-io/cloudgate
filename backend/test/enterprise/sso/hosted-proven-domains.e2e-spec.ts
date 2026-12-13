@@ -420,6 +420,24 @@ describe('Proven domains for SSO on the Hosted instance (e2e)', () => {
       // Confirmed by the sign-in itself: no confirmation email.
       expect(mail.to('newhire@acme.example.com')).toHaveLength(0);
     });
+
+    it("records each SSO sign-in as the person's Last sign-in (ADR-0100)", async () => {
+      const { cookie } = await givenAcmeWithProvider();
+      await prove(cookie, 'acme.example.com');
+
+      const first = await ssoSignIn({ email: 'newhire@acme.example.com' });
+      expect(first.callback?.headers.location).toBe('/dashboard');
+      const [afterFirst] = await usersWithEmail('newhire@acme.example.com');
+      expect(afterFirst.lastSignInAt).not.toBeNull();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      const second = await ssoSignIn({ email: 'newhire@acme.example.com' });
+      expect(second.callback?.headers.location).toBe('/dashboard');
+      const [afterSecond] = await usersWithEmail('newhire@acme.example.com');
+      expect(afterSecond.lastSignInAt!.getTime()).toBeGreaterThan(
+        afterFirst.lastSignInAt!.getTime(),
+      );
+    });
   });
 
   describe('below Business', () => {

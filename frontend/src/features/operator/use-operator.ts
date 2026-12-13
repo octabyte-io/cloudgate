@@ -50,6 +50,19 @@ export function useOperatorOrganizations(enabled: boolean) {
   });
 }
 
+/** One Organization's detail page; asked only for an Operator. */
+export function useOperatorOrganization(
+  organizationId: string,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: keys.operatorOrganization(organizationId),
+    queryFn: () => operatorApi.organization(organizationId),
+    enabled,
+    retry: false,
+  });
+}
+
 /** Suspend an Organization with the reason its members will see. */
 export function useSuspendOrganization() {
   const invalidate = useInvalidate();

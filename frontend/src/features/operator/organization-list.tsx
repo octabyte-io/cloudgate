@@ -1,59 +1,59 @@
 import { useMemo, useState } from "react";
 
 import { Chip } from "@/components/console/chip";
+import { DataTable, type Column } from "@/components/console/data-table";
 import { EmptyState } from "@/components/console/empty-state";
-import { RowTime } from "@/components/console/rows/cells";
+import { RowLink, RowSub, RowTime } from "@/components/console/rows/cells";
 import { SearchInput } from "@/components/console/search-input";
+import { Segmented } from "@/components/console/segmented";
 import { StatusPill } from "@/components/console/status-pill";
-import { Button } from "@/components/ui/button";
-import { formatDay, PLAN_LABELS } from "@/lib/api/endpoints/billing";
-import type {
-  OperatorCount,
-  OperatorOrganization,
-  OperatorPlan,
-  OperatorState,
-} from "@/lib/api/endpoints/operator";
-import type { Mark } from "@/lib/design/status";
+import type { OperatorOrganization } from "@/lib/api/endpoints/operator";
 
-/** Which write the Operator opened, on which Organization. */
-export type Acting = {
-  kind: "suspend" | "lift" | "enterprise" | "abuse";
-  organization: OperatorOrganization;
-};
+import {
+  LastSignIn,
+  NOT_VERIFIED,
+  organizationHref,
+  planCellOf,
+  StateValue,
+  usedOf,
+} from "./organization-facts";
+
+/** The one filter: everything, a free trial, paying, or needing attention. */
+type Filter = "all" | "trial" | "paid" | "attention";
 
 /**
- * Every Organization as one entry: who it is and its standing on the first
- * line, its counts on the second, its writes on the right.
+ * Every Organization as one table row (spec #249, prototype List A): who it
+ * is, its State, Plan, whether its owner confirmed their email, its Last
+ * sign-in, Servers and when it was created. Its name opens its detail page,
+ * where the writes and everything else are (ADR-0100); a row has no buttons.
  *
- * It used to be a twelve-column `DataTable`, which never fitted its card at
- * any width a laptop has, so every row stacked into twelve label and value
- * lines and an Operator scrolled a screen per Organization. The facts are
- * short and few, so they sit side by side here and wrap, and the two that
- * change how the Operator reads the rest (Enterprise and a suspension) sit
- * by the name. The list keeps `created` order, oldest first, as the table's
- * default sort had it; the search narrows it by name or owner.
+ * It is sorted by Last sign-in, newest first, so a dormant customer sinks and
+ * one nobody has signed in to since sign-ins were recorded sits last. The
+ * search matches its name and any person's name or email in it, so the
+ * Organization a support email came from is found whoever wrote it. The
+ * filter narrows to a free trial, to paying, or to what needs an Operator.
+ *
+ * It replaced an entry list that put twelve facts on every row; Members,
+ * Cloud Environments, Trial used and a suspension's reason are on the detail
+ * page now. On a phone `DataTable` stacks each row into label and value
+ * lines of its own accord.
  */
 export function OrganizationList({
   organizations,
-  act,
 }: {
   organizations: OperatorOrganization[];
-  act: (acting: Acting) => void;
 }) {
   const [query, setQuery] = useState("");
-  const ordered = useMemo(
-    () =>
-      [...organizations].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
-    [organizations],
-  );
+  const [filter, setFilter] = useState<Filter>("all");
   const needle = query.trim().toLowerCase();
-  const shown = needle
-    ? ordered.filter(
-        (row) =>
-          row.name.toLowerCase().includes(needle) ||
-          row.ownerEmail.toLowerCase().includes(needle),
-      )
-    : ordered;
+  const shown = useMemo(
+    () =>
+      organizations.filter(
+        (row) => matchesFilter(row, filter) && matchesSearch(row, needle),
+      ),
+    [organizations, filter, needle],
+  );
+  const attention = organizations.filter(needsAttention).length;
 
   if (organizations.length === 0) {
     return (
@@ -68,242 +68,140 @@ export function OrganizationList({
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
         <SearchInput
           label="Search Organizations"
-          placeholder="Search name or owner"
+          placeholder="Search name, person or email"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           wrapperClassName="max-w-100"
         />
+        <Segmented<Filter>
+          label="Show"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: "All" },
+            { value: "trial", label: "Trial" },
+            { value: "paid", label: "Paid" },
+            { value: "attention", label: `Needs attention (${attention})` },
+          ]}
+        />
         <p className="ml-auto text-meta text-tx-3 num">
-          {shown.length === ordered.length
-            ? `${ordered.length} ${ordered.length === 1 ? "Organization" : "Organizations"}`
-            : `${shown.length} of ${ordered.length}`}
+          {shown.length === organizations.length
+            ? `${organizations.length} ${organizations.length === 1 ? "Organization" : "Organizations"}`
+            : `${shown.length} of ${organizations.length}`}
         </p>
       </div>
-      {shown.length === 0 ? (
-        <p className="px-4 py-6 text-center text-ui text-tx-3">
-          No Organization’s name or owner matches “{query.trim()}”.
-        </p>
-      ) : (
-        <ul
-          aria-label="Organizations on this instance"
-          className="divide-y divide-line"
-        >
-          {shown.map((row) => (
-            <OrganizationEntry key={row.id} row={row} act={act} />
-          ))}
-        </ul>
-      )}
+      <DataTable
+        label="Organizations on this instance"
+        columns={COLUMNS}
+        rows={shown}
+        getRowId={(row) => row.id}
+        defaultSort={{ id: "last-sign-in", dir: "desc" }}
+        empty={
+          <p className="px-4 py-6 text-center text-ui text-tx-3">
+            {needle
+              ? `No Organization or person in one matches “${query.trim()}”.`
+              : "No Organization is in this group."}
+          </p>
+        }
+      />
     </>
   );
 }
 
-function OrganizationEntry({
-  row,
-  act,
-}: {
-  row: OperatorOrganization;
-  act: (acting: Acting) => void;
-}) {
-  return (
-    <li
-      aria-label={row.name}
-      className="px-4 py-4 transition-colors duration-100 hover:bg-panel-2"
-    >
-      <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
-        <div className="min-w-0 grow basis-60">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-body font-semibold wrap-anywhere text-tx">
-              {row.name}
-            </h3>
-            {row.enterprise ? <Chip variant="brand">Enterprise</Chip> : null}
-          </div>
-          <p className="mt-0.5 flex min-w-0 flex-wrap gap-x-1.5 text-ui text-tx-2">
-            <span className="truncate" title={row.ownerEmail}>
-              {row.ownerEmail}
-            </span>
-            <span aria-hidden="true" className="text-tx-4">
-              ·
-            </span>
-            <span className="text-tx-3">
-              Created <RowTime iso={row.createdAt} />
-            </span>
-          </p>
+const COLUMNS: Column<OperatorOrganization>[] = [
+  {
+    id: "name",
+    head: "Organization",
+    tone: "key",
+    compare: (a, b) => a.name.localeCompare(b.name),
+    cell: (row) => (
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <RowLink href={organizationHref(row.id)}>{row.name}</RowLink>
+          {row.enterprise ? <Chip variant="brand">Enterprise</Chip> : null}
+          {row.paidBy ? <Chip>Paid by {row.paidBy.name}</Chip> : null}
         </div>
-        <Actions row={row} act={act} />
+        <RowSub title={row.ownerEmail}>{row.ownerEmail}</RowSub>
       </div>
-
-      {row.suspension ? (
-        <p className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-bad-line bg-bad-tint px-3 py-2 text-ui text-tx">
-          <StatusPill mark={SUSPENDED} />
-          <span className="min-w-0 wrap-anywhere">{row.suspension.reason}</span>
-        </p>
-      ) : null}
-
-      <dl className="mt-3.5 flex flex-wrap gap-x-8 gap-y-3">
-        <Fact term="Plan">{planCellOf(row)}</Fact>
-        <Fact term="State">
-          <StateValue state={row.state} />
-        </Fact>
-        <Fact term="Trial used">{row.trialUsed ? "Yes" : "No"}</Fact>
-        <Fact term="Members" num>
-          {row.memberCount}
-        </Fact>
-        <Fact term="Servers" num>
-          {usedOf(row, row.servers)}
-        </Fact>
-        <Fact term="Cloud Environments" num>
-          {usedOf(row, row.cloudEnvironments)}
-        </Fact>
-      </dl>
-    </li>
-  );
-}
-
-/** One account fact: its name small and quiet, its value under it. */
-function Fact({
-  term,
-  num,
-  children,
-}: {
-  term: string;
-  num?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div data-fact={term} className="min-w-0">
-      <dt className="text-meta text-tx-3">{term}</dt>
-      <dd
-        className={
-          num ? "mt-0.5 text-ui text-tx num" : "mt-0.5 text-ui text-tx"
-        }
-      >
-        {children}
-      </dd>
-    </div>
-  );
-}
-
-function Actions({
-  row,
-  act,
-}: {
-  row: OperatorOrganization;
-  act: (acting: Acting) => void;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <Button
-        type="button"
-        size="sm"
-        onClick={() => act({ kind: "abuse", organization: row })}
-      >
-        Forward abuse report
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        onClick={() => act({ kind: "enterprise", organization: row })}
-      >
-        Enterprise
-      </Button>
-      {row.suspension ? (
-        <Button
-          type="button"
-          size="sm"
-          onClick={() => act({ kind: "lift", organization: row })}
-        >
-          Lift suspension
-        </Button>
+    ),
+  },
+  {
+    id: "state",
+    head: "State",
+    cell: (row) => <StateValue state={row.state} />,
+  },
+  { id: "plan", head: "Plan", cell: (row) => planCellOf(row) },
+  {
+    id: "owner-email",
+    head: "Owner email",
+    cell: (row) =>
+      row.ownerEmailVerified ? (
+        <span className="text-tx-2">Verified</span>
       ) : (
-        <Button
-          type="button"
-          size="sm"
-          variant="dngr"
-          onClick={() => act({ kind: "suspend", organization: row })}
-        >
-          Suspend
-        </Button>
-      )}
-    </div>
+        <StatusPill mark={NOT_VERIFIED} />
+      ),
+  },
+  {
+    id: "last-sign-in",
+    head: "Last sign-in",
+    // None recorded sorts as the oldest, so newest first puts it last.
+    compare: (a, b) =>
+      (a.lastSignInAt ?? "").localeCompare(b.lastSignInAt ?? ""),
+    cell: (row) => <LastSignIn iso={row.lastSignInAt} />,
+  },
+  {
+    id: "servers",
+    head: "Servers",
+    tone: "num",
+    compare: (a, b) => a.servers.used - b.servers.used,
+    cell: (row) => usedOf(row, row.servers),
+  },
+  {
+    id: "created",
+    head: "Created",
+    compare: (a, b) => a.createdAt.localeCompare(b.createdAt),
+    cell: (row) => <RowTime iso={row.createdAt} />,
+  },
+];
+
+/** Its name, its owner's email, or any person's name or email in it. */
+function matchesSearch(row: OperatorOrganization, needle: string): boolean {
+  if (!needle) return true;
+  return [
+    row.name,
+    row.ownerEmail,
+    ...row.people.flatMap((person) => [person.name, person.email]),
+  ].some((text) => text.toLowerCase().includes(needle));
+}
+
+function matchesFilter(row: OperatorOrganization, filter: Filter): boolean {
+  switch (filter) {
+    case "all":
+      return true;
+    case "trial":
+      return row.state.kind === "trial";
+    case "paid":
+      // Paying for its plan now, a cancellation or a move down still ahead.
+      return (
+        row.state.kind === "paid" ||
+        row.state.kind === "ends" ||
+        row.state.kind === "moves-to-starter"
+      );
+    case "attention":
+      return needsAttention(row);
+  }
+}
+
+/**
+ * Whether an Operator should look at it first (spec #249): its payment is
+ * failing, it lapsed, it is suspended, or its owner never confirmed their
+ * email.
+ */
+function needsAttention(row: OperatorOrganization): boolean {
+  return (
+    row.state.kind === "payment-failing" ||
+    row.state.kind === "lapsed" ||
+    row.state.kind === "suspended" ||
+    !row.ownerEmailVerified
   );
-}
-
-const SUSPENDED: Mark = { glyph: "⊘", tone: "bad", label: "Suspended" };
-
-/** The State as a pill in its plain words; "None" stays a plain word. */
-function StateValue({ state }: { state: OperatorState }) {
-  const mark = stateMarkOf(state);
-  return mark ? <StatusPill mark={mark} /> : <>{stateLabelOf(state)}</>;
-}
-
-function stateMarkOf(state: OperatorState): Mark | null {
-  const label = stateLabelOf(state);
-  switch (state.kind) {
-    case "paid":
-      return { glyph: "●", tone: "ok", label };
-    case "trial":
-      return { glyph: "●", tone: "info", label };
-    case "ends":
-    case "moves-to-starter":
-      return { glyph: "○", tone: "warn", label };
-    case "payment-failing":
-      return { glyph: "✕", tone: "bad", label };
-    case "suspended":
-      return SUSPENDED;
-    case "lapsed":
-      return { glyph: "⊘", tone: "mute", label };
-    case "none":
-      return null;
-  }
-}
-
-/**
- * The Plan (ADR-0059): "Paid by <Paying Organization>" for an Attached
- * Organization, "Business, pays for N" for a Paying one, else its plan.
- */
-function planCellOf(row: OperatorOrganization): string {
-  if (row.paidBy) return `Paid by ${row.paidBy.name}`;
-  const plan = planLabelOf(row.plan);
-  return row.attached.length > 0
-    ? `${plan}, pays for ${row.attached.length}`
-    : plan;
-}
-
-/** Starter, Business, Enterprise, or None. */
-function planLabelOf(plan: OperatorPlan | null): string {
-  if (!plan) return "None";
-  return plan === "enterprise" ? "Enterprise" : PLAN_LABELS[plan];
-}
-
-/** The State in plain words, never a Stripe status. */
-function stateLabelOf(state: OperatorState): string {
-  switch (state.kind) {
-    case "trial":
-      return `Trial, ends ${formatDay(state.endsAt)}`;
-    case "ends":
-      return `Ends on ${formatDay(state.endsAt)}`;
-    case "moves-to-starter":
-      return `Moves to Starter on ${formatDay(state.on)}`;
-    case "paid":
-      return "Paid";
-    case "payment-failing":
-      return "Payment failing";
-    case "lapsed":
-      return "Lapsed";
-    case "suspended":
-      return "Suspended";
-    case "none":
-      return "None";
-  }
-}
-
-/**
- * What it holds against what it may hold. An Attached Organization's is its
- * own share against its Paying Organization's whole pool, "2 of Acme's 10";
- * a Paying Organization's counts are already the whole pool's.
- */
-function usedOf(row: OperatorOrganization, count: OperatorCount): string {
-  return row.paidBy
-    ? `${count.used} of ${row.paidBy.name}'s ${count.allowed}`
-    : `${count.used} of ${count.allowed}`;
 }

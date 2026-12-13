@@ -49,6 +49,14 @@ export const user = pgTable('user', {
   trustedOrigins: text('trustedOrigins').array(),
   // A person or an Agent — see `userKind` above.
   kind: userKind('kind').notNull().default('human'),
+  // When their newest session started (ADR-0100), written by the
+  // `session.create.after` hook in auth.config.ts and never on an ordinary
+  // request. Null until they first sign in after it shipped, and always for
+  // an Agent, which is refused every session. A real `timestamp()` rather
+  // than `isoTimestamp` (§2.6) because it sits on better-auth's own `user`
+  // table beside its timestamp columns, and the hook hands it the session's
+  // `createdAt` as a Date.
+  lastSignInAt: timestamp('last_sign_in_at', { precision: 3 }),
 });
 
 export const account = pgTable('account', {

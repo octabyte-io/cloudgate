@@ -1681,6 +1681,13 @@
       "when": 1797017113125,
       "tag": "0239_template-logo",
       "breakpoints": true
+    },
+    {
+      "idx": 240,
+      "version": "7",
+      "when": 1797149250197,
+      "tag": "0240_user-last-sign-in",
+      "breakpoints": true
     }
   ]
 }

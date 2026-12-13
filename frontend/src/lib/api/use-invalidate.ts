@@ -869,7 +869,7 @@ export function useInvalidate() {
 
       /**
        * An Operator suspended or lifted an Organization: the Operator
-       * page's list, and the billing standing — the frozen banner — in case
+       * page's list and each detail page (one prefix), and the billing standing — the frozen banner — in case
        * the Operator's own active Organization is the one they acted on.
        */
       operatorOrganizations: () =>
@@ -888,6 +888,14 @@ export function useInvalidate() {
           invalidate(keys.operatorBoughtServers()),
           invalidate(keys.boughtServers.catalogue(organizationId)),
         ]),
+
+      /**
+       * An Operator wrote to one Organization without changing its list
+       * facts (an abuse report forwarded): its detail page, whose Operator
+       * history now carries the write.
+       */
+      operatorOrganization: (id: string) =>
+        invalidate(keys.operatorOrganization(id)),
 
       /** An Operator forwarded or closed an abuse report (#1401). */
       operatorAbuseReports: () => invalidate(keys.operatorAbuseReports()),

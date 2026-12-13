@@ -17,7 +17,9 @@ import {
 } from '../../src/db/schema';
 import { InstanceMode } from '../../src/instance-mode/instance-mode.service';
 import { MailService } from '../../src/mail/mail.service';
+import { user } from '../../src/auth/auth.schema';
 import { organization } from '../../src/organizations/organizations.schema';
+import { PASSING_TURNSTILE } from '../utils/fake-turnstile';
 import { fakeStripe } from '../utils/fake-stripe';
 import {
   HOSTED_STAFF,
@@ -46,10 +48,14 @@ const LISTED_FIELDS = [
   'createdAt',
   'enterprise',
   'id',
+  'lastSignInAt',
   'memberCount',
   'name',
   'ownerEmail',
+  'ownerEmailVerified',
+  'ownerName',
   'paidBy',
+  'people',
   'plan',
   'servers',
   'state',
@@ -62,6 +68,9 @@ interface Listed {
   name: string;
   createdAt: string;
   ownerEmail: string;
+  ownerName: string;
+  ownerEmailVerified: boolean;
+  lastSignInAt: string | null;
   memberCount: number;
   plan: string | null;
   state: { kind: string; endsAt?: string; on?: string };
@@ -72,6 +81,7 @@ interface Listed {
   suspension: { reason: string; suspendedAt: string } | null;
   paidBy: { id: string; name: string } | null;
   attached: Array<{ id: string; name: string }>;
+  people: Array<{ name: string; email: string }>;
 }
 
 /**
@@ -267,6 +277,9 @@ describe('The Operator page (e2e)', () => {
         name: 'Hopper Labs',
         createdAt: expect.any(String) as string,
         ownerEmail: 'grace@example.com',
+        ownerName: 'Grace Hopper',
+        ownerEmailVerified: true,
+        lastSignInAt: expect.any(String) as string,
         memberCount: 2,
         plan: 'starter',
         state: { kind: 'payment-failing' },
@@ -277,6 +290,10 @@ describe('The Operator page (e2e)', () => {
         suspension: null,
         paidBy: null,
         attached: [],
+        people: [
+          { name: 'Ida Rhodes', email: 'ida@example.com' },
+          { name: 'Grace Hopper', email: 'grace@example.com' },
+        ],
       });
       expect(wu).toMatchObject({
         id: lin.organizationId,
@@ -336,6 +353,109 @@ describe('The Operator page (e2e)', () => {
       expect(before.status).toBe(200);
       expect(after.status).toBe(200);
       expect(after.body).toEqual(before.body);
+    });
+  });
+
+  describe('the owner and Last sign-in', () => {
+    /** The person's own Last sign-in, as their sign-in wrote it. */
+    async function lastSignInOf(userId: string): Promise<string | null> {
+      const [row] = await ctx.db
+        .select({ at: user.lastSignInAt })
+        .from(user)
+        .where(eq(user.id, userId));
+      return row.at?.toISOString() ?? null;
+    }
+
+    const hopperRow = async () =>
+      ((await list(staffCookie)).body as Listed[]).find(
+        (row) => row.id === grace.organizationId,
+      );
+
+    it("gives an Organization the newest Last sign-in of any of its people, the owner's or not", async () => {
+      const ida = await signUpMember(http, grace.cookie, {
+        email: 'ida@example.com',
+      });
+      const idas = await lastSignInOf(ida.id);
+      expect(idas).not.toBeNull();
+      expect(Date.parse(idas!)).toBeGreaterThan(
+        Date.parse((await lastSignInOf(grace.id))!),
+      );
+
+      expect((await hopperRow())?.lastSignInAt).toBe(idas);
+
+      await signIn('grace@example.com', 'super-secret-password');
+      const graces = await lastSignInOf(grace.id);
+      expect(Date.parse(graces!)).toBeGreaterThan(Date.parse(idas!));
+      expect((await hopperRow())?.lastSignInAt).toBe(graces);
+    });
+
+    it('never takes an Agent for a person', async () => {
+      const agent = await request(http)
+        .post('/agents')
+        .set('Cookie', grace.cookie)
+        .send({ name: 'deploy-bot' });
+      expect(agent.status).toBe(201);
+      // Arrangement only: an Agent row that somehow carries a later time.
+      await ctx.db
+        .update(user)
+        .set({ lastSignInAt: new Date(Date.now() + DAY) })
+        .where(eq(user.id, (agent.body as { agent: { id: string } }).agent.id));
+
+      expect((await hopperRow())?.lastSignInAt).toBe(
+        await lastSignInOf(grace.id),
+      );
+    });
+
+    it("lists every person member's name and email for the search, newest Last sign-in first, never an Agent's", async () => {
+      await signUpMember(http, grace.cookie, {
+        email: 'ida@example.com',
+        name: 'Ida Rhodes',
+      });
+      const agent = await request(http)
+        .post('/agents')
+        .set('Cookie', grace.cookie)
+        .send({ name: 'deploy-bot' });
+      expect(agent.status).toBe(201);
+
+      const rows = (await list(staffCookie)).body as Listed[];
+
+      expect(
+        rows.find((row) => row.id === grace.organizationId)?.people,
+      ).toEqual([
+        { name: 'Ida Rhodes', email: 'ida@example.com' },
+        { name: 'Grace Hopper', email: 'grace@example.com' },
+      ]);
+      expect(rows.find((row) => row.id === lin.organizationId)?.people).toEqual(
+        [{ name: 'Lin Wu', email: 'lin@example.com' }],
+      );
+      expect(
+        JSON.stringify(rows.find((row) => row.id === grace.organizationId)),
+      ).not.toContain('deploy-bot');
+    });
+
+    it('lists an unconfirmed sign-up with its owner unverified and no Last sign-in', async () => {
+      const signUp = await request(http)
+        .post('/api/auth/sign-up/email')
+        .set(PASSING_TURNSTILE)
+        .send({
+          name: 'Alan Turing',
+          email: 'alan@example.com',
+          password: 'super-secret-password',
+          organizationName: 'Turing Works',
+        });
+      expect(signUp.status).toBe(200);
+
+      const rows = (await list(staffCookie)).body as Listed[];
+
+      expect(rows.find((row) => row.name === 'Turing Works')).toMatchObject({
+        ownerEmail: 'alan@example.com',
+        ownerName: 'Alan Turing',
+        ownerEmailVerified: false,
+        lastSignInAt: null,
+      });
+      expect(rows.find((row) => row.id === grace.organizationId)).toMatchObject(
+        { ownerName: 'Grace Hopper', ownerEmailVerified: true },
+      );
     });
   });
 

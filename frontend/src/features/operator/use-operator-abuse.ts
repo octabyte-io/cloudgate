@@ -14,7 +14,10 @@ export function useOpenAbuseReports(enabled: boolean) {
   });
 }
 
-/** Forward an abuse report to an Organization's owners and admins. */
+/**
+ * Forward an abuse report to an Organization's owners and admins; refreshes
+ * the open reports and that Organization's detail page.
+ */
 export function useForwardAbuseReport() {
   const invalidate = useInvalidate();
   return useMutation({
@@ -25,7 +28,13 @@ export function useForwardAbuseReport() {
       organizationId: string;
       report: string;
     }) => operatorAbuseApi.forward(organizationId, report),
-    onSettled: () => invalidate.operatorAbuseReports(),
+    // The open reports, and the Organization's detail page: its Operator
+    // history lists the forwarded report.
+    onSettled: (_data, _error, { organizationId }) =>
+      Promise.all([
+        invalidate.operatorAbuseReports(),
+        invalidate.operatorOrganization(organizationId),
+      ]),
   });
 }
 

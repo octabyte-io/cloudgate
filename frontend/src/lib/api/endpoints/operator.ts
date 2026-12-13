@@ -23,8 +23,22 @@ export type OperatorOrganization = {
   name: string;
   createdAt: string;
   ownerEmail: string;
+  /** The owner's first and last name; "" when they gave none. */
+  ownerName: string;
+  /** false: a Hosted sign-up nobody confirmed. */
+  ownerEmailVerified: boolean;
+  /**
+   * The Organization's **Last sign-in** (ADR-0100): the newest of its
+   * people's, never an Agent's; null when none is recorded yet.
+   */
+  lastSignInAt: string | null;
   /** People only; an Agent is not counted. */
   memberCount: number;
+  /**
+   * Every person member's name and email, what the list's search matches;
+   * newest Last sign-in first, never an Agent.
+   */
+  people: OperatorListedPerson[];
   /** The plan it holds now — Enterprise included — or null for None. */
   plan: OperatorPlan | null;
   /** Where it stands, from Cloudgate's own records, never a Stripe status. */
@@ -48,6 +62,102 @@ export type OperatorOrganization = {
    * its counts are the whole pool's.
    */
   attached: OperatorNamedOrganization[];
+};
+
+/** A person member as the list carries them: only what its search matches. */
+export type OperatorListedPerson = {
+  /** First and last name; "" when they gave none. */
+  name: string;
+  email: string;
+};
+
+/**
+ * `operator-organization.service.ts` — one Organization as its detail page
+ * reads it (ADR-0100): the list's facts, then one group per card, its people
+ * in full. Account facts only.
+ */
+export type OperatorOrganizationDetail = Omit<
+  OperatorOrganization,
+  "people"
+> & {
+  billing: OperatorBilling;
+  usage: OperatorUsage;
+  /** Every person member, never an Agent; newest last sign-in first. */
+  people: OperatorOrganizationPerson[];
+  /** Every Operator write on it, newest first. */
+  history: OperatorHistoryEntry[];
+};
+
+/** One Operator write on the Organization, from its own audit log. */
+export type OperatorHistoryEntry = {
+  id: string;
+  at: string;
+  /** The Operator's sign-in address when they wrote it. */
+  operatorEmail: string;
+  /** The write: `suspendOrganization`, `liftSuspension`, `setEnterprise`… */
+  type: string;
+  /** What the write carried (a reason, counts, a report). */
+  detail: Record<string, unknown>;
+};
+
+/** Its billing dates and its Stripe customer. */
+export type OperatorBilling = {
+  /** When its one free trial began; null when it had none. */
+  trialStartedAt: string | null;
+  /** Its end, while the subscription it holds still carries it; else null. */
+  trialEndsAt: string | null;
+  /** When its first Stripe subscription began, a trial included. */
+  firstSubscribedAt: string | null;
+  addOns: number;
+  /** The day a lapsed Organization is deleted; null otherwise, and while suspended. */
+  deletesOn: string | null;
+  stripeCustomerId: string | null;
+  /**
+   * Read-only, to the customer in Stripe's dashboard; test mode for a test
+   * key. Null without one, and for an Enterprise or Attached Organization.
+   */
+  stripeCustomerUrl: string | null;
+};
+
+/** How big it is, in counts only. */
+export type OperatorUsage = {
+  cloudAccounts: number;
+  projects: number;
+  /** Oldest first; deleted ones are not listed. */
+  boughtServers: OperatorOrganizationBoughtServer[];
+};
+
+/** One of its Bought Servers, as the Usage card lists it. */
+export type OperatorOrganizationBoughtServer = {
+  id: string;
+  name: string;
+  /** The provider's size code, `cpx22`. */
+  size: string;
+  /** The provider's Location code, `hel1`. */
+  location: string;
+  /** Every line's current price together, US cents a month. */
+  monthlyCents: number;
+};
+
+/** How a person signs in, read from their account rows. */
+export type OperatorSignInMethod = "password" | "sso";
+
+/** One person member of the Organization, as the People card lists them. */
+export type OperatorOrganizationPerson = {
+  id: string;
+  /** First and last name; '' when they gave none. */
+  name: string;
+  email: string;
+  /** Their role in the Organization: owner, admin, member or a custom one. */
+  role: string;
+  emailVerified: boolean;
+  twoFactorEnabled: boolean;
+  /** Password first; empty for a person with no way to sign in. */
+  signInMethods: OperatorSignInMethod[];
+  /** When they joined the Organization. */
+  joinedAt: string;
+  /** Their Last sign-in; null reads "Not recorded yet". */
+  lastSignInAt: string | null;
 };
 
 /** Another Organization a row names. */
@@ -198,6 +308,12 @@ export const operatorApi = {
 
   organizations: () =>
     api.get<OperatorOrganization[]>("/operator/organizations"),
+
+  /** One Organization's detail page; 404 for one that does not exist. */
+  organization: (organizationId: string) =>
+    api.get<OperatorOrganizationDetail>(
+      `/operator/organizations/${organizationId}`,
+    ),
 
   /**
    * Suspends the Organization: it is frozen with "Suspended. Contact

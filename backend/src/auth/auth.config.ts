@@ -19,6 +19,12 @@ import { PERSONAL_KEY_NAME_MAX_LENGTH } from 'api-schemas';
 import { desc, eq, inArray } from 'drizzle-orm';
 import type { DrizzleDB } from '../db/drizzle.module';
 import * as schema from '../db/schema';
+import {
+  lastSignInAfterTwoFactor,
+  recordLastSignIn,
+  recordsLastSignInOnCreate,
+} from './last-sign-in';
+import type { SessionCreateContext } from './last-sign-in';
 import { reviveScimTombstone } from '../enterprise/scim/scim-tombstone';
 import {
   emailDomain,
@@ -1451,7 +1457,30 @@ const createAuthWith = (
           // post-transaction, so on sign-up this executes after the owner
           // bootstrap above (a before-hook would still see an empty member
           // table).
-          after: async (createdSession) => {
+          //
+          // It is also where the person's **Last sign-in** is written
+          // (ADR-0100): every sign-in method (password, SSO, the confirmation
+          // link, a completed second factor) ends in a new session, and an
+          // ordinary request never makes one. Sessions better-auth reissues
+          // to someone already signed in (a password change, 2FA on or off)
+          // are not sign-ins, and the password step of someone with 2FA on is
+          // left to `lastSignInAfterTwoFactor`: see `last-sign-in.ts`. An
+          // Agent never reaches it: `before` refuses it the session.
+          after: async (createdSession, context) => {
+            if (
+              await recordsLastSignInOnCreate(
+                db,
+                context as SessionCreateContext,
+                createdSession.userId,
+              )
+            ) {
+              await recordLastSignIn(
+                db,
+                createdSession.userId,
+                createdSession.createdAt,
+              );
+            }
+
             const memberships = await db
               .select({
                 organizationId: schema.member.organizationId,
@@ -1673,6 +1702,9 @@ const createAuthWith = (
         linkExistingUsers: { shouldLinkUser: reviveScimTombstone(db) },
       }),
       twoFactor(),
+      // After `twoFactor()`: its after-hook must run first. Why at
+      // `last-sign-in.ts`.
+      lastSignInAfterTwoFactor(db),
       organization({
         // Teams are optional groupings — an organization works with none,
         // so deleting the last team must be allowed.
