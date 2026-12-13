@@ -43,6 +43,22 @@ export function SuspensionNote({ organization }: Props) {
 }
 
 /**
+ * The Free trial row: its dates while the subscription it holds carries
+ * them; "Used" with its start once they are gone; "Not eligible" for an
+ * Organization that never had one but may no longer start one (it held a
+ * plan, was Enterprise or was attached); "Not used" otherwise.
+ */
+function freeTrialOf({ billing, trialUsed }: OperatorOrganizationDetail) {
+  if (billing.trialStartedAt && billing.trialEndsAt) {
+    return `${formatDay(billing.trialStartedAt)} to ${formatDay(billing.trialEndsAt)}`;
+  }
+  if (billing.trialStartedAt) {
+    return `Used, started ${formatDay(billing.trialStartedAt)}`;
+  }
+  return trialUsed ? "Not eligible" : "Not used";
+}
+
+/**
  * Plan, State, who pays for whom, and its billing dates (ADR-0100), with a
  * read-only link to its Stripe customer when it has one: none for an
  * Enterprise or Attached Organization.
@@ -98,18 +114,11 @@ export function BillingCard({ organization }: Props) {
               ))}
             />
           ) : null}
+          <KVRow label="Free trial" value={freeTrialOf(organization)} />
+          {/* The first subscription's start, a trial included: not a
+              first payment, and "subscription" is Stripe's record. */}
           <KVRow
-            label="Free trial"
-            value={
-              billing.trialStartedAt
-                ? `${formatDay(billing.trialStartedAt)} to ${dayOr(billing.trialEndsAt)}`
-                : organization.trialUsed
-                  ? "Not eligible"
-                  : "Not used"
-            }
-          />
-          <KVRow
-            label="First subscribed"
+            label="First on a Hosted plan"
             value={dayOr(billing.firstSubscribedAt)}
           />
           <KVRow label="Add-ons" value={billing.addOns} />

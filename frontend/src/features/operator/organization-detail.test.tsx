@@ -296,7 +296,7 @@ describe("OrganizationDetail", () => {
     expect(await factIn("Billing", "Free trial")).toBe(
       `${formatDay("2026-09-01T10:00:00.000Z")} to ${formatDay("2026-10-01T10:00:00.000Z")}`,
     );
-    expect(await factIn("Billing", "First subscribed")).toBe(
+    expect(await factIn("Billing", "First on a Hosted plan")).toBe(
       formatDay("2026-09-01T10:00:00.000Z"),
     );
     expect(await factIn("Billing", "Add-ons")).toBe("1");
@@ -321,7 +321,25 @@ describe("OrganizationDetail", () => {
     ).toBeNull();
     expect(within(billing).queryByText("Deleted on")).toBeNull();
     expect(await factIn("Billing", "Free trial")).toBe("Not eligible");
-    expect(await factIn("Billing", "First subscribed")).toBe("None");
+    expect(await factIn("Billing", "First on a Hosted plan")).toBe("None");
+  });
+
+  it("says a free trial was used, and when it started, once the subscription it holds carries no trial dates", async () => {
+    asOperatorOn({
+      ...HOPPER,
+      trialUsed: true,
+      billing: {
+        ...HOPPER.billing,
+        trialStartedAt: "2026-06-01T09:00:00.000Z",
+        trialEndsAt: null,
+        firstSubscribedAt: "2026-06-01T09:00:00.000Z",
+      },
+    });
+    renderDetail("org-hopper");
+
+    expect(await factIn("Billing", "Free trial")).toBe(
+      `Used, started ${formatDay("2026-06-01T09:00:00.000Z")}`,
+    );
   });
 
   it("links Paid by and Pays for to those Organizations' detail pages", async () => {

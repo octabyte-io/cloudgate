@@ -39,7 +39,9 @@ const GONE_STAGES = ['deleted', 'failed'] as const;
 export interface OperatorBillingView {
   /**
    * When its one free trial began: its first subscription, the only one a
-   * trial comes with. Null when the subscription it holds had none.
+   * trial comes with. Known from the trial dates of the subscription it
+   * holds, or, once those are gone, from the "trial started" mark that
+   * outlives them. Null when it never had a trial.
    */
   trialStartedAt: Date | null;
   /** Stripe's `trial_end` for the subscription it holds, or null. */
@@ -242,6 +244,7 @@ export class OperatorOrganization {
         addOns: subscription.addOns,
         firstSubscribedAt: subscription.firstSubscribedAt,
         trialEndsAt: subscription.trialEndsAt,
+        trialStartedSentAt: subscription.trialStartedSentAt,
         paymentFailedAt: subscription.paymentFailedAt,
         lapseWarnedAt: subscription.lapseWarnedAt,
         lapsedAt: subscription.lapsedAt,
@@ -254,7 +257,10 @@ export class OperatorOrganization {
     const stripeCustomerId = row?.stripeCustomerId ?? null;
     const billedByStripe = !view.enterprise && view.paidBy === null;
     return {
-      trialStartedAt: row?.trialEndsAt ? row.firstSubscribedAt : null,
+      trialStartedAt:
+        row?.trialEndsAt || row?.trialStartedSentAt
+          ? row.firstSubscribedAt
+          : null,
       trialEndsAt: row?.trialEndsAt ?? null,
       firstSubscribedAt: row?.firstSubscribedAt ?? null,
       addOns: row?.addOns ?? 0,

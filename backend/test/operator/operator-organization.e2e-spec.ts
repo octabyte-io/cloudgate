@@ -356,6 +356,25 @@ describe('The Operator Organization detail (e2e)', () => {
       });
     });
 
+    it('still gives the start of a free trial it used once the subscription it holds carries no trial dates', async () => {
+      await ctx.db.insert(subscription).values({
+        organizationId: grace.organizationId,
+        stripeCustomerId: 'cus_after_trial',
+        stripeSubscriptionId: 'sub_second',
+        plan: 'starter',
+        status: 'active',
+        firstSubscribedAt: new Date('2026-06-01T09:00:00.000Z'),
+        trialStartedSentAt: new Date('2026-06-01T09:00:05.000Z'),
+        trialEndsAt: null,
+      });
+
+      expect((await detailOf(grace.organizationId)).billing).toMatchObject({
+        trialStartedAt: '2026-06-01T09:00:00.000Z',
+        trialEndsAt: null,
+        firstSubscribedAt: '2026-06-01T09:00:00.000Z',
+      });
+    });
+
     it('gives no Stripe link to an Enterprise Organization, even with a Stripe customer left from before', async () => {
       await ctx.db.insert(subscription).values({
         organizationId: grace.organizationId,

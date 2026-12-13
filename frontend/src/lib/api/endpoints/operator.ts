@@ -76,7 +76,10 @@ export type OperatorListedPerson = {
  * reads it (ADR-0100): the list's facts, then one group per card, its people
  * in full. Account facts only.
  */
-export type OperatorOrganizationDetail = Omit<OperatorOrganization, "people"> & {
+export type OperatorOrganizationDetail = Omit<
+  OperatorOrganization,
+  "people"
+> & {
   billing: OperatorBilling;
   usage: OperatorUsage;
   /** Every person member, never an Agent; newest last sign-in first. */
@@ -101,6 +104,7 @@ export type OperatorHistoryEntry = {
 export type OperatorBilling = {
   /** When its one free trial began; null when it had none. */
   trialStartedAt: string | null;
+  /** Its end, while the subscription it holds still carries it; else null. */
   trialEndsAt: string | null;
   /** When its first Stripe subscription began, a trial included. */
   firstSubscribedAt: string | null;
@@ -108,7 +112,10 @@ export type OperatorBilling = {
   /** The day a lapsed Organization is deleted; null otherwise, and while suspended. */
   deletesOn: string | null;
   stripeCustomerId: string | null;
-  /** Read-only, to the customer in Stripe's dashboard; test mode for a test key. */
+  /**
+   * Read-only, to the customer in Stripe's dashboard; test mode for a test
+   * key. Null without one, and for an Enterprise or Attached Organization.
+   */
   stripeCustomerUrl: string | null;
 };
 
