@@ -32,6 +32,7 @@ const abuseApi = vi.hoisted(() => ({
   powerOn: vi.fn(),
 }));
 const invalidated = vi.hoisted(() => vi.fn());
+const invalidatedDetail = vi.hoisted(() => vi.fn());
 const NOT_FOUND = "NEXT_NOT_FOUND";
 
 vi.mock("@/lib/api/use-instance-mode", () => ({
@@ -44,6 +45,7 @@ vi.mock("@/lib/api/endpoints/operator-abuse", () => ({
 vi.mock("@/lib/api/use-invalidate", () => ({
   useInvalidate: () => ({
     operatorOrganizations: invalidated,
+    operatorOrganization: invalidatedDetail,
     operatorAbuseReports: invalidated,
   }),
 }));
@@ -61,6 +63,7 @@ afterEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
   abuseApi.forward.mockReset();
   invalidated.mockReset();
+  invalidatedDetail.mockReset();
   mode.current = { data: "hosted", isPending: false };
 });
 
@@ -583,6 +586,27 @@ describe("OrganizationDetail: Forward abuse report", () => {
       ),
     );
     await waitFor(() => expect(invalidated).toHaveBeenCalled());
+  });
+
+  it("refreshes this Organization's detail once forwarded, so Operator history shows the report", async () => {
+    asOperatorOn(HOPPER);
+    abuseApi.forward.mockResolvedValue({});
+    renderDetail("org-hopper");
+
+    fireEvent.click(
+      (await header()).getByRole("button", { name: "Forward abuse report" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(/Report/), {
+      target: { value: "Port scan from your Server." },
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Forward report" }),
+    );
+
+    await waitFor(() =>
+      expect(invalidatedDetail).toHaveBeenCalledWith("org-hopper"),
+    );
   });
 });
 

@@ -889,6 +889,14 @@ export function useInvalidate() {
           invalidate(keys.boughtServers.catalogue(organizationId)),
         ]),
 
+      /**
+       * An Operator wrote to one Organization without changing its list
+       * facts (an abuse report forwarded): its detail page, whose Operator
+       * history now carries the write.
+       */
+      operatorOrganization: (id: string) =>
+        invalidate(keys.operatorOrganization(id)),
+
       /** An Operator forwarded or closed an abuse report (#1401). */
       operatorAbuseReports: () => invalidate(keys.operatorAbuseReports()),
 
