@@ -7,6 +7,7 @@ import {
   desc,
   eq,
   inArray,
+  like,
   notInArray,
   sql,
 } from 'drizzle-orm';
@@ -14,6 +15,7 @@ import { account, user } from '../auth/auth.schema';
 import { subscription } from '../cloud/billing/billing.schema';
 import { deletionDueAt } from '../cloud/billing/lapse-clock';
 import {
+  auditLog,
   boughtServer,
   boughtServerLine,
   cloudAccount,
@@ -22,7 +24,7 @@ import {
 import { DRIZZLE } from '../db/drizzle.module';
 import type { DrizzleDB } from '../db/drizzle.module';
 import { member } from '../organizations/organizations.schema';
-import { OperatorService } from './operator.service';
+import { OCTABYTE_MARK, OperatorService } from './operator.service';
 import type { OperatorCtx, OperatorOrganizationView } from './operator.service';
 import { stripeCustomerUrlOf } from './stripe-dashboard';
 
@@ -103,6 +105,21 @@ export interface OperatorOrganizationPerson {
 }
 
 /**
+ * One Operator write on the Organization, from its own audit log: the rows
+ * `OperatorService.recordWrite` marks as Octabyte's.
+ */
+export interface OperatorHistoryEntry {
+  id: string;
+  at: Date;
+  /** The Operator's sign-in address when they wrote it. */
+  operatorEmail: string;
+  /** The write, as `recordWrite` names it: `suspendOrganization`, `liftSuspension`… */
+  type: string;
+  /** What the write carried (a reason, counts, a report), without the mark. */
+  detail: Record<string, unknown>;
+}
+
+/**
  * One Organization as its detail page reads it (ADR-0100): the list's facts,
  * then one group per card. Account facts only.
  */
@@ -111,6 +128,8 @@ export interface OperatorOrganizationDetail extends OperatorOrganizationView {
   usage: OperatorUsageView;
   /** Newest Last sign-in first, those with none last. */
   people: OperatorOrganizationPerson[];
+  /** Every Operator write on it, newest first. */
+  history: OperatorHistoryEntry[];
 }
 
 /**
@@ -132,12 +151,13 @@ export class OperatorOrganization {
     organizationId: string,
   ): Promise<OperatorOrganizationDetail> {
     const view = await this.operator.organizationView(ctx, organizationId);
-    const [billing, usage, people] = await Promise.all([
+    const [billing, usage, people, history] = await Promise.all([
       this.billingOf(organizationId),
       this.usageOf(organizationId),
       this.peopleOf(organizationId),
+      this.historyOf(organizationId),
     ]);
-    return { ...view, billing, usage, people };
+    return { ...view, billing, usage, people, history };
   }
 
   private async peopleOf(
@@ -228,6 +248,57 @@ export class OperatorOrganization {
         stripeCustomerId,
       ),
     };
+  }
+
+  /**
+   * The Operator writes on it, from its own audit log (ADR-0050): only rows
+   * whose metadata carries {@link OCTABYTE_MARK}, which no customer write can
+   * put there, and only those naming this Organization, so the Instance
+   * organization's copies of writes on others are not its own.
+   */
+  private async historyOf(
+    organizationId: string,
+  ): Promise<OperatorHistoryEntry[]> {
+    const rows = await this.db
+      .select({
+        id: auditLog.auditLogId,
+        at: auditLog.createdAt,
+        operatorEmail: auditLog.userEmail,
+        metadata: auditLog.metadata,
+      })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.organizationId, organizationId),
+          eq(auditLog.resourceType, 'organization'),
+          eq(auditLog.resourceId, organizationId),
+          // `recordWrite` spreads the mark first, so the JSON starts with it.
+          like(
+            auditLog.metadata,
+            `${JSON.stringify(OCTABYTE_MARK).slice(0, -1)}%`,
+          ),
+        ),
+      )
+      .orderBy(desc(auditLog.createdAt));
+    return rows.flatMap((row) => {
+      const metadata = JSON.parse(row.metadata ?? '{}') as Record<
+        string,
+        unknown
+      >;
+      const { actedBy, type, ...detail } = metadata;
+      if (actedBy !== OCTABYTE_MARK.actedBy || typeof type !== 'string') {
+        return [];
+      }
+      return [
+        {
+          id: row.id,
+          at: row.at,
+          operatorEmail: row.operatorEmail ?? '',
+          type,
+          detail,
+        },
+      ];
+    });
   }
 
   private async usageOf(organizationId: string): Promise<OperatorUsageView> {

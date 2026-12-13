@@ -44,7 +44,7 @@ const OPERATOR_REFUSAL =
   'Only an owner or admin of the Instance organization can use the Operator page';
 
 /** What the detail adds to the list's facts, in groups later tickets add to. */
-const DETAIL_GROUPS = ['billing', 'usage', 'people'];
+const DETAIL_GROUPS = ['billing', 'usage', 'people', 'history'];
 
 const BILLING_FIELDS = [
   'addOns',
