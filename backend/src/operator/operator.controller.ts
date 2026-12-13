@@ -23,6 +23,7 @@ import { SetEnterpriseDto } from './dto/set-enterprise.dto';
 import { SuspendOrganizationDto } from './dto/suspend-organization.dto';
 import { OperatorBoughtServerReprices } from './operator-bought-server-reprices.service';
 import { OperatorBoughtServers } from './operator-bought-servers.service';
+import { OperatorOrganization } from './operator-organization.service';
 import { OperatorOrphanMachines } from './operator-orphan-machines.service';
 import { OperatorService } from './operator.service';
 
@@ -46,6 +47,7 @@ export class OperatorController {
     private readonly boughtServers: OperatorBoughtServers,
     private readonly orphanMachines: OperatorOrphanMachines,
     private readonly reprices: OperatorBoughtServerReprices,
+    private readonly organization: OperatorOrganization,
   ) {}
 
   /** Whether the caller is an Operator; any signed-in person may ask. */
@@ -58,6 +60,18 @@ export class OperatorController {
   @Get('organizations')
   listOrganizations(@CurrentUser() user: AuthSession['user']) {
     return this.operator.listOrganizations({ user: { id: user.id } });
+  }
+
+  /**
+   * One Organization's detail page: its list facts with its billing and
+   * usage; Operators only, 404 for one that does not exist.
+   */
+  @Get('organizations/:id')
+  readOrganization(
+    @CurrentUser() user: AuthSession['user'],
+    @Param('id') id: string,
+  ) {
+    return this.organization.read({ user: { id: user.id } }, id);
   }
 
   /** Suspends the Organization with the reason its members see. */

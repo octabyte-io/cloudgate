@@ -6,6 +6,7 @@ import { OperatorAbuseController } from './operator-abuse.controller';
 import { OperatorAbuse } from './operator-abuse.service';
 import { OperatorBoughtServerReprices } from './operator-bought-server-reprices.service';
 import { OperatorBoughtServers } from './operator-bought-servers.service';
+import { OperatorOrganization } from './operator-organization.service';
 import { OperatorOrphanMachines } from './operator-orphan-machines.service';
 import { OperatorController } from './operator.controller';
 import { OperatorService } from './operator.service';
@@ -25,6 +26,7 @@ import { OperatorService } from './operator.service';
     OperatorOrphanMachines,
     OperatorAbuse,
     OperatorBoughtServerReprices,
+    OperatorOrganization,
   ],
   exports: [OperatorService],
 })
