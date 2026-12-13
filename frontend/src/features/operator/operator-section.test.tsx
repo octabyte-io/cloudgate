@@ -241,7 +241,6 @@ describe("OperatorSection", () => {
       "Organization",
       "State",
       "Plan",
-      "Owner email",
       "Last sign-in",
       "Servers",
       "Created",
@@ -256,9 +255,6 @@ describe("OperatorSection", () => {
       "Payment failing",
     );
     expect(wordsOf(cellOf(table, "Hopper Labs", "Plan"))).toBe("Business");
-    expect(wordsOf(cellOf(table, "Hopper Labs", "Owner email"))).toBe(
-      "Verified",
-    );
     expect(wordsOf(cellOf(table, "Hopper Labs", "Servers"))).toBe("2 of 4");
     expect(
       cellOf(table, "Hopper Labs", "Created")
@@ -289,12 +285,17 @@ describe("OperatorSection", () => {
   it("marks an owner whose email is not verified, and no other", async () => {
     const table = await listed(HOPPER, { ...WU, ownerEmailVerified: false });
 
-    expect(wordsOf(cellOf(table, "Wu Contracting", "Owner email"))).toBe(
-      "Email not verified",
-    );
-    expect(wordsOf(cellOf(table, "Hopper Labs", "Owner email"))).toBe(
-      "Verified",
-    );
+    // Under the owner's address in the Organization cell, not a column.
+    expect(
+      within(cellOf(table, "Wu Contracting", "Organization") as HTMLElement).getByText(
+        "Email not verified",
+      ),
+    ).toBeDefined();
+    expect(
+      within(cellOf(table, "Hopper Labs", "Organization") as HTMLElement).queryByText(
+        "Email not verified",
+      ),
+    ).toBeNull();
   });
 
   it("is not found for a person who is not an Operator, and lists nothing", async () => {
@@ -351,7 +352,6 @@ describe("OperatorSection", () => {
       ).toEqual([
         "State",
         "Plan",
-        "Owner email",
         "Last sign-in",
         "Servers",
         "Created",

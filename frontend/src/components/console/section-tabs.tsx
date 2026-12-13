@@ -160,7 +160,12 @@ function OverflowBar({
   const hidden = tabs.filter((tab) => !shown.includes(tab));
 
   return (
-    <div ref={box} className="relative">
+    // `contain-inline-size`: the strip's own width must never size the box it
+    // is measured against. Without it, the first render (every tab shown)
+    // widened the settings column to the strip's natural width, the box then
+    // measured that width, every tab "fit", and on a phone the whole screen
+    // ran off its right edge with no More.
+    <div ref={box} className="relative [contain:inline-size]">
       <div
         ref={ruler}
         aria-hidden="true"
@@ -193,7 +198,7 @@ function OverflowBar({
             trigger={
               <button
                 type="button"
-                className="flex h-thead flex-none items-center gap-1.5 px-3 text-body font-medium text-tx-2 hover:text-tx"
+                className="flex h-thead flex-none items-center gap-1.5 px-3 text-body font-medium text-tx-2 transition-colors duration-100 hover:text-tx data-popup-open:text-tx"
               >
                 More ({hidden.length})
                 <Icon name="chevD" size={15} className="text-tx-3" />

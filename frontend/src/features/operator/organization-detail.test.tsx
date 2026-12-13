@@ -309,7 +309,7 @@ describe("OrganizationDetail", () => {
     );
     const stripe = within(
       await screen.findByRole("region", { name: "Billing" }),
-    ).getByRole("link", { name: "Open in Stripe" });
+    ).getByRole("link", { name: /^Open in Stripe/ });
     expect(stripe.getAttribute("href")).toBe(
       "https://dashboard.stripe.com/test/customers/cus_R2x8LmQ4",
     );
@@ -321,7 +321,7 @@ describe("OrganizationDetail", () => {
 
     const billing = await screen.findByRole("region", { name: "Billing" });
     expect(
-      within(billing).queryByRole("link", { name: "Open in Stripe" }),
+      within(billing).queryByRole("link", { name: /^Open in Stripe/ }),
     ).toBeNull();
     expect(within(billing).queryByText("Deleted on")).toBeNull();
     expect(await factIn("Billing", "Free trial")).toBe("Not eligible");
@@ -420,24 +420,18 @@ describe("OrganizationDetail", () => {
             return copy.textContent;
           }),
       );
-    expect(rows.map((cells) => cells.slice(0, 5))).toEqual([
+    // Email verified is marked under the address, and only when it is not.
+    expect(rows.map((cells) => cells.slice(0, 4))).toEqual([
       [
-        "Ida Rhodesida@example.com",
+        "Ida Rhodesida@example.comEmail not verified",
         "admin",
-        "Email not verified",
         "Password",
         "Off",
       ],
-      [
-        "Grace Hoppergrace@example.com",
-        "owner",
-        "Verified",
-        "Password and SSO",
-        "On",
-      ],
-      ["Ada Lovelaceada@example.com", "member", "Verified", "SSO", "Off"],
+      ["Grace Hoppergrace@example.com", "owner", "Password and SSO", "On"],
+      ["Ada Lovelaceada@example.com", "member", "SSO", "Off"],
     ]);
-    expect(rows[2][5]).toBe("Not recorded yet");
+    expect(rows[2][4]).toBe("Not recorded yet");
     const unverified = within(table).getByText("Email not verified", {
       selector: "[data-slot='status-pill']",
     });
