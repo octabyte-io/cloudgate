@@ -17,6 +17,7 @@ import {
   signUpHostedCustomer,
 } from '../utils/hosted-sign-up';
 import { createTestApp, TestAppContext } from '../utils/test-app';
+import { totpFromUri } from '../utils/totp';
 
 jest.setTimeout(120_000);
 
@@ -98,6 +99,146 @@ describe('Last sign-in on the Hosted instance (e2e)', () => {
 
     const second = await lastSignInOf(HOSTED_STAFF.email);
     expect(second!.getTime()).toBeGreaterThan(first!.getTime());
+  });
+
+  /** The cookies a response set, as one `Cookie` header. */
+  const cookiesOf = (res: request.Response): string =>
+    ((res.headers['set-cookie'] as unknown as string[] | undefined) ?? [])
+      .map((entry) => entry.split(';')[0])
+      .join('; ');
+
+  /**
+   * Signs in as staff and turns 2FA on through the account routes, the way
+   * the console does. Returns the TOTP URI and the session cookie
+   * verify-totp rotated to.
+   */
+  async function givenTwoFactorOn(): Promise<{
+    totpURI: string;
+    cookie: string;
+  }> {
+    const cookie = await signIn(HOSTED_STAFF.email, HOSTED_STAFF.password);
+    const enable = await request(server)
+      .post('/users/me/2fa/enable')
+      .set('Cookie', cookie)
+      .send({ password: HOSTED_STAFF.password });
+    expect(enable.status).toBe(200);
+    const { totpURI } = enable.body as { totpURI: string };
+    const verify = await request(server)
+      .post('/users/me/2fa/verify')
+      .set('Cookie', cookie)
+      .send({ code: totpFromUri(totpURI) });
+    expect(verify.status).toBe(200);
+    return { totpURI, cookie: cookiesOf(verify) };
+  }
+
+  /** A password sign-in for someone with 2FA on: the challenge, not a session. */
+  async function startTwoFactorSignIn(cookie = ''): Promise<request.Response> {
+    const res = await request(server)
+      .post('/api/auth/sign-in/email')
+      .set('Cookie', cookie)
+      .send({ email: HOSTED_STAFF.email, password: HOSTED_STAFF.password });
+    expect(res.status).toBe(200);
+    return res;
+  }
+
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+  it('stays put when 2FA is turned on and off, which hands out new sessions but is no sign-in', async () => {
+    const cookie = await signIn(HOSTED_STAFF.email, HOSTED_STAFF.password);
+    const signedIn = await lastSignInOf(HOSTED_STAFF.email);
+    await pause();
+
+    const enable = await request(server)
+      .post('/users/me/2fa/enable')
+      .set('Cookie', cookie)
+      .send({ password: HOSTED_STAFF.password });
+    expect(enable.status).toBe(200);
+    const { totpURI } = enable.body as { totpURI: string };
+    const verify = await request(server)
+      .post('/users/me/2fa/verify')
+      .set('Cookie', cookie)
+      .send({ code: totpFromUri(totpURI) });
+    expect(verify.status).toBe(200);
+    const disable = await request(server)
+      .post('/users/me/2fa/disable')
+      .set('Cookie', cookiesOf(verify))
+      .send({ password: HOSTED_STAFF.password });
+    expect(disable.status).toBe(200);
+
+    expect(await lastSignInOf(HOSTED_STAFF.email)).toEqual(signedIn);
+  });
+
+  it('stays put through an abandoned 2FA challenge', async () => {
+    await givenTwoFactorOn();
+    const before = await lastSignInOf(HOSTED_STAFF.email);
+    await pause();
+
+    const challenge = await startTwoFactorSignIn();
+
+    expect(challenge.body).toMatchObject({ twoFactorRedirect: true });
+    expect(await lastSignInOf(HOSTED_STAFF.email)).toEqual(before);
+  });
+
+  it('moves once the second factor completes the sign-in', async () => {
+    const { totpURI } = await givenTwoFactorOn();
+    const before = await lastSignInOf(HOSTED_STAFF.email);
+    await pause();
+    const challenge = await startTwoFactorSignIn();
+    expect(await lastSignInOf(HOSTED_STAFF.email)).toEqual(before);
+
+    const completed = await request(server)
+      .post('/api/auth/two-factor/verify-totp')
+      .set('Cookie', cookiesOf(challenge))
+      .send({ code: totpFromUri(totpURI, Date.now() + 30_000) });
+
+    expect(completed.status).toBe(200);
+    const after = await lastSignInOf(HOSTED_STAFF.email);
+    expect(after!.getTime()).toBeGreaterThan(before!.getTime());
+  });
+
+  it('moves on a password sign-in from a trusted device, which skips the second factor', async () => {
+    const { totpURI } = await givenTwoFactorOn();
+    const challenge = await startTwoFactorSignIn();
+    const trusted = await request(server)
+      .post('/api/auth/two-factor/verify-totp')
+      .set('Cookie', cookiesOf(challenge))
+      .send({
+        code: totpFromUri(totpURI, Date.now() + 30_000),
+        trustDevice: true,
+      });
+    expect(trusted.status).toBe(200);
+    const trustCookie = cookiesOf(trusted)
+      .split('; ')
+      .filter((entry) => entry.includes('trust_device'))
+      .join('; ');
+    expect(trustCookie).not.toBe('');
+    const before = await lastSignInOf(HOSTED_STAFF.email);
+    await pause();
+
+    const again = await startTwoFactorSignIn(trustCookie);
+
+    expect(again.body).not.toMatchObject({ twoFactorRedirect: true });
+    const after = await lastSignInOf(HOSTED_STAFF.email);
+    expect(after!.getTime()).toBeGreaterThan(before!.getTime());
+  });
+
+  it('stays put through a password change that signs out every other session', async () => {
+    const cookie = await signIn(HOSTED_STAFF.email, HOSTED_STAFF.password);
+    const before = await lastSignInOf(HOSTED_STAFF.email);
+    await pause();
+
+    const changed = await request(server)
+      .post('/api/auth/change-password')
+      .set('Cookie', cookie)
+      .send({
+        currentPassword: HOSTED_STAFF.password,
+        newPassword: 'a-brand-new-password',
+        revokeOtherSessions: true,
+      });
+
+    expect(changed.status).toBe(200);
+    expect((changed.body as { token: string | null }).token).toBeTruthy();
+    expect(await lastSignInOf(HOSTED_STAFF.email)).toEqual(before);
   });
 
   it('records the sign-in that following the confirmation link starts', async () => {
