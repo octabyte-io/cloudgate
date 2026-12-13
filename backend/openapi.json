@@ -15831,6 +15831,29 @@
         ]
       }
     },
+    "/operator/organizations/{id}": {
+      "get": {
+        "operationId": "OperatorController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Operator"
+        ]
+      }
+    },
     "/operator/organizations/{id}/suspension": {
       "post": {
         "operationId": "OperatorController_suspend",

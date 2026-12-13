@@ -67,10 +67,7 @@ export class OperatorController {
    * usage; Operators only, 404 for one that does not exist.
    */
   @Get('organizations/:id')
-  readOrganization(
-    @CurrentUser() user: AuthSession['user'],
-    @Param('id') id: string,
-  ) {
+  findOne(@CurrentUser() user: AuthSession['user'], @Param('id') id: string) {
     return this.organization.read({ user: { id: user.id } }, id);
   }
 
