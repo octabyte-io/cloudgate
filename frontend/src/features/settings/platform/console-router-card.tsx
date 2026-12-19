@@ -121,8 +121,8 @@ function Refusal({ rejection }: { rejection: TraefikConsoleRejection }) {
       Traefik reported:{" "}
       <span className="font-mono wrap-anywhere">{rejection.message}</span>.{" "}
       {rejection.source === "console-domain"
-        ? "It was written by the Console domain settings on this screen."
-        : "It was written by the Traefik middlewares configuration on the Traefik tab."}
+        ? "It was written by the Console domain form above."
+        : "It comes from the Shared middlewares file on Traefik’s Files tab."}
       {rejection.middlewares.length > 0 ? (
         <>
           {" "}

@@ -1,11 +1,13 @@
 import { Card } from "@/components/console/card";
 import { RowTime } from "@/components/console/rows/cells";
+import { useArrivedRows } from "@/components/console/use-arrived-rows";
 import { formatMoney } from "@/lib/api/endpoints/billing";
 import type {
   OperatorHistoryEntry,
   OperatorOrganizationDetail,
 } from "@/lib/api/endpoints/operator";
 import { counted } from "@/lib/format/plural";
+import { cn } from "@/lib/utils";
 
 /** One Operator write in words: what was done, and its reason or detail. */
 type HistoryLine = { act: string; detail: string | null };
@@ -101,6 +103,10 @@ export function HistoryCard({
   organization: OperatorOrganizationDetail;
 }) {
   const { history } = organization;
+  // A write made from this page (Suspend, Enterprise, an abuse report) comes
+  // back as a new first entry: it rises in, so the Operator sees their act
+  // land. The entries there when the page drew never move.
+  const fresh = useArrivedRows(history.map((entry) => entry.id));
   return (
     <Card aria-label="Operator history">
       <Card.Header
@@ -118,7 +124,10 @@ export function HistoryCard({
             {history.map((entry) => {
               const line = historyLine(entry);
               return (
-                <li key={entry.id} className="px-4 py-3">
+                <li
+                  key={entry.id}
+                  className={cn("px-4 py-3", fresh.has(entry.id) && "animate-rise")}
+                >
                   <div className="flex flex-wrap items-baseline gap-x-2">
                     <span className="text-ui font-medium text-tx">
                       {line.act}

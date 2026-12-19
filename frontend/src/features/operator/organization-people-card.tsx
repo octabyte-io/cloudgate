@@ -39,20 +39,17 @@ const COLUMNS: Column<OperatorOrganizationPerson>[] = [
         {person.name ? (
           <RowSub title={person.email}>{person.email}</RowSub>
         ) : null}
+        {/* Under the address it is about, and only when unverified: as a
+            column it pushed the table past the main column's width. */}
+        {person.emailVerified ? null : (
+          <div className="mt-1">
+            <StatusPill mark={NOT_VERIFIED} />
+          </div>
+        )}
       </div>
     ),
   },
   { id: "role", head: "Role", cell: (person) => <Chip>{person.role}</Chip> },
-  {
-    id: "verified",
-    head: "Email",
-    cell: (person) =>
-      person.emailVerified ? (
-        <span className="text-tx-2">Verified</span>
-      ) : (
-        <StatusPill mark={NOT_VERIFIED} />
-      ),
-  },
   { id: "method", head: "Sign-in", cell: signInOf },
   {
     id: "two-factor",

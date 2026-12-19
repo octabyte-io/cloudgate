@@ -7,6 +7,7 @@ import { RowLink, RowSub, RowTime } from "@/components/console/rows/cells";
 import { SearchInput } from "@/components/console/search-input";
 import { Segmented } from "@/components/console/segmented";
 import { StatusPill } from "@/components/console/status-pill";
+import { useSwapFade } from "@/components/console/use-swap-fade";
 import type { OperatorOrganization } from "@/lib/api/endpoints/operator";
 
 import {
@@ -23,8 +24,8 @@ type Filter = "all" | "trial" | "paid" | "attention";
 
 /**
  * Every Organization as one table row (spec #249, prototype List A): who it
- * is, its State, Plan, whether its owner confirmed their email, its Last
- * sign-in, Servers and when it was created. Its name opens its detail page,
+ * is (with a mark when its owner never confirmed their email), its State,
+ * Plan, Last sign-in, Servers and when it was created. Its name opens its detail page,
  * where the writes and everything else are (ADR-0100); a row has no buttons.
  *
  * It is sorted by Last sign-in, newest first, so a dormant customer sinks and
@@ -54,6 +55,9 @@ export function OrganizationList({
     [organizations, filter, needle],
   );
   const attention = organizations.filter(needsAttention).length;
+  // The rows fade in place when the filter changes, as Bought Servers' do.
+  // Never on the search: it answers on every keystroke.
+  const swap = useSwapFade<HTMLDivElement>(filter);
 
   if (organizations.length === 0) {
     return (
@@ -90,20 +94,22 @@ export function OrganizationList({
             : `${shown.length} of ${organizations.length}`}
         </p>
       </div>
-      <DataTable
-        label="Organizations on this instance"
-        columns={COLUMNS}
-        rows={shown}
-        getRowId={(row) => row.id}
-        defaultSort={{ id: "last-sign-in", dir: "desc" }}
-        empty={
-          <p className="px-4 py-6 text-center text-ui text-tx-3">
-            {needle
-              ? `No Organization or person in one matches “${query.trim()}”.`
-              : "No Organization is in this group."}
-          </p>
-        }
-      />
+      <div ref={swap}>
+        <DataTable
+          label="Organizations on this instance"
+          columns={COLUMNS}
+          rows={shown}
+          getRowId={(row) => row.id}
+          defaultSort={{ id: "last-sign-in", dir: "desc" }}
+          empty={
+            <p className="px-4 py-6 text-center text-ui text-tx-3">
+              {needle
+                ? `No Organization or person in one matches “${query.trim()}”.`
+                : "No Organization is in this group."}
+            </p>
+          }
+        />
+      </div>
     </>
   );
 }
@@ -122,6 +128,15 @@ const COLUMNS: Column<OperatorOrganization>[] = [
           {row.paidBy ? <Chip>Paid by {row.paidBy.name}</Chip> : null}
         </div>
         <RowSub title={row.ownerEmail}>{row.ownerEmail}</RowSub>
+        {/* Only the exception is marked, under the address it is about: a
+            column of its own read "Verified" on nearly every row and was the
+            one that pushed the table past the settings column's width, so
+            every row stacked. */}
+        {row.ownerEmailVerified ? null : (
+          <div className="mt-1">
+            <StatusPill mark={NOT_VERIFIED} />
+          </div>
+        )}
       </div>
     ),
   },
@@ -130,16 +145,13 @@ const COLUMNS: Column<OperatorOrganization>[] = [
     head: "State",
     cell: (row) => <StateValue state={row.state} />,
   },
-  { id: "plan", head: "Plan", cell: (row) => planCellOf(row) },
+  // Plan and Servers may wrap ("Business, pays for 3", "2 of Acme's 10"), so
+  // a laptop-width settings column keeps the table instead of stacking it.
   {
-    id: "owner-email",
-    head: "Owner email",
-    cell: (row) =>
-      row.ownerEmailVerified ? (
-        <span className="text-tx-2">Verified</span>
-      ) : (
-        <StatusPill mark={NOT_VERIFIED} />
-      ),
+    id: "plan",
+    head: "Plan",
+    className: "min-w-24 whitespace-normal",
+    cell: (row) => planCellOf(row),
   },
   {
     id: "last-sign-in",
@@ -153,6 +165,7 @@ const COLUMNS: Column<OperatorOrganization>[] = [
     id: "servers",
     head: "Servers",
     tone: "num",
+    className: "min-w-20 whitespace-normal",
     compare: (a, b) => a.servers.used - b.servers.used,
     cell: (row) => usedOf(row, row.servers),
   },

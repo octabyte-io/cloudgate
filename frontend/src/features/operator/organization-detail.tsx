@@ -14,6 +14,7 @@ import { useArrival } from "@/components/console/use-arrival";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/api-error";
 import type { OperatorOrganizationDetail } from "@/lib/api/endpoints/operator";
+import { Icon } from "@/lib/design/icons";
 import { personName } from "@/lib/format/person";
 import { cn } from "@/lib/utils";
 
@@ -202,9 +203,10 @@ function BackLink() {
   return (
     <Link
       href="/settings/operator"
-      className="mb-3 inline-block text-ui text-tx-2 hover:text-tx"
+      className="mb-3 inline-flex items-center gap-1.5 text-ui text-tx-2 transition-colors duration-100 hover:text-tx"
     >
-      <span aria-hidden="true">← </span>Organizations
+      <Icon name="back" size={15} />
+      Organizations
     </Link>
   );
 }

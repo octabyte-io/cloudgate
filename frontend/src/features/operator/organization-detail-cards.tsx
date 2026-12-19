@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 
 import { Card } from "@/components/console/card";
 import { KVList, KVRow } from "@/components/console/kv-list";
@@ -6,6 +6,8 @@ import { RowLink } from "@/components/console/rows/cells";
 import { StatusPill } from "@/components/console/status-pill";
 import { formatDay, formatMoney } from "@/lib/api/endpoints/billing";
 import type { OperatorOrganizationDetail } from "@/lib/api/endpoints/operator";
+import { Icon } from "@/lib/design/icons";
+import { cn } from "@/lib/utils";
 
 import {
   organizationHref,
@@ -26,12 +28,18 @@ const dayOr = (iso: string | null, none = "None") =>
  */
 export function SuspensionNote({ organization }: Props) {
   const { suspension } = organization;
+  // Fades in only when a suspension lands while the page is open (Suspend
+  // just answered); a page drawn already suspended shows it still.
+  const [drawnWith] = useState(suspension !== null);
   if (!suspension) return null;
   return (
     <p
       role="note"
       aria-label="Suspended"
-      className="flex flex-wrap items-center gap-2 rounded-lg border border-bad-line bg-bad-tint px-3 py-2 text-ui text-tx"
+      className={cn(
+        !drawnWith && "animate-fade",
+        "flex flex-wrap items-center gap-2 rounded-lg border border-bad-line bg-bad-tint px-3 py-2 text-ui text-tx",
+      )}
     >
       <StatusPill mark={SUSPENDED} />
       <span className="min-w-0 wrap-anywhere">{suspension.reason}</span>
@@ -67,22 +75,10 @@ export function BillingCard({ organization }: Props) {
   const { billing, paidBy, attached } = organization;
   return (
     <Card aria-label="Billing">
-      <Card.Header
-        title="Billing"
-        headingLevel={2}
-        actions={
-          billing.stripeCustomerUrl ? (
-            <a
-              href={billing.stripeCustomerUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="text-ui font-medium text-brand-tx underline-offset-3 hover:underline focus-visible:underline"
-            >
-              Open in Stripe
-            </a>
-          ) : null
-        }
-      />
+      {/* The Stripe link is the card's last row, not a header action: the
+          rail is narrower than a header's title and action side by side, so
+          the action wrapped onto a line of its own under "Billing". */}
+      <Card.Header title="Billing" headingLevel={2} />
       <Card.Body>
         <KVList>
           <KVRow label="Plan" value={planLabelOf(organization.plan)} />
@@ -124,6 +120,23 @@ export function BillingCard({ organization }: Props) {
           <KVRow label="Add-ons" value={billing.addOns} />
           {billing.deletesOn ? (
             <KVRow label="Deleted on" value={formatDay(billing.deletesOn)} />
+          ) : null}
+          {billing.stripeCustomerUrl ? (
+            <KVRow
+              label="Stripe customer"
+              value={
+                <a
+                  href={billing.stripeCustomerUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 font-medium text-brand-tx underline-offset-3 hover:underline focus-visible:underline"
+                >
+                  Open in Stripe
+                  <Icon name="ext" size={12} />
+                  <span className="sr-only">(opens in a new tab)</span>
+                </a>
+              }
+            />
           ) : null}
         </KVList>
       </Card.Body>

@@ -74,7 +74,7 @@ describe("ConsoleRouterCard", () => {
     // Traefik's own sentence: it is the only thing that names the failure.
     await shown("does not exist for entrypoint");
     // Where to go, since there is no Application to hang this on.
-    await shown("Console domain settings");
+    await shown("Console domain form above");
     // The one fact that makes a screen a sensible place for this report at all.
     await shown("still reachable on this machine");
   });
