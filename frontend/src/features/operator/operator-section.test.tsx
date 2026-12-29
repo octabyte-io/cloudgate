@@ -10,8 +10,8 @@ import {
 import { Component } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { formatDay } from "@/lib/api/endpoints/billing";
 import type { OperatorOrganization } from "@/lib/api/endpoints/operator";
+import { dayOf } from "@/lib/format/time";
 
 const mode = vi.hoisted(() => ({
   current: { data: "hosted" as "hosted" | "self-hosted", isPending: false },
@@ -189,6 +189,11 @@ function wordsOf(cell: Element): string {
   return copy.textContent ?? "";
 }
 
+/** A Plan cell's lines, top to bottom: its State, any mark, its Plan. */
+function linesOf(cell: Element): string[] {
+  return [...(cell.firstElementChild?.children ?? [])].map(wordsOf);
+}
+
 /** The Organizations' names, top to bottom, as the table orders them. */
 function namesIn(table: HTMLElement): string[] {
   return within(table)
@@ -239,7 +244,6 @@ describe("OperatorSection", () => {
         .map((th) => th.textContent),
     ).toEqual([
       "Organization",
-      "State",
       "Plan",
       "Last sign-in",
       "Servers",
@@ -249,12 +253,10 @@ describe("OperatorSection", () => {
     expect(
       within(hopper as HTMLElement).getByText("grace@example.com"),
     ).toBeDefined();
-    // Not Enterprise, not Attached: no chip by its name.
-    expect(hopper.querySelector('[data-slot="chip"]')).toBeNull();
-    expect(wordsOf(cellOf(table, "Hopper Labs", "State"))).toBe(
+    expect(linesOf(cellOf(table, "Hopper Labs", "Plan"))).toEqual([
       "Payment failing",
-    );
-    expect(wordsOf(cellOf(table, "Hopper Labs", "Plan"))).toBe("Business");
+      "Business",
+    ]);
     expect(wordsOf(cellOf(table, "Hopper Labs", "Servers"))).toBe("2 of 4");
     expect(
       cellOf(table, "Hopper Labs", "Created")
@@ -262,10 +264,10 @@ describe("OperatorSection", () => {
         ?.getAttribute("dateTime"),
     ).toBe("2026-10-01T09:00:00.000Z");
 
-    const wu = cellOf(table, "Wu Contracting", "Organization");
-    expect(within(wu as HTMLElement).getByText("Enterprise")).toBeDefined();
-    expect(wordsOf(cellOf(table, "Wu Contracting", "Plan"))).toBe("Enterprise");
-    expect(wordsOf(cellOf(table, "Wu Contracting", "State"))).toBe("Suspended");
+    expect(linesOf(cellOf(table, "Wu Contracting", "Plan"))).toEqual([
+      "Suspended",
+      "Enterprise",
+    ]);
     expect(wordsOf(cellOf(table, "Wu Contracting", "Servers"))).toBe("0 of 10");
   });
 
@@ -285,17 +287,25 @@ describe("OperatorSection", () => {
   it("marks an owner whose email is not verified, and no other", async () => {
     const table = await listed(HOPPER, { ...WU, ownerEmailVerified: false });
 
-    // Under the owner's address in the Organization cell, not a column.
+    // Beside its State, never in place of it.
+    expect(linesOf(cellOf(table, "Wu Contracting", "Plan"))).toEqual([
+      "Suspended",
+      "Email not verified",
+      "Enterprise",
+    ]);
     expect(
-      within(cellOf(table, "Wu Contracting", "Organization") as HTMLElement).getByText(
-        "Email not verified",
-      ),
-    ).toBeDefined();
-    expect(
-      within(cellOf(table, "Hopper Labs", "Organization") as HTMLElement).queryByText(
-        "Email not verified",
-      ),
-    ).toBeNull();
+      wordsOf(cellOf(table, "Hopper Labs", "Plan")),
+    ).not.toContain("Email not verified");
+  });
+
+  it("says None, not 0 of 0, for an Organization that may hold no Servers", async () => {
+    const table = await listed(
+      org("Fresh", { servers: { used: 0, allowed: 0 } }),
+      org("Gone", { servers: { used: 2, allowed: 0 } }),
+    );
+
+    expect(wordsOf(cellOf(table, "Fresh", "Servers"))).toBe("None");
+    expect(wordsOf(cellOf(table, "Gone", "Servers"))).toBe("2 of 0");
   });
 
   it("is not found for a person who is not an Operator, and lists nothing", async () => {
@@ -350,7 +360,6 @@ describe("OperatorSection", () => {
       expect(
         [...item.querySelectorAll("dt")].map((dt) => dt.textContent),
       ).toEqual([
-        "State",
         "Plan",
         "Last sign-in",
         "Servers",
@@ -521,10 +530,10 @@ describe("OperatorSection: filter", () => {
 
     expect(
       within(screen.getByRole("group", { name: "Show" })).getByRole("button", {
-        name: "Needs attention (4)",
+        name: "Attention (4)",
       }),
     ).toBeDefined();
-    show(/Needs attention/);
+    show(/Attention/);
 
     expect(sorted(namesIn(table))).toEqual([
       "Failing",
@@ -552,41 +561,41 @@ describe("OperatorSection: filter", () => {
 
 describe("OperatorSection: Plan and State in plain words", () => {
   const ENDS = "2026-12-05T09:00:00.000Z";
-  const day = formatDay(ENDS);
+  const day = dayOf(ENDS);
 
-  it.each<[string, Partial<OperatorOrganization>, string, string]>([
-    ["Fresh", { plan: null, state: { kind: "none" } }, "None", "None"],
+  it.each<[string, Partial<OperatorOrganization>, string[]]>([
+    ["Fresh", { plan: null, state: { kind: "none" } }, ["No plan"]],
+    [
+      "Unconfirmed",
+      { plan: null, state: { kind: "none" }, ownerEmailVerified: false },
+      ["Email not verified"],
+    ],
     [
       "Trialing",
       { state: { kind: "trial", endsAt: ENDS } },
-      "Business",
-      `Trial, ends ${day}`,
+      ["Trial", `Business until ${day}`],
     ],
-    ["Paying", { plan: "starter", state: { kind: "paid" } }, "Starter", "Paid"],
+    ["Paying", { plan: "starter", state: { kind: "paid" } }, ["Paid", "Starter"]],
     [
       "Failing",
       { state: { kind: "payment-failing" } },
-      "Business",
-      "Payment failing",
+      ["Payment failing", "Business"],
     ],
     [
       "Ending",
       { state: { kind: "ends", endsAt: ENDS } },
-      "Business",
-      `Ends on ${day}`,
+      ["Ending", `Business until ${day}`],
     ],
     [
       "Moving",
       { state: { kind: "moves-to-starter", on: ENDS } },
-      "Business",
-      `Moves to Starter on ${day}`,
+      ["Moves to Starter", `Business until ${day}`],
     ],
-    ["Gone", { plan: null, state: { kind: "lapsed" } }, "None", "Lapsed"],
-  ])("shows %s in plain words", async (name, fields, plan, state) => {
+    ["Gone", { plan: null, state: { kind: "lapsed" } }, ["Lapsed"]],
+  ])("shows %s in plain words", async (name, fields, lines) => {
     const table = await listed(org(name, fields));
 
-    expect(wordsOf(cellOf(table, name, "Plan"))).toBe(plan);
-    expect(wordsOf(cellOf(table, name, "State"))).toBe(state);
+    expect(linesOf(cellOf(table, name, "Plan"))).toEqual(lines);
     expect(table.textContent).not.toMatch(/past_due|trialing|canceled/);
   });
 });
@@ -618,7 +627,7 @@ describe("OperatorSection: a row opens its detail page", () => {
 
 /**
  * Paying and Attached Organizations (ADR-0059): the list stays flat; an
- * Attached row is marked "Paid by" by its name with its share of the pool, a
+ * Attached row is marked "Paid by" under its State with its share of the pool, a
  * Paying row the whole pool and how many it pays for. Nothing on the page
  * attaches, detaches or re-points one.
  */
@@ -653,23 +662,22 @@ describe("OperatorSection: Paying and Attached Organizations", () => {
     // One row each, none nested under another.
     expect(within(table).getAllByRole("row")).toHaveLength(4);
 
-    expect(wordsOf(cellOf(table, "Acme", "Plan"))).toBe("Business, pays for 2");
+    expect(linesOf(cellOf(table, "Acme", "Plan"))).toEqual([
+      "Paid",
+      "Business, pays for 2",
+    ]);
     expect(wordsOf(cellOf(table, "Acme", "Servers"))).toBe("5 of 10");
 
-    expect(
-      within(
-        cellOf(table, "Turing Works", "Organization") as HTMLElement,
-      ).getByText("Paid by Acme"),
-    ).toBeDefined();
-    expect(wordsOf(cellOf(table, "Turing Works", "Plan"))).toBe("Business");
-    expect(wordsOf(cellOf(table, "Turing Works", "State"))).toBe("Paid");
-    expect(wordsOf(cellOf(table, "Turing Works", "Servers"))).toBe(
-      "2 of Acme's 10",
-    );
-    expect(wordsOf(cellOf(table, "Babbage & Co", "State"))).toBe("Suspended");
-    expect(wordsOf(cellOf(table, "Babbage & Co", "Servers"))).toBe(
-      "1 of Acme's 10",
-    );
+    expect(linesOf(cellOf(table, "Turing Works", "Plan"))).toEqual([
+      "Paid",
+      "Paid by Acme",
+    ]);
+    expect(wordsOf(cellOf(table, "Turing Works", "Servers"))).toBe("2 of 10");
+    expect(linesOf(cellOf(table, "Babbage & Co", "Plan"))).toEqual([
+      "Suspended",
+      "Paid by Acme",
+    ]);
+    expect(wordsOf(cellOf(table, "Babbage & Co", "Servers"))).toBe("1 of 10");
   });
 });
 
