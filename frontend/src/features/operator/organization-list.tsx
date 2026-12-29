@@ -1,31 +1,24 @@
 import { useMemo, useState } from "react";
 
-import { Chip } from "@/components/console/chip";
 import { DataTable, type Column } from "@/components/console/data-table";
 import { EmptyState } from "@/components/console/empty-state";
-import { RowLink, RowSub, RowTime } from "@/components/console/rows/cells";
+import { RowLink, RowSub } from "@/components/console/rows/cells";
 import { SearchInput } from "@/components/console/search-input";
 import { Segmented } from "@/components/console/segmented";
-import { StatusPill } from "@/components/console/status-pill";
 import { useSwapFade } from "@/components/console/use-swap-fade";
 import type { OperatorOrganization } from "@/lib/api/endpoints/operator";
+import { dayOf, timeExact } from "@/lib/format/time";
 
-import {
-  LastSignIn,
-  NOT_VERIFIED,
-  organizationHref,
-  planCellOf,
-  StateValue,
-  usedOf,
-} from "./organization-facts";
+import { LastSignIn, organizationHref } from "./organization-facts";
+import { PlanCell } from "./organization-plan-cell";
 
 /** The one filter: everything, a free trial, paying, or needing attention. */
 type Filter = "all" | "trial" | "paid" | "attention";
 
 /**
- * Every Organization as one table row (spec #249, prototype List A): who it
- * is (with a mark when its owner never confirmed their email), its State,
- * Plan, Last sign-in, Servers and when it was created. Its name opens its detail page,
+ * Every Organization as one table row (spec #249): who it is, its Plan with
+ * its State (and a mark when its owner never confirmed their email), Last
+ * sign-in, Servers and when it was created. Its name opens its detail page,
  * where the writes and everything else are (ADR-0100); a row has no buttons.
  *
  * It is sorted by Last sign-in, newest first, so a dormant customer sinks and
@@ -85,7 +78,7 @@ export function OrganizationList({
             { value: "all", label: "All" },
             { value: "trial", label: "Trial" },
             { value: "paid", label: "Paid" },
-            { value: "attention", label: `Needs attention (${attention})` },
+            { value: "attention", label: `Attention (${attention})` },
           ]}
         />
         <p className="ml-auto text-meta text-tx-3 num">
@@ -94,7 +87,7 @@ export function OrganizationList({
             : `${shown.length} of ${organizations.length}`}
         </p>
       </div>
-      <div ref={swap}>
+      <div ref={swap} className="@container">
         <DataTable
           label="Organizations on this instance"
           columns={COLUMNS}
@@ -114,44 +107,36 @@ export function OrganizationList({
   );
 }
 
+/**
+ * **The table has to fit beside the settings list**, or `DataTable` stacks it
+ * and a laptop gets a phone's layout. Six columns never did. So the
+ * Organization column truncates and takes the slack, State and Plan share one
+ * column, and where the card is narrower still Created and then Servers give
+ * way: both are on the detail page. Hidden in the table only: the stack a
+ * phone gets drops a column's classes and lists them all.
+ */
 const COLUMNS: Column<OperatorOrganization>[] = [
   {
     id: "name",
     head: "Organization",
     tone: "key",
+    truncate: true,
     compare: (a, b) => a.name.localeCompare(b.name),
     cell: (row) => (
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <RowLink href={organizationHref(row.id)}>{row.name}</RowLink>
-          {row.enterprise ? <Chip variant="brand">Enterprise</Chip> : null}
-          {row.paidBy ? <Chip>Paid by {row.paidBy.name}</Chip> : null}
+      <>
+        <div className="truncate">
+          <RowLink href={organizationHref(row.id)} title={row.name}>
+            {row.name}
+          </RowLink>
         </div>
         <RowSub title={row.ownerEmail}>{row.ownerEmail}</RowSub>
-        {/* Only the exception is marked, under the address it is about: a
-            column of its own read "Verified" on nearly every row and was the
-            one that pushed the table past the settings column's width, so
-            every row stacked. */}
-        {row.ownerEmailVerified ? null : (
-          <div className="mt-1">
-            <StatusPill mark={NOT_VERIFIED} />
-          </div>
-        )}
-      </div>
+      </>
     ),
   },
   {
-    id: "state",
-    head: "State",
-    cell: (row) => <StateValue state={row.state} />,
-  },
-  // Plan and Servers may wrap ("Business, pays for 3", "2 of Acme's 10"), so
-  // a laptop-width settings column keeps the table instead of stacking it.
-  {
     id: "plan",
     head: "Plan",
-    className: "min-w-24 whitespace-normal",
-    cell: (row) => planCellOf(row),
+    cell: (row) => <PlanCell row={row} />,
   },
   {
     id: "last-sign-in",
@@ -165,17 +150,35 @@ const COLUMNS: Column<OperatorOrganization>[] = [
     id: "servers",
     head: "Servers",
     tone: "num",
-    className: "min-w-20 whitespace-normal",
+    className: "@max-xl:hidden",
     compare: (a, b) => a.servers.used - b.servers.used,
-    cell: (row) => usedOf(row, row.servers),
+    cell: (row) => <ServersCell row={row} />,
   },
   {
     id: "created",
     head: "Created",
+    className: "@max-2xl:hidden",
     compare: (a, b) => a.createdAt.localeCompare(b.createdAt),
-    cell: (row) => <RowTime iso={row.createdAt} />,
+    cell: (row) => (
+      <time dateTime={row.createdAt} title={timeExact(row.createdAt)}>
+        {dayOf(row.createdAt)}
+      </time>
+    ),
   },
 ];
+
+/**
+ * "2 of 4", or "None" for one that holds none and may hold none. Whose pool an
+ * Attached Organization's count is against is under its Plan: "Paid by Acme".
+ */
+function ServersCell({ row }: { row: OperatorOrganization }) {
+  const { used, allowed } = row.servers;
+  return used === 0 && allowed === 0 ? (
+    <span className="text-tx-3">None</span>
+  ) : (
+    `${used} of ${allowed}`
+  );
+}
 
 /** Its name, its owner's email, or any person's name or email in it. */
 function matchesSearch(row: OperatorOrganization, needle: string): boolean {

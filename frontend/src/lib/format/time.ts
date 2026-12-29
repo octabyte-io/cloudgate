@@ -71,6 +71,19 @@ export function timeAgo(iso: string | null | undefined): string | null {
   if (ago < DAY) return RELATIVE.format(Math.round(delta / HOUR), "hour");
   if (ago < WEEK) return RELATIVE.format(Math.round(delta / DAY), "day");
 
+  return shortDay(at);
+}
+
+/**
+ * "3 Aug", or with its year when that is not this one: the day alone, for a
+ * column where "19 hours ago" beside "Nov 21" would be wider and say no more.
+ */
+export function dayOf(iso: string): string {
+  const at = parse(iso);
+  return at === null ? "—" : shortDay(at);
+}
+
+function shortDay(at: Date): string {
   return (
     at.getFullYear() === new Date().getFullYear() ? SAME_YEAR : OTHER_YEAR
   ).format(at);

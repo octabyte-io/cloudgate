@@ -75,7 +75,7 @@ function stateMarkOf(state: OperatorState): Mark | null {
 /**
  * The Plan (ADR-0059): "Business, pays for N" for a Paying Organization,
  * else its plan; an Attached one's is its payer's, and the list's "Paid by"
- * chip by its name says whose.
+ * line under its State says whose.
  */
 export function planCellOf(row: OperatorOrganization): string {
   const plan = planLabelOf(row.plan);
