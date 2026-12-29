@@ -124,43 +124,46 @@ export async function startLegacyDatabase(
 
   const name = `cg_${label}_${randomBytes(6).toString('hex')}`;
   const admin = new Pool({ connectionString: adminUrl, max: 1 });
-  let pool: Pool | undefined;
+  let database: ClosablePool | undefined;
 
   try {
     await admin.query(`create database "${name}"`);
-    pool = new Pool({
-      connectionString: withDatabase(adminUrl, name),
-      max: 1,
-    });
-    await migrate(drizzle(pool), {
+    database = openPool(withDatabase(adminUrl, name));
+    await migrate(drizzle(database.pool), {
       migrationsFolder: await migrationsUpTo(lastTag),
     });
   } catch (error) {
     // A setup that fails half way would otherwise leave the database behind on
     // a server the whole run shares, where the next suite's `\l` inherits it.
-    if (pool) await endAndWait(pool);
+    await database?.close();
     await admin.query(`drop database if exists "${name}" with (force)`);
     await admin.end();
     throw error;
   }
 
-  const opened = pool;
+  const { pool, close } = database;
   return {
     name,
-    pool: opened,
+    pool,
     migrateToHead: async () => {
-      await migrate(drizzle(opened), { migrationsFolder: MIGRATIONS_FOLDER });
+      await migrate(drizzle(pool), { migrationsFolder: MIGRATIONS_FOLDER });
     },
     drop: async () => {
-      await endAndWait(opened);
+      await close();
       await admin.query(`drop database if exists "${name}" with (force)`);
       await admin.end();
     },
   };
 }
 
+interface ClosablePool {
+  readonly pool: Pool;
+  /** `pool.end()`, resolved only once every connection has actually closed. */
+  readonly close: () => Promise<void>;
+}
+
 /**
- * `pool.end()`, resolved only once every connection has actually closed.
+ * A pool sized 1 whose `close()` waits for the connections themselves.
  *
  * `pg-pool`'s own `end()` resolves as soon as it has *asked* its idle clients
  * to close — it drops them from its list and calls `client.end()` without
@@ -169,22 +172,26 @@ export async function startLegacyDatabase(
  * it with `57P01 terminating connection due to administrator command`, the
  * client re-emits that on the pool, and a pool with no `'error'` listener
  * throws it: jest reports "Test suite failed to run" against a suite whose
- * every test passed, and the suite is green alone. That was the one "random"
- * suite in each of the first three e2e runs on a GitHub runner, every time one
- * of this helper's callers naming its own `cg_i<NNN>_…` database. The app's
- * pool never hit it because `src/db/drizzle.module.ts` gives it a listener.
+ * every test passed, and the suite is green alone. The app's pool never hit it
+ * because `src/db/drizzle.module.ts` gives it a listener.
  *
- * A pool emits `'remove'` once a client's connection has ended, which is the
- * moment the database is safe to drop.
+ * **Every connection is followed from when it opens, not counted at the end.**
+ * The pool also drops a client from its list the moment a query on it is
+ * rejected, and closes it in the background. A proof whose last statement is a
+ * refused insert therefore ends with `totalCount` at 0 and a connection still
+ * closing, which a wait built on `totalCount` walks straight past.
  */
-async function endAndWait(pool: Pool): Promise<void> {
-  let open = pool.totalCount;
-  const closed = new Promise<void>((resolve) => {
-    if (open === 0) return resolve();
-    pool.on('remove', () => {
-      if (--open === 0) resolve();
-    });
+function openPool(connectionString: string): ClosablePool {
+  const pool = new Pool({ connectionString, max: 1 });
+  const closed: Promise<void>[] = [];
+  pool.on('connect', (client) => {
+    closed.push(new Promise((resolve) => client.once('end', resolve)));
   });
-  await pool.end();
-  await closed;
+  return {
+    pool,
+    close: async () => {
+      await pool.end();
+      await Promise.all(closed);
+    },
+  };
 }

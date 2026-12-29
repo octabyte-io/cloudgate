@@ -257,14 +257,16 @@ describe('A redis on a Google Cloud Deploy target becomes a Memorystore instance
     });
   }
 
-  /** The redis's row once its Cloud run saved where it answers. */
+  /** The redis's row once its Cloud run saved where it answers, then marked it done. */
   function made(): Promise<Redis> {
     return until('redis made on Memorystore', async () => {
       const [row] = await ctx.db
         .select()
         .from(redis)
         .where(eq(redis.configName, 'redis'));
-      return row?.memorystoreEndpoint ? row : null;
+      return row?.memorystoreEndpoint && row.applicationStatus === 'done'
+        ? row
+        : null;
     });
   }
 
