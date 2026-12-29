@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+## 0.3.18 (2026-12-29)
+
+### A saved console domain works for sign-in and live screens, on any plan
+
+Saving a **Console domain** used to serve the console on it while every sign-in there was refused, until a license or a `TRUSTED_ORIGINS` edit and a restart, and even then the live screens stayed blank. Saving the domain is now the whole job (spec #232, ADR-0098). Once its DNS resolves and its certificate is issued:
+
+- **Sign-in works there**, on any plan. The saved domain's origin is trusted for as long as it is saved, and changing or clearing it stops trusting the old one (#234).
+- **Live screens stream there**: logs, terminals and stats dial the domain the page was opened on, and Traefik routes them to the backend (#233, #235). The CLI streams on whichever address it logged in to.
+- **The install address keeps working** as it did, so a DNS mistake never locks you out.
+
+**What to do on upgrade**: nothing. A console domain saved before the upgrade gets its live-screen routes when the backend starts.
+
+### Template logos are fetched by the backend, not shipped in the catalogue
+
+Logos were most of the Template catalogue's size, and a catalogue over 10 MB is refused. Cloudgate now also reads a catalogue that names each logo by its hash and holds none, and the backend fetches each logo once from its **Logo address**, checks it, keeps it in the database and serves it itself, so users' browsers never contact another host (spec #239, ADR-0099, #242). A new catalogue's logos are fetched in the background, and one that cannot be fetched shows a generic icon and is tried again after ten minutes (#243). The catalogue is checked for a newer release at most once a day, not once an hour (#240). The catalogue an install holds today keeps working.
+
+The Logo address is `https://cgt.octabyte.io/logos/` for the official catalogue. `CLOUDGATE_TEMPLATES_LOGOS_URL` in `/etc/default/cloudgate-backend` names another; it must end in `/`.
+
+**What to do on upgrade**: nothing. If your platform host limits outbound traffic, allow `cgt.octabyte.io`; if you mirror the catalogue, mirror its `logos/` folder too and set `CLOUDGATE_TEMPLATES_LOGOS_URL`. Without either, Templates still work, with generic icons once the catalogue names its logos by hash.
+
+### Long settings screens are split into tabs
+
+Settings → Instance, Traefik and Account were one long scroll of cards each. Each is now split into tabs under its header: Instance has Overview, Address and domain, Builds and previews, GPU, and Danger zone. Tabs that do not fit sit under a **More** menu, the open tab is in the page's address, and an unsaved edit survives a look at another tab. Links from elsewhere in the console open the right tab (#247, #258).
+
+**What to do on upgrade**: nothing.
+
+### The Operator page shows each Organization in full
+
+On the Hosted instance, the Operator page's Organizations list is now a table sorted by **Last sign-in**, with a search that matches any person in an Organization and an All, Trial, Paid and Needs attention filter. Each Organization opens a detail page with its billing, usage counts, people (role, sign-in method, 2FA, Last sign-in) and **Operator history**, every Operator write on it, newest first. Suspend, Lift, Enterprise and Forward abuse report move to that page (spec #249, ADR-0100, #256, #257). Last sign-in is recorded from this version on, so it reads "Not recorded yet" until a person next signs in.
+
+**What to do on upgrade**: nothing.
+
+### A new backdrop on the sign-in screens
+
+Sign in, sign up and the password screens stand in front of a new line drawing, racks on floating islands above a planet, in light and dark (#230).
+
+**What to do on upgrade**: nothing.
+
 ### The home search finds Services, Templates and settings
 
 The search bar on the Organization home, and ⌘K from any page, found only Projects, Environments, Servers and the main pages. It now also finds every Service you can see (Applications, databases and Compose stacks, each named with its Project and Environment), the Templates in the catalogue, and the settings: every section you are shown, by its name or by what is on it ("2fa", "domain", "invite"), with Account's cards opening right at the card. Results sit under a heading per kind, five each, and `svc:`, `tpl:` and `set:` list one kind in full.
