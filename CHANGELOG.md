@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.19 (2026-12-29)
+
 ### The Operator page's Organizations list is a table again on a laptop
 
 The list needed more width than the settings screen gives it, so every Organization stacked into a phone's label and value rows on a desktop. Plan and State now share a column, long names and addresses are cut with the whole value on hover, and the list stays a table at every width that shows the settings list beside it. Created, then Servers, give way first in a narrow window; both are on the Organization's detail page.
